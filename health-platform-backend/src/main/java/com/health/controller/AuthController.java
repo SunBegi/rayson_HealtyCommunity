@@ -1,0 +1,275 @@
+package com.health.controller;
+
+
+import com.health.config.JwtAuthenticationFilter;
+import com.health.dto.*;
+import com.health.entity.User;
+import com.health.exception.BusinessException;
+import com.health.service.AuthService;
+import com.health.service.SmsService;
+import com.health.utils.JwtUtil;
+import io.micrometer.common.util.StringUtils;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.AuthenticationException;
+
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * @Author: 黄日盛
+ * @ClassName: AuthController
+ * @Description: 用户认证控制器，处理用户登录注册相关请求
+ * @Date: 2025-03-18 19:09
+ * @Version: 1.0
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    @Autowired
+    private AuthService authService;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Autowired
+    private SmsService smsService;
+
+    @Autowired
+    private RedisTemplate<String, String> redisTemplate; // 注入 RedisTemplate
+
+
+
+
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
+
+    public AuthController() {
+    }
+
+
+    // 用户注册
+    @PostMapping("/register")
+    public ResponseEntity<?> register(@RequestBody @Valid RegisterRequest request) {
+        //throw new BusinessException("测试异常：该手机号已注册"); // 监控是否抛出异常成功
+        log.info("收到注册请求，手机号：{}，密码：{}", request.getPhone(), request.getPassword()); // 详细日志
+        try {
+            // 1. 校验验证码
+            if (!smsService.validateCode(request.getPhone(), request.getCode())) {
+                throw new BusinessException("验证码错误或已过期");
+            }
+
+            // 2. 原有注册逻辑
+            User user = authService.register(request);
+            /*String token = jwtUtil.generateToken(user.getPhone());*/
+
+            // 3. 删除已使用的验证码
+            redisTemplate.delete("code:" + request.getPhone());
+
+            // 4. 返回响应
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "注册成功",
+                    "user", user
+            ));
+        } catch (BusinessException e) {
+            return ResponseEntity.status(400).body(Map.of("code", "400", "message", e.getMessage()));
+        }
+    }
+
+    // 用户登录（整合验证码版本）
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody @Valid LoginRequest request) {
+        final String logPrefix = "[登录] ";
+        log.info("{}收到请求，手机号：{}，验证码Key：{}", logPrefix, request.getPhone(), request.getCaptchaKey());
+
+        try {
+            // ================= 1. 验证码校验 =================
+            validateCaptcha(request.getCaptchaKey(), request.getCode());
+
+            // ================= 2. 用户认证 =================
+            User user = authService.authenticate(request.getPhone(), request.getPassword());
+
+            // ================= 3. 生成令牌 =================
+            String token = jwtUtil.generateToken(user.getPhone());
+
+            // ================= 4. 清理验证码 =================
+            redisTemplate.delete("CAPTCHA:" + request.getCaptchaKey());
+
+            // ================= 5. 构造响应 =================
+            Map<String, Object> response = Map.of(
+                    "code", "200",
+                    "message", "登录成功",
+                    "data", Map.of(
+                            "token", token,
+                            "user", user
+                    )
+            );
+            log.info("{}登录成功，用户ID：{}", logPrefix, user.getId());
+            return ResponseEntity.ok(response);
+
+        } catch (CaptchaException e) {
+            // 验证码相关异常处理
+            log.warn("{}验证码错误：{}", logPrefix, e.getMessage());
+            return ResponseEntity.status(400).body(Map.of(
+                    "code", "400",
+                    "message", e.getMessage()
+            ));
+        } catch (AuthenticationException e) {
+            // 认证失败处理
+            log.warn("{}认证失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.status(401).body(Map.of(
+                    "code", "401",
+                    "message", "手机号或密码错误"
+            ));
+        } catch (Exception e) {
+            // 系统异常处理
+            log.error("{}系统异常：", logPrefix, e);
+            return ResponseEntity.status(500).body(Map.of(
+                    "code", "500",
+                    "message", "系统繁忙，请稍后重试"
+            ));
+        }
+    }
+
+    // 验证码校验方法
+    private void validateCaptcha(String captchaKey, String inputCode) {
+        // 参数基础校验
+        if (StringUtils.isBlank(captchaKey)) {
+            throw new CaptchaException("验证码标识不能为空");
+        }
+        if (StringUtils.isBlank(inputCode)) {
+            throw new CaptchaException("请输入验证码");
+        }
+
+        // 从Redis获取验证码
+        String redisKey = "CAPTCHA:" + captchaKey;
+        String storedCode = redisTemplate.opsForValue().get(redisKey);
+
+        // 清理已使用的验证码（无论对错）
+        redisTemplate.delete(redisKey);
+
+        if (storedCode == null) {
+            throw new CaptchaException("验证码已过期");
+        }
+        if (!storedCode.equalsIgnoreCase(inputCode)) {
+            throw new CaptchaException("验证码错误");
+        }
+    }
+
+    // 自定义验证码异常
+    public static class CaptchaException extends RuntimeException {
+        public CaptchaException(String message) {
+            super(message);
+        }
+    }
+        // 示例：受保护的接口
+        @PostMapping("/some-protected-endpoint")
+        public ResponseEntity<?> someProtectedEndpoint(@RequestHeader("Authorization") String authHeader) {
+            // 检查 Authorization 头部是否为空或格式是否正确
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("无效的 Token");
+            }
+
+            // 提取 Token（去掉 "Bearer " 前缀）
+            String token = authHeader.substring(7);
+
+            // 验证 Token 是否有效
+            if (!jwtUtil.validateToken(token)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("无效的 Token");
+            }
+
+            // 获取用户名
+            String username = jwtUtil.getUsernameFromToken(token);
+
+            // 根据用户名获取用户信息等逻辑（这里只是示例，实际应用中可以根据用户名查询数据库）
+            // 示例返回信息
+            return ResponseEntity.ok("验证成功，用户：" + username);
+        }
+
+
+        /**
+         *  注册 添加发送验证码接口
+         * @param request
+         * @return
+         */
+        @PostMapping("/sendCode")
+        public ResponseEntity<?> sendCode(@RequestBody Map<String, String> request) {
+            String phone = request.get("phone");
+            // 判断手机号码格式
+            if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "手机号格式错误"));
+            }
+
+            // 2. 发送验证码并获取生成的 code
+            String code = smsService.sendCode(phone);
+
+
+            // 3. 返回响应（开发环境返回 codeValue）
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "验证码已发送",
+                    "codeValue", code // 返回验证码供前端显示
+            ));
+        }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authHeader,
+                                    @RequestParam(value = "isLogout", required = false, defaultValue = "false") boolean isLogout) {
+        Map<String, Object> response = new HashMap<>();
+        // 1. 校验Authorization头
+        if (StringUtils.isBlank(authHeader)) {
+            response.put("code", 401);
+            response.put("message", "缺少Authorization头");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        if (!authHeader.startsWith("Bearer ")) {
+            response.put("code", 400);
+            response.put("message", "Token格式错误");
+            return ResponseEntity.badRequest().body(response);
+        }
+        // 2. 提取Token
+        String token = authHeader.substring(7);
+        try {
+            // 3.验证Token有效性
+            if (!jwtUtil.validateToken(token)) {
+                // 这里判断是否是退出操作，如果是则继续处理退出
+                if (isLogout) {
+                    // 将token加入黑名单（如果有此机制）
+                    // 假设此处有添加到黑名单的逻辑
+                    return ResponseEntity.ok(Map.of("code", 200, "message", "退出成功"));
+                }
+                return ResponseEntity.status(401).body(Map.of("code", 401, "message", "无效的Token"));
+            }
+            // 4.将未过期的Token加入黑名单,计算剩余有效时间（毫秒
+            Date expiration = jwtUtil.getExpirationDateFromToken(token);
+            long ttl = expiration.getTime() - System.currentTimeMillis();
+            // 5. 有效期内才加入黑名单
+            if (ttl > 0) {
+                // 使用Redis存储黑名单，key格式：logout:token
+                redisTemplate.opsForValue().set(
+                        "logout:" + token,
+                        "invalid",
+                        ttl,
+                        TimeUnit.MILLISECONDS
+                );
+            }
+            return ResponseEntity.ok(Map.of("code", 200, "message", "退出成功"));
+        } catch (Exception e) {
+            log.error("退出时发生异常：", e);
+            return ResponseEntity.internalServerError().body(Map.of("code", 500, "message", "服务器错误"));
+        }
+    }
+
+
+}
+

@@ -1,0 +1,116 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/health?useSSL=false
+    username: root
+    password: '0420'
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet: # 限制上传数据大小
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  server:
+    tomcat:
+      connection-timeout: 60000
+  jpa:
+    hibernate.ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    database-platform: org.hibernate.dialect.MySQLDialect
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 123456
+      database: 0
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    # 虚拟主机名，默认为"/"
+    virtual-host: /
+    # 发布者确认模式
+    publisher-confirm-type: correlated
+    # 是否启用发布者的返回功能
+    publisher-returns: true
+    # 模版配置
+    template:
+      retry:
+        # 发布重试，默认false
+        enabled: true
+         # 重试时间 默认1000ms
+        initial-interval: 10000ms
+        # 重试最大间隔时间
+        max-interval: 300000ms
+        # 重试的时间隔乘数，比如配2，0 第一次等于10s，第二次等于20s，第三次等于40s
+        multiplier: 2
+        # 交换机类型
+      exchange: topic.exchange
+    listener:
+      # 默认配置是simple
+      type: simple
+      simple:
+        # 修改为手动确认
+        acknowledge-mode: manual
+        # 消费者调用程序线程的最小数量
+        concurrency: 1
+        # 消费者最大数量
+        max-concurrency: 1
+        # 限制消费者每次只处理一条信息，处理完在继续下一条
+        prefetch: 1
+        # 启动时是否默认启动容器
+        auto-startup: true
+        # 被拒绝时重新进入队列
+        default-requeue-rejected: true
+        # 添加重试策略
+        retry:
+          enabled: true
+          initial-interval: 1000
+          max-attempts: 3
+          max-interval: 10000
+          multiplier: 2.0
+        # 添加错误处理
+        error-handler: rabbitErrorHandler
+        # 添加恢复策略
+        recovery-interval: 5000
+        # 添加死信队列配置
+        dead-letter-exchange: dlx.exchange
+        dead-letter-routing-key: dlx.routing.key
+
+
+file:
+  upload:
+    path: /data/uploads
+    maxSize: 5242880  # 5MB
+    allowedTypes:
+      - image/jpeg
+      - image/png
+      - image/gif
+      - application/pdf
+jwt:
+  secret: E0ENfeF9/ZK/NFIrW9gmySbC/n0ZFM8ONbTUHvpgvjA/fqm4zRtbUTqMCtljbY8w4GKq63n5CWlqA9JPOimOSw==
+  expiration: 604800000   # 24小时 86400000
+
+logging:
+ # level:
+    # root: DEBUG
+  #level:
+   # org.springframework.security: ERROR
+  #  org.springframework.boot.autoconfigure.orm.jpa.JpaBaseConfiguration: ERROR
+  #  com.health: DEBUG
+  #  com.health.mq: DEBUG
+  #  org.springframework.amqp: DEBUG
+  #  org.hibernate.SQL: DEBUG
+  #  org.hibernate.type: TRACE
+  #  org.springframework.web.socket: DEBUG
+  #  org.springframework.security: DEBUG
+  #  org.springframework.amqp.rabbit.listener: DEBUG
+
+  group-configs:
+    - group: 'default'
+      packages-to-scan: com.health.controller  # 替换为实际包路径
+      paths-to-match: /**   # http://localhost:8080/doc.html#/home
+

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/Healthy_communityPlatform.iml" filepath="$PROJECT_DIR$/Healthy_communityPlatform.iml" />
+      <module fileurl="file://$PROJECT_DIR$/health-platform-backend/springboot.iml" filepath="$PROJECT_DIR$/health-platform-backend/springboot.iml" />
+    </modules>
+  </component>
+</project>

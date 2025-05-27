@@ -1,0 +1,16 @@
+// 颜色变量
+$primary-color: #00a876; // 健康主题绿色
+$text-primary: #333;
+$text-secondary: #666;
+$background-light: #f5f5f5;
+$background-dark: #2c3e50;
+$border-color: #e0e0e0; // 定义一个默认的边框颜色
+// 布局变量
+$container-width: 1200px;
+
+// 混入
+@mixin container {
+  max-width: $container-width;
+  margin: 0 auto;
+  padding: 0 1rem;
+}

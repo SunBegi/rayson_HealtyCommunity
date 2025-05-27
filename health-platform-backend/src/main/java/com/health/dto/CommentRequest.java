@@ -1,0 +1,9 @@
+package com.health.dto;
+
+import lombok.Data;
+
+@Data
+public class CommentRequest {
+    private String content;
+    private Long parentId; // 可选，父评论 ID（顶级评论为 null）
+} 
