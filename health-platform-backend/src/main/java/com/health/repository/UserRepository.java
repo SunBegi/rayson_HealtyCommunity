@@ -26,5 +26,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @EntityGraph(attributePaths = "nickname")
     Optional<User> findByNickname(String nickname);
 
+    /*通过昵称模糊查询*/
+    List<User> findByNicknameContainingIgnoreCase(String phone);
+
+
+    User searchUserPasswordByPhone(String keyword);
 }
 

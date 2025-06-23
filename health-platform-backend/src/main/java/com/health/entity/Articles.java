@@ -26,15 +26,15 @@ public class Articles {
     private String title;
 
     @Lob
-    @Column(columnDefinition = "TEXT") // 显式指定数据库列类型
+    @Column(columnDefinition = "TEXT")
     private String content;
 
     @Column(name = "cover_image")
     private String coverImage;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JsonBackReference // 避免循环引用
-    @JoinColumn(name = "author_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JsonBackReference
+    @JoinColumn(name = "author_id", nullable = false)
     private User author;
 
     @CreationTimestamp
@@ -43,7 +43,7 @@ public class Articles {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    @ManyToMany(fetch = FetchType.LAZY, cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
             name = "article_tags",
             joinColumns = @JoinColumn(name = "article_id"),
@@ -54,18 +54,10 @@ public class Articles {
     @Column(name = "main_tag")
     private String mainTag;
 
-    @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonManagedReference // 避免循环引用
-    private List<ArticleMedia> media;
+    @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @JsonManagedReference
+    private List<ArticleMedia> media = new ArrayList<>();
 
-   /* // 关联点赞和评论记录（通过 List 维护关联关系，但不存储计数）
-    @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Like> likes = new ArrayList<>();
-
-    @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Comment> comments = new ArrayList<>();*/
-
-    // 使用计数字段替代直接关联
     private Integer likeCount = 0;
     private Integer commentCount = 0;
     private Integer collection = 0;

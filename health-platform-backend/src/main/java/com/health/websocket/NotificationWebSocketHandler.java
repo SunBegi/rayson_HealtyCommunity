@@ -27,6 +27,7 @@ import com.health.event.impl.ArticleCollectEvent;
 import com.health.event.impl.ArticlePublishEvent;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,22 +77,52 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     }
 
     // 发送点赞通知
-    public void sendLikeNotification(Long articleId, Long userId, boolean isLike, Notification notification) {
-        //只处理点赞操作，取消点赞不发送通知
-        if (!isLike) {
-            return;
-        }
+    public void sendLikeNotification(Long articleId, Notification notification) {
         try {
             // 获取刚刚保存的通知，并发送给文章作者
             Articles article = articleRepository.fetchArticleWithAuthor(articleId);
             String authorNickname = article.getAuthor().getNickname();
             WebSocketSession session = sessions.get(authorNickname);
+
             if (session != null && session.isOpen()) {
-                // 直接使用传入的通知实体（不再查询数据库）
+                // 发送通知给作者
                 sendMessage(session, "notification", notification);
+                
+               /* // 广播状态更新给所有客户端
+                broadcastArticleStateUpdate(articleId, article.getLikeCount(), notification.getType().equals("LIKE"));*/
             }
         } catch (Exception e) {
             log.error("Error sending like notification: {}", e.getMessage(), e);
+        }
+    }
+
+    // 广播文章状态更新
+    public void broadcastArticleStateUpdate(Long articleId, Integer count, boolean isActive , String eventType) {
+        try {
+            Map<String, Object> stateUpdate = new HashMap<>();
+            stateUpdate.put("type", "articleStateUpdate");
+            stateUpdate.put("articleId", articleId);
+            stateUpdate.put("eventType", eventType);
+            stateUpdate.put("count", count);
+            stateUpdate.put("isActive", isActive);
+            stateUpdate.put("timestamp", System.currentTimeMillis());
+            
+            String messageJson = objectMapper.writeValueAsString(stateUpdate);
+            log.info("Broadcasting article state update: {}", messageJson);
+            
+            // 广播给所有连接的客户端
+            for (WebSocketSession session : sessions.values()) {
+                if (session.isOpen()) {
+                    try {
+                        session.sendMessage(new TextMessage(messageJson));
+                        log.info("Successfully sent state update to session: {}", session.getId());
+                    } catch (IOException e) {
+                        log.error("Failed to send state update to session: {}", session.getId(), e);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error broadcasting article state update: {}", e.getMessage(), e);
         }
     }
 
@@ -114,13 +145,6 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     // 发送关注通知
     public void sendFollowNotification(Long followerId, Long followingId, Notification notification) {
         try {
-
-            /*错误代码，因为已经在事件监听类中创建消息了，不需重复创建*/
-           /* // 创建关注事件并交给 NotificationService 处理
-            // UserFollowEvent 构造函数参数顺序： followerId, followingId
-            BaseEvent event = new UserFollowEvent(followerId, followingId); // event 中的 userId 是关注者，articleId 是被关注者
-            notificationService.createNotification(event);*/
-
             // 获取刚刚保存的通知，并发送给被关注者
             User followingUser = userRepository.findById(followingId)
                                  .orElseThrow(() -> new RuntimeException("被关注者没有找到, ID: " + followingId));
@@ -138,10 +162,6 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     // 发送收藏通知
     public void sendCollectionNotification(Long articleId, Long userId, Notification notification) {
         try {
-           /* // 创建收藏事件并交给 NotificationService 处理
-            BaseEvent event = new ArticleCollectEvent(articleId, userId);
-             notificationService.createNotification(event);
-*/
             // 获取刚刚保存的通知，并发送给文章作者
             Articles article = articleRepository.fetchArticleWithAuthor(articleId);
             String authorNickname = article.getAuthor().getNickname();
@@ -157,51 +177,25 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     // 发送消息的工具方法 - 现在 data 可以是任何对象，包括 Notification 实体
     private void sendMessage(WebSocketSession session, String type, Object data) throws IOException {
-        Map<String, Object> message = new HashMap<>();
-        message.put("type", type);
-        message.put("data", data); // data 可以是 Notification 对象
-        String messageJson = objectMapper.writeValueAsString(message);
-        log.debug("发送WebSocket消息 - Type: {}, Session ID: {}, Data: {}", type, session.getId(), messageJson);
-        session.sendMessage(new TextMessage(messageJson));
-
-        // 如果是通知消息，更新未读通知数量 - 现在由前端收到 'notification' 消息后自行触发更新或等待后端推送
-        // 保留后端推送逻辑，确保实时性
-        if ("notification".equals(type) && data instanceof Notification sentNotification) {
-            String recipientNickname = sentNotification.getRecipient();
-             // 找到接收者的 session 并更新计数
-             WebSocketSession recipientSession = sessions.get(recipientNickname);
-             if (recipientSession != null && recipientSession.isOpen()) {
-                  int unreadCount = notificationService.getUnreadNotificationCount(recipientNickname);
-                  log.debug("发送未读通知计数 - Recipient: {}, Count: {}", recipientNickname, unreadCount);
-                  sendMessage(recipientSession, "notificationCount", unreadCount);
-             } else {
-                 log.warn("发送未读通知计数失败：未找到接收者 {} 的 WebSocket Session", recipientNickname);
-             }
-        } else if ("notificationCount".equals(type)) {
-             log.debug("已发送 notificationCount 消息给 Session ID: {}", session.getId());
+        try {
+            Map<String, Object> message = new HashMap<>();
+            message.put("type", type);
+            message.put("data", data);
+            String messageJson = objectMapper.writeValueAsString(message);
+            log.info("发送WebSocket消息 - Type: {}, Session ID: {}, Data: {}", type, session.getId(), messageJson);
+            
+            if (!session.isOpen()) {
+                log.error("WebSocket会话已关闭，无法发送消息");
+                return;
+            }
+            
+            session.sendMessage(new TextMessage(messageJson));
+            log.info("WebSocket消息发送成功");
+        } catch (Exception e) {
+            log.error("发送WebSocket消息失败: {}", e.getMessage(), e);
+            throw e;
         }
     }
-
-/*    public void sendUserUpdateNotification(Long userId, String eventType) {
-        try {
-            User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-
-            Map<String, Object> notification = new HashMap<>();
-            notification.put("type", "userUpdate");
-            notification.put("event", eventType);
-            notification.put("userId", userId);
-            notification.put("nickname", user.getNickname());
-            // 手动初始化 author 代理对象
-            Hibernate.initialize(article.getAuthor()); // 添加此行
-            WebSocketSession session = sessions.get(user.getNickname());
-            if (session != null && session.isOpen()) {
-                sendMessage(session, "notification", notification);
-            }
-        } catch (Exception e) {
-            log.error("Error sending user update notification: {}", e.getMessage(), e);
-        }
-    }*/
 
     public void sendArticleUpdateNotification(Long articleId, String updateType) {
         // 此处需要修改以使用 NotificationService 并处理接收者
@@ -273,6 +267,12 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         response.put("message", message);
         session.sendMessage(new TextMessage(objectMapper.writeValueAsString(response)));
     }
+
+    // 获取所有活跃的 WebSocket 会话
+    public Collection<WebSocketSession> getAllSessions() {
+        return sessions.values();
+    }
+
     // 获取 Session 的方法
     public WebSocketSession getSession(String nickname) {
         return sessions.get(nickname);

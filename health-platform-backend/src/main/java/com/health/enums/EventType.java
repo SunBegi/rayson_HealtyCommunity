@@ -1,5 +1,7 @@
 package com.health.enums;
 
+import lombok.Getter;
+
 /**
  * 事件类型枚举
  */
@@ -18,16 +20,13 @@ public enum EventType {
     UNCOLLECT("取消收藏", false);
 
 
+    @Getter
     private final String description;
     private final boolean shouldNotify; // 是否触发通知
 
     EventType(String description, boolean shouldNotify) {
         this.description = description;
         this.shouldNotify = shouldNotify;
-    }
-
-    public String getDescription() {
-        return description;
     }
 
     public boolean shouldNotify() {

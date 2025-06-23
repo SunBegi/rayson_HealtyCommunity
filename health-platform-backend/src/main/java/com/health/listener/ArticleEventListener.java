@@ -8,6 +8,7 @@ import com.health.websocket.NotificationWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -23,38 +24,48 @@ public class ArticleEventListener {
     @Async
     @EventListener
     public void handleArticleEvent(BaseEvent event) {
-        log.info("Processing event: {} for article: {} by user: {}",
-                event.getEventType(), event.getArticleId(), event.getUserId());
         try {
-// 创建通知并获取实体（关键修改：获取刚创建的通知）
-            Notification notification = notificationService.createNotification(event);
 
-            // 根据事件类型调用对应的 WebSocket 发送方法，并传递通知实体
-            switch (event.getEventType()) {
-                case "LIKE":
-                    webSocketHandler.sendLikeNotification(event.getArticleId(), event.getUserId(), true, notification);
-                    break;
-                case "COMMENT":
-                    if (event instanceof ArticleCommentEvent) {
-                        ArticleCommentEvent commentEvent = (ArticleCommentEvent) event;
-                        webSocketHandler.sendCommentNotification(commentEvent.getArticleId(),
-                                commentEvent.getUserId(), commentEvent.getContent(), commentEvent.getParentId(), notification);
-                    }
-                    break;
-                case "FOLLOW":
-                    webSocketHandler.sendFollowNotification(event.getUserId(), event.getArticleId(), notification);
-                    break;
-                case "COLLECT":
-                    webSocketHandler.sendCollectionNotification(event.getArticleId(), event.getUserId(), notification);
-                    break;
-                case "ARTICLE_PUBLISH":
-                    webSocketHandler.sendArticlePublishNotification(event.getArticleId(), event.getUserId(), notification);
-                    break;
-                default:
-                    log.warn("Unknown event type: {}", event.getEventType());
+            Notification notification = notificationService.createNotification(event);
+            if (notification != null) {
+                // 根据事件类型调用对应的 WebSocket 发送方法
+                switch (event.getEventType()) {
+                    case "LIKE":
+                        log.info("发送点赞通知");
+                        webSocketHandler.sendLikeNotification(event.getArticleId(), notification);
+                        break;
+                    case "COMMENT":
+                        if (event instanceof ArticleCommentEvent commentEvent) {
+                            log.info("发送评论通知");
+                            webSocketHandler.sendCommentNotification(
+                                    commentEvent.getArticleId(),
+                                    commentEvent.getUserId(),
+                                    commentEvent.getContent(),
+                                    commentEvent.getParentId(),
+                                    notification
+                            );
+                        }
+                        break;
+                    case "FOLLOW":
+                        log.info("发送关注通知");
+                        webSocketHandler.sendFollowNotification(event.getUserId(), event.getArticleId(), notification);
+                        break;
+                    case "COLLECT":
+                        log.info("发送收藏通知");
+                        webSocketHandler.sendCollectionNotification(event.getArticleId(), event.getUserId(), notification);
+                        break;
+                    case "ARTICLE_PUBLISH":
+                        log.info("发送文章发布通知");
+                        webSocketHandler.sendArticlePublishNotification(event.getArticleId(), event.getUserId(), notification);
+                        break;
+                    default:
+                        log.warn("未知事件类型: {}", event.getEventType());
+                }
+            } else {
+                log.info("通知创建失败或不需要发送通知");
             }
         } catch (Exception e) {
-            log.error("Error processing event: {}", event, e);
+            log.error("处理事件时发生错误: {}", e.getMessage(), e);
         }
     }
 }

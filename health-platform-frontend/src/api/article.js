@@ -15,7 +15,10 @@ const api = axios.create({
 const securedEndpoints = [
     '/article/deleteArticle/',
     '/article/updateArticle/',
-    '/article/toggleLike'
+    '/article/toggleLike',
+    '/article/toggleCollect',
+    '/article/toggleFollow',
+    '/article/comment',
 ]; // 匹配所有以/article/开头的路径（包括点赞、关注、删除等）
 // 请求拦截器（动态添加Token）
 api.interceptors.request.use(config => {
@@ -60,15 +63,25 @@ api.interceptors.response.use(
 
 export const getArticles = async (params = {}) => {
     try {
-        const response = await api.get('/article/getAllArticles', {
+        // 检查是否需要添加 Token
+        let config = {
             params: {
                 page: params.page || 1,
                 size: params.size || 10,
                 tag: params.tag,
                 sort: params.sort || 'newest'
             }
-        })
-        return response.data
+        };
+        // 如果用户已登录，则添加 Authorization 头
+        const token = sessionStorage.getItem('token');
+        if (token) {
+            config.headers = {
+                Authorization: `Bearer ${token}`
+            };
+        }
+        console.info("拿到的用户信息：" , token)
+        const response = await api.get('/article/getAllArticles', config);
+        return response.data;
     } catch (error) {
         console.error('获取文章失败:', error)
         throw error
@@ -86,25 +99,6 @@ export const getAuthorArticles = async (authorId,timestamp = {}) => {
         throw error
     }
 }
-
-/*
-export const delAuthorArticle = async (authorId,articleId = {}) => {
-    // 参数校验
-    if (!authorId || !articleId) {
-        throw new Error('缺少必要参数')
-    }
-
-    try {
-        const response = await api.delete(`/deleteArticle/${authorId}/${articleId}`, {
-        })
-        return response.data
-    } catch (error) {
-        console.error('删除文章失败:', error)
-        throw error
-    }
-}
-*/
-
 export const articleApi = {
     // 删除文章（需要认证）
     deleteArticle: async (authorId, articleId) => {
@@ -122,8 +116,19 @@ export const articleApi = {
         const response = await api.put(`/article/updateArticle/${articleId}`, data)
         return response.data
     },
-    likeArticle: async (id) => {
-        return api.post(`/article/${id}/toggleLike`); // 拦截器自动处理Token（基于securedEndpoints匹配）
+    likeArticle: async (articleId) => {
+        return api.post(`/article/toggleLike/${articleId}`); // 拦截器自动处理Token（基于securedEndpoints匹配）
+    },
+    collectArticle: async (articleId) => {
+        return api.post(`/article/toggleCollect/${articleId}`); // 拦截器自动处理Token（基于securedEndpoints匹配）
+    },
+    commentArticles: async (articleId,formData) => {
+        console.log(formData)
+        return api.post(`/article/comment/${articleId}`,formData); // 拦截器自动处理Token（基于securedEndpoints匹配）
+    },
+    getCommentsByArticleId: async (articleId) =>{
+        const response = await api.get(`/article/getCommentsByArticleId/${articleId}`)
+        return response.data
     }
 }
 

@@ -133,7 +133,7 @@ onMounted(() => {
 
 .health-indicators {
   width: 100%;
-  margin-top: 20px;
+  margin-top: 5px;
   padding: 10px;
   background-color: #f5f5f5;
   border-radius: 5px;

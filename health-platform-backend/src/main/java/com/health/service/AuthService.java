@@ -15,6 +15,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
  * @Author: 黄日盛
  * @ClassName: AuthService
@@ -43,23 +45,6 @@ public class AuthService {
     // 用户注册
     @Transactional
     public User register(@Valid RegisterRequest request) {
-    /*    // 验证手机号是否已注册
-        if (userRepository.existsByPhone(request.getPhone())) {
-            throw new BusinessException("该手机号已注册");
-        }
-
-        // 验证短信验证码（假设有一个验证码服务类 SmsService）
-       *//* if (!smsService.validateCode(request.getPhone(), request.getCode())) {
-            throw new BusinessException("验证码错误");
-        }*//*
-
-        // 创建新用户
-        User user = new User();
-        user.setPhone(request.getPhone());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setNickname(request.getNickname());
-
-        return userRepository.save(user);*/
         try {
             // 1. 验证手机号是否已注册
             if (userRepository.existsByPhone(request.getPhone())) {
@@ -101,4 +86,16 @@ public class AuthService {
     }
 
 
+    /**
+     * 按用户名模糊查询用户
+     * @param phone 查询关键字
+     * @return 用户列表
+     */
+    public List<User> findByNicknameContainingIgnoreCase(String phone) {
+        return userRepository.findByNicknameContainingIgnoreCase(phone);
+    }
+
+    public User searchUserPasswordByPhone(String keyword) {
+        return userRepository.searchUserPasswordByPhone(keyword);
+    }
 }

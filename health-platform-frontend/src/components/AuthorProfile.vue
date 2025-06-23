@@ -122,7 +122,7 @@ const showAvatarModal = ref(false);
 
 
 const totalViews = computed(() => authorArticles.value.reduce((sum, a) => sum + a.views, 0));
-const totalLikes = computed(() => authorArticles.value.reduce((sum, a) => sum + a.likes, 0));
+const totalLikes = computed(() => authorArticles.value.reduce((sum, a) => sum + a.likeCount, 0));
 
 onMounted(async () => {
   try {
@@ -140,8 +140,11 @@ onMounted(async () => {
       title: article.title,
       content: article.content,
       views: article.views,
-      likes: article.likes,
-      comments: article.comments,
+      isLiked: article.isLiked || false,
+      likeCount: article.likeCount || 0,
+      commentCount: article.commentCount || 0,
+      collection: article.collection || 0,
+      isCollected: article.isCollected || false ,
       tags: article.tags,
       media: article.media,
       author: {
@@ -208,7 +211,7 @@ onMounted(isHome())
 <style scoped>
 /* 保持原有布局结构 */
 .author-profile {
-  width: 780px;
+  width: 740px;
   margin: 0 auto;
   padding: 0;
   min-height: 100vh;

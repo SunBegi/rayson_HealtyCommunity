@@ -3,11 +3,13 @@ package com.health.controller;
 import com.health.common.Result;
 import com.health.dto.ArticleCreateDTO;
 import com.health.dto.ArticleDTO;
+import com.health.dto.CommentDTO;
 import com.health.dto.CommentRequest;
 import com.health.entity.Articles;
 import com.health.entity.User;
 import com.health.repository.*;
 import com.health.service.ArticleService;
+import com.health.service.CommentService;
 import com.health.service.NotificationService;
 import com.health.utils.ArticleConverter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,6 +21,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -29,9 +32,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -45,7 +51,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/article")
 @RequiredArgsConstructor
-
+@Slf4j
 public class ArticleController {
 
     private final ArticleService articleService;
@@ -59,6 +65,8 @@ public class ArticleController {
     private FollowRepository followRepository;
     @Autowired
     private NotificationService notificationService;
+    @Autowired
+    private CommentService commentService;
 
     /**
      * 获取文章资源
@@ -76,25 +84,23 @@ public class ArticleController {
     })
     @GetMapping("/getAllArticles")
     public ResponseEntity<Page<ArticleDTO>> getAllArticles(
-            @Parameter(description = "页码，默认值为 1", example = "1") @RequestParam(defaultValue = "1") int page,
-            @Parameter(description = "每页数量，默认值为 10", example = "10") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "主标签，可选参数") @RequestParam(required = false) String mainTag,
-            @Parameter(description = "排序方式，默认值为 newest", example = "newest") @RequestParam(defaultValue = "newest") String sort,
-            @Parameter(description = "作者 ID，可选参数") @RequestParam(required = false) Long authorId
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String mainTag,
+            @RequestParam(defaultValue = "newest") String sort,
+            @RequestParam(required = false) Long authorId,
+            @AuthenticationPrincipal UserDetails userDetails
     ) {
-        // 不强制要求用户登录，手动获取认证信息
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String username = null;
+        String userPhone = Optional.ofNullable(userDetails)
+                .map(UserDetails::getUsername)
+                .orElse(null);
 
-
-        if (auth != null && auth.isAuthenticated()
-                && !(auth instanceof AnonymousAuthenticationToken)) {
-            username = auth.getName();
-        }
+        log.info("获取文章列表 - 用户: {}", userPhone != null ? userPhone : "匿名用户");
 
         Page<ArticleDTO> articles = articleService.getFilteredArticles(
-                page, size, mainTag, sort, authorId, username
+                page, size, mainTag, sort, authorId, userPhone
         );
+
         return ResponseEntity.ok(articles);
     }
 
@@ -146,7 +152,7 @@ public class ArticleController {
 
     /**
      * 文章点赞/取消点赞
-     * @param id 文章 ID
+     * @param articleId 文章 ID
      * @param userDetails 当前登录用户信息
      */
     @Operation(summary = "文章点赞/取消点赞", description = "切换文章的点赞状态")
@@ -154,9 +160,9 @@ public class ArticleController {
             @ApiResponse(responseCode = "200", description = "操作成功", content = @Content),
             @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content)
     })
-    @PostMapping("/{id}/toggleLike")
+    @PostMapping("/toggleLike/{articleId}")
     public ResponseEntity<Result> toggleLikeArticle(
-            @PathVariable Long id,
+            @PathVariable Long articleId,
             @AuthenticationPrincipal UserDetails userDetails
     ) {
         if (userDetails == null) {
@@ -169,9 +175,8 @@ public class ArticleController {
 
         // 只负责调用 Service，Service 里发消息到 MQ，异步处理
         // 同步处理点赞并返回更新后的文章
-        ArticleDTO updatedArticle = articleService.toggleLikeAndGetArticle(id, user.getId());
+        ArticleDTO updatedArticle = articleService.toggleAndGetArticle(articleId, user.getId(),"LIKE");
 
-        System.out.println(updatedArticle);
         // 根据操作结果返回不同的状态码
         if (updatedArticle != null) {
             return ResponseEntity.ok(Result.success(updatedArticle,"操作成功"));
@@ -180,16 +185,9 @@ public class ArticleController {
         }
     }
 
-    @GetMapping("/test/send")
-    @Operation(summary = "测试专用", description = "测试专用")
-    public String sendTestMessage(String nickname) {
-        return "统计指定用户（recipient）的未读通知数量: " + notificationService.getUnreadNotificationCount(nickname);
-    }
-
     /**
      * 文章评论（支持回复）
-     * @param id 文章 ID
-     * @param request 评论请求体
+     * @param articleId 文章 ID
      * @param userDetails 当前登录用户信息
      * @return 操作结果
      */
@@ -199,28 +197,57 @@ public class ArticleController {
             @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content),
             @ApiResponse(responseCode = "400", description = "请求参数无效", content = @Content)
     })
-    @PostMapping("/{id}/comment")
+    @PostMapping("/comment/{articleId}")
     public ResponseEntity<Result> commentArticle(
-            @Parameter(description = "文章 ID", required = true) @PathVariable Long id,
-            @Parameter(description = "评论请求体", required = true) @RequestBody CommentRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
+            @PathVariable Long articleId,
+            @RequestBody CommentRequest request, // 使用DTO接收JSON数据
+            @AuthenticationPrincipal UserDetails userDetails
     ) {
         User user = userRepository.findByPhone(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
-        Long userId = user.getId();
 
         try {
-            articleService.commentArticle(id, userId, request.getContent(), request.getParentId());
+            // 验证评论内容
+            if (request.getContent() == null || request.getContent().trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Result.error("评论内容不能为空"));
+            }
+
+            // 调用业务层处理评论
+            articleService.commentArticle(
+                    articleId,
+                    user.getId(),
+                    request.getContent(),
+                    request.getParentId()
+            );
+
             return ResponseEntity.ok(Result.success("评论已提交"));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            return ResponseEntity.internalServerError()
                     .body(Result.error("评论提交失败: " + e.getMessage()));
         }
     }
 
+    @Operation(summary = "文章评论", description = "对文章进行评论或回复")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "评论成功", content = @Content),
+            @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content),
+            @ApiResponse(responseCode = "400", description = "请求参数无效", content = @Content)
+    })
+    @GetMapping("/getCommentsByArticleId/{articleId}")
+    public ResponseEntity<Result> getCommentsByArticleId(
+            @Parameter(description = "文章 ID", required = true) @PathVariable Long articleId,
+            @RequestParam(defaultValue = "created_at") String sortField
+    ) {
+        try {
+            return ResponseEntity.ok(Result.success(commentService.getCommentsByArticleId(articleId,sortField)));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("获取列表失败: " + e.getMessage()));
+        }
+    }
     /**
      * 关注/取消关注作者
-     * @param id 被关注用户 ID
+     * @param folowingId 被关注用户 ID
      * @param userDetails 当前登录用户信息 获取的是用户电话
      */
     @Operation(summary = "关注/取消关注作者", description = "切换对作者的关注状态")
@@ -228,26 +255,28 @@ public class ArticleController {
             @ApiResponse(responseCode = "200", description = "操作成功", content = @Content),
             @ApiResponse(responseCode = "404", description = "用户不存在", content = @Content)
     })
-    @PostMapping("/{id}/toggleFollow")
+    @PostMapping("/toggleFollow/{folowingId}")
     public ResponseEntity<Result> toggleFollowAuthor(
-            @Parameter(description = "被关注用户 ID", required = true) @PathVariable Long id,
+            @Parameter(description = "被关注用户 ID", required = true) @PathVariable Long folowingId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
     ) {
-        try {
+
             User user = userRepository.findByPhone(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-            articleService.toggleFollowUser(user.getId(), id);
-            return ResponseEntity.ok(Result.success("关注操作已提交"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Result.error("关注操作失败: " + e.getMessage()));
-        }
+            ArticleDTO updatedArticle = articleService.toggleAndGetArticle(user.getId(), folowingId,"FOLLOWER");
+
+            // 根据操作结果返回不同的状态码
+            if (updatedArticle != null) {
+                return ResponseEntity.ok(Result.success(updatedArticle,"操作成功"));
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Result.error());
+            }
     }
 
     /**
      * 收藏/取消收藏文章
-     * @param id 文章 ID
+     * @param articleId 文章 ID
      * @param userDetails 当前登录用户信息
      */
     @Operation(summary = "收藏/取消收藏文章", description = "切换文章的收藏状态")
@@ -255,20 +284,23 @@ public class ArticleController {
             @ApiResponse(responseCode = "200", description = "操作成功", content = @Content),
             @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content)
     })
-    @PostMapping("/{id}/toggleCollect")
+    @PostMapping("/toggleCollect/{articleId}")
     public ResponseEntity<Result> toggleCollectArticle(
-            @Parameter(description = "文章 ID", required = true) @PathVariable Long id,
+            @Parameter(description = "文章 ID", required = true) @PathVariable Long articleId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
     ) {
-        try {
+
             User user = userRepository.findByPhone(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
-            articleService.toggleCollectArticle(id, user.getId());
-            return ResponseEntity.ok(Result.success("收藏操作已提交"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Result.error("收藏操作失败: " + e.getMessage()));
-        }
+
+            ArticleDTO updatedArticle = articleService.toggleAndGetArticle(articleId, user.getId(),"COLLECT");
+
+            // 根据操作结果返回不同的状态码
+            if (updatedArticle != null) {
+                return ResponseEntity.ok(Result.success(updatedArticle,"操作成功"));
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Result.error());
+            }
     }
 
     /**
@@ -294,6 +326,24 @@ public class ArticleController {
                 ResponseEntity.ok(Map.of("code", 200, "message", "删除成功")) :
                 ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("error", "文章不存在或已被删除"));
+    }
+
+    @Operation(summary = "修改文章", description = "根据作者 ID 和文章 ID 修改文章")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "文章修改成功",
+                    content = @Content(schema = @Schema(implementation = Map.class))),
+            @ApiResponse(responseCode = "404", description = "文章不存在",
+                    content = @Content(schema = @Schema(implementation = Map.class)))
+    })
+    @PutMapping("/updateArticle/{articleId}")
+    public ResponseEntity<?> updateArticle(@PathVariable Long articleId, @RequestBody ArticleCreateDTO articleDTO) {
+        try {
+            ArticleDTO updatedArticle = articleService.updateArticle(articleDTO, articleId);
+            return ResponseEntity.ok(Map.of("code", 200, "message", "修改成功", "data", updatedArticle));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", e.getMessage()));
+        }
     }
 
     /**

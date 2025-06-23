@@ -37,17 +37,17 @@
           </el-form-item>
 
           <!-- 角色选择 -->
-<!--          <el-form-item prop="role">
-            <el-select
-                v-model="data.form.role"
-                class="role-select"
-                size="large"
-                placeholder="选择身份"
-            >
-              <el-option value="USER" label="用 户" />
-              <el-option value="ADMIN" label="管理员" />
-            </el-select>
-          </el-form-item>-->
+          <!--          <el-form-item prop="role">
+                      <el-select
+                          v-model="data.form.role"
+                          class="role-select"
+                          size="large"
+                          placeholder="选择身份"
+                      >
+                        <el-option value="USER" label="用 户" />
+                        <el-option value="ADMIN" label="管理员" />
+                      </el-select>
+                    </el-form-item>-->
           <!--验证码生成-->
           <el-form-item prop="code">
             <div class="captcha-wrapper">
@@ -79,14 +79,118 @@
           >
             立即登录
           </el-button>
+          <el-button
+              @click="showFaceLoginDialog"
+              size="large"
+              class="face-login-btn"
+          >
+            👤人脸识别登录
+          </el-button>
+
+          <!-- 新增：人脸注册按钮 -->
+          <el-button
+              @click="showFaceRegisterDialog"
+              size="large"
+              class="face-register-btn"
+          >
+            📝人脸注册
+          </el-button>
 
           <div class="register-link">
             还没有账号？
-            <el-link type="primary" @click="toRegister" class="link-text">立即注册</el-link>
+            <el-link type="primary" @click="toRegister" class="link-text">立即注册 </el-link>
+          </div>
+          <div class="register-link">
+            还没有面部识别？
+            <el-link type="primary" @click="toUserCenter" class="link-text">立即注册 </el-link>
           </div>
         </el-form>
       </div>
     </div>
+    <!-- 人脸识别对话框 -->
+    <el-dialog
+        v-model="data.faceLoginVisible"
+        title="人脸识别登录"
+        width="400px"
+        :close-on-click-modal="false"
+    >
+      <div class="face-login-container">
+        <video ref="videoRef" class="face-video" autoplay></video>
+        <canvas ref="canvasRef" class="face-canvas" style="display: none;"></canvas>
+        <div class="face-tips">请将脸部置于框内，保持光线充足</div>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="data.faceLoginVisible = false">取消</el-button>
+          <el-button type="primary" @click="startFaceLogin">开始识别</el-button>
+        </span>
+      </template>
+    </el-dialog>
+
+    <!-- 新增：人脸注册验证对话框 -->
+    <el-dialog
+        v-model="data.faceRegisterVisible"
+        title="人脸注册-身份验证"
+        width="400px"
+        :close-on-click-modal="false"
+    >
+      <el-form ref="registerFormRef" :rules="registerRules" :model="registerForm">
+        <el-form-item prop="phone">
+          <el-input
+              v-model="registerForm.phone"
+              size="large"
+              placeholder="请输入手机号"
+              class="custom-input"
+          >
+            <template #prefix>
+              <el-icon class="input-icon"><User /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+
+        <el-form-item prop="password">
+          <el-input
+              v-model="registerForm.password"
+              size="large"
+              type="password"
+              show-password
+              placeholder="请输入密码"
+              class="custom-input"
+          >
+            <template #prefix>
+              <el-icon class="input-icon"><Lock /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+
+        <el-form-item prop="code">
+          <div class="captcha-wrapper">
+            <el-input
+                v-model="registerForm.code"
+                size="large"
+                placeholder="请输入验证码"
+                class="captcha-input"
+            >
+              <template #prefix>
+                <el-icon class="input-icon"><Picture /></el-icon>
+              </template>
+            </el-input>
+            <img
+                :src="registerCaptchaUrl"
+                class="captcha-img"
+                @click="refreshRegisterCaptcha"
+                alt="验证码"
+            >
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="data.faceRegisterVisible = false">取消</el-button>
+          <el-button type="primary" @click="verifyForRegister">验证身份</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -97,22 +201,42 @@ import { ElMessage } from "element-plus";
 import { useRouter } from 'vue-router';
 import axios from "@/utils/axios.js";
 import login_logo from "@/assets/picture/logo/login_logo.png";
-
+import { useUserStore } from '@/stores/userStore';
 const router = useRouter();
 const formRef = ref();
+const registerFormRef = ref();
 
 // 验证码防刷控制
 let lastRefreshTime = 0;
+let lastRegisterRefreshTime = 0;
+const userStore = useUserStore();
 
+
+// 注册表单数据
+const registerForm = reactive({
+  phone: '',
+  password: '',
+  code: ''
+});
+
+// 注册表单验证码
+const registerCaptchaKey = ref('');
+const registerCaptchaUrl = ref('');
+
+// 表单验证规则
 const data = reactive({
   form: {
     phone: '',
     password: '',
     role: 'USER',
-    code: '' // 验证码输入
+    code: ''
   },
   captchaKey: '',
   captchaUrl: '',
+  faceLoginVisible: false,
+  faceRegisterVisible: false,
+  isRecognizing: false,
+  stream: null,
   rules: {
     phone: [
       { required: true, message: '请输入手机号', trigger: 'blur' },
@@ -129,31 +253,56 @@ const data = reactive({
   }
 });
 
+// 注册表单验证规则
+const registerRules = {
+  phone: [
+    { required: true, message: '请输入手机号', trigger: 'blur' },
+    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 6, message: '密码长度至少为6位', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { min: 4, max: 4, message: '验证码长度为4位', trigger: 'blur' }
+  ]
+};
+
 // 验证码处理
 const refreshCaptcha = () => {
   const now = Date.now();
-
-
   if (now - lastRefreshTime < 1000) {
     ElMessage.warning('操作过于频繁，请稍后再试');
     return;
   }
   lastRefreshTime = now;
-
   data.captchaKey = now + Math.random().toString(36).slice(2, 8);
   data.captchaUrl = `/api/auth/captcha?key=${data.captchaKey}&t=${now}`;
 };
 
+// 注册弹窗验证码处理
+const refreshRegisterCaptcha = () => {
+  const now = Date.now();
+  if (now - lastRegisterRefreshTime < 1000) {
+    ElMessage.warning('操作过于频繁，请稍后再试');
+    return;
+  }
+  lastRegisterRefreshTime = now;
+  registerCaptchaKey.value = now + Math.random().toString(36).slice(2, 8);
+  registerCaptchaUrl.value = `/api/auth/captcha?key=${registerCaptchaKey.value}&t=${now}`;
+};
+
+// 普通登录
 const login = () => {
   formRef.value.validate((valid) => {
     if (valid) {
-      // 构建完整参数
       const params = {
         phone: data.form.phone,
         password: data.form.password,
         role: data.form.role,
         code: data.form.code,
-        captchaKey: data.captchaKey // 关键：添加验证码标识
+        captchaKey: data.captchaKey
       };
 
       axios.post('/api/auth/login', params, {
@@ -164,27 +313,149 @@ const login = () => {
         refreshCaptcha();
         if (res.code === '200') {
           sessionStorage.setItem('token', res.data.token);
+          sessionStorage.setItem('userInfo', JSON.stringify(res.data.user));
           sessionStorage.setItem('userId', res.data.user.id);
+          userStore.loginSuccess(res.data.token, res.data.user);
           ElMessage.success(res.message);
-          router.push('/');
+          router.push('/healthKnowledge');
         } else {
           ElMessage.error(res.message);
           refreshCaptcha();
         }
       }).catch((error) => {
         refreshCaptcha();
-       /* ElMessage.error('登录失败：' + (error.response?.data?.message || '未知错误'));*/
       });
     } else {
-     /* ElMessage.error('表单验证失败');*/
       refreshCaptcha();
     }
   });
 };
+
+// 验证身份用于注册
+const verifyForRegister = () => {
+  registerFormRef.value.validate((valid) => {
+    if (valid) {
+      const params = {
+        phone: registerForm.phone,
+        password: registerForm.password,
+        code: registerForm.code,
+        captchaKey: registerCaptchaKey.value
+      };
+
+      axios.post('/api/auth/login', params, {
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      }).then((res) => {
+        refreshRegisterCaptcha();
+        if (res.code === '200') {
+          // 验证成功，跳转到UserCenter并传递手机号
+          toUserCenter(registerForm.phone ,registerForm.password);
+          userStore.loginSuccess(res.data.token, res.data.user);
+          data.faceRegisterVisible = false;
+          ElMessage.success('身份验证成功，正在跳转至人脸注册页面');
+        } else {
+          ElMessage.error(res.message);
+          refreshRegisterCaptcha();
+        }
+      }).catch((error) => {
+        refreshRegisterCaptcha();
+      });
+    } else {
+      refreshRegisterCaptcha();
+    }
+  });
+};
+
 // 跳转到注册页面
 const toRegister = () => {
   router.push('/register');
 }
+
+// 跳转到百度云人脸识别仓库
+const toUserCenter = (phone ,password) => {
+  // 使用query参数传递手机号
+  router.push({
+    path: '/faceRegister',
+    query: { phone: phone , password:password}
+  });
+};
+
+const videoRef = ref(null);
+const canvasRef = ref(null);
+
+// 显示人脸识别登录对话框
+const showFaceLoginDialog = async () => {
+  data.faceLoginVisible = true;
+  try {
+    data.stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    if (videoRef.value) {
+      videoRef.value.srcObject = data.stream;
+    }
+  } catch (error) {
+    ElMessage.error('无法访问摄像头，请确保已授予权限');
+    data.faceLoginVisible = false;
+  }
+};
+
+// 显示人脸注册验证对话框
+const showFaceRegisterDialog = () => {
+  // 重置表单数据
+  registerForm.phone = '';
+  registerForm.password = '';
+  registerForm.code = '';
+  refreshRegisterCaptcha();
+  data.faceRegisterVisible = true;
+};
+
+// 开始人脸识别
+const startFaceLogin = async () => {
+  if (data.isRecognizing) return;
+  data.isRecognizing = true;
+
+  try {
+    const canvas = canvasRef.value;
+    const video = videoRef.value;
+    const context = canvas.getContext('2d');
+
+    // 设置canvas尺寸
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    // 捕获当前帧
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = canvas.toDataURL('image/jpeg');
+
+    // 调用后端人脸识别接口
+    const response = await axios.post('/api/face/login', {
+      image: imageData
+    });
+
+    if (response.code === '200') {
+      sessionStorage.setItem('token', response.data.token);
+      sessionStorage.setItem('userInfo', JSON.stringify(response.data.user));
+      userStore.loginSuccess(response.data.token, response.data.user);
+      sessionStorage.setItem('userId', response.data.user.id);
+      ElMessage.success('人脸识别登录成功');
+      data.faceLoginVisible = false;
+      router.push('/healthKnowledge');
+    } else {
+      ElMessage.error(response.message || '人脸识别失败');
+    }
+  } catch (error) {
+    ElMessage.error('人脸识别过程出错');
+  } finally {
+    data.isRecognizing = false;
+  }
+};
+
+// 组件卸载时清理摄像头资源
+onUnmounted(() => {
+  if (data.stream) {
+    data.stream.getTracks().forEach(track => track.stop());
+  }
+});
+
 onMounted(refreshCaptcha);
 </script>
 
@@ -338,6 +609,55 @@ onMounted(refreshCaptcha);
   cursor: pointer;
   border-radius: 4px;
   border: 1px solid #dcdfe6;
+}
+/* 人脸识别相关样式 */
+.face-login-btn {
+  width: 100%;
+  margin: 10px 0px 0px;
+  border-radius: 12px;
+  background: linear-gradient(45deg, #89f7fe, #66a6ff);
+  border: none;
+  font-weight: bold;
+  transition: transform 0.2s;
+}
+
+.face-login-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 5px 15px rgba(10, 163, 227, 0.4);
+}
+
+.face-login-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.face-video {
+  width: 100%;
+  max-width: 320px;
+  border-radius: 8px;
+  background: #000;
+}
+
+.face-tips {
+  color: #666;
+  font-size: 14px;
+  text-align: center;
+}
+.face-register-btn {
+  width: 100%;
+  margin: 10px 0px 0px;
+  border-radius: 12px;
+  background: linear-gradient(45deg, #ff9a9e, #fad0c4);
+  border: none;
+  font-weight: bold;
+  transition: transform 0.2s;
+}
+
+.face-register-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 5px 15px rgba(255, 154, 158, 0.4);
 }
 </style>
 

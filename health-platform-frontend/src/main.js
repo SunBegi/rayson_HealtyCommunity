@@ -13,10 +13,10 @@ import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
-
-
+import { createPinia } from 'pinia';
+// 创建 Pinia 实例
+const pinia = createPinia();
 const app = createApp(App);
-
 // 添加全局错误处理
 app.config.errorHandler = (err, instance, info) => {
   console.error('全局错误捕获:', err, info)
@@ -26,20 +26,16 @@ app.config.errorHandler = (err, instance, info) => {
 app.use(ElementPlus, {
   locale: zhCn,
 });
-
+app.use(pinia); // 新增：将 Pinia 挂载到应用
 // 注册路由
 app.use(router);
-
 // 注册所有图标
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component);
 }
-
-
 // 添加全局错误处理
 app.config.errorHandler = (err, vm, info) => {
   console.error('Vue错误:', err, info);
 };
-
 // 挂载应用
 app.mount('#app');

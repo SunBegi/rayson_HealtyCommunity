@@ -55,21 +55,32 @@ public class SecurityConfig {
                         // 明确放行不需要认证的接口（按优先级排序）
                         .requestMatchers(
                                 "/api/auth/**",         // 认证相关
+                                "/api/HealthScience/**",
+                                "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
                                 "/manager/home",        // 管理首页
                                 "/api/article/**",      // 文章查询类接口
                                 "/api/upload",          // 上传入口
                                 "/files/**",            // 文件访问
                                 "/upload/**",           // 上传目录
-
+                                "/v3/api-docs/swagger-config",
+                                "/v3/api-docs",
                                 "/swagger-ui/**",       // 放行OpenAPI JSON
-                                "/v3/api-docs/**",
                                 "/doc.html",
                                 "/webjars/**",
-                                /*"/favicon.ico",*/
+                                "/favicon.ico",
                                 "/static/**",
                                 "/ws/notification/**",  // 放行WebSocket路径
                                 "/ws/notification/*/**",
                                 "/sockjs-node/**",
+                                "/api/food/**",
+                                "/api/food/clarifaiAnalyze",
+                                "/api/food/recognize",
+                                "/api/food/generate-meal-plan",
+                                "/api/ai/hotQuestions",
+                                "/api/ai/chat",
+                                "/api/face/login",
+                                "/api/face/register",
+                                "/api/admin/article/**",
                                 "/error"                // 错误页面
                         ).permitAll()
 

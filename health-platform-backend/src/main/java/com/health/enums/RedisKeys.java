@@ -3,6 +3,7 @@ package com.health.enums;
 /**
  * 文章点赞等 Redis 键常量
  */
+
 public enum RedisKeys {
     ARTICLE_LIKE_COUNT("article:like:count:%d"),
     ARTICLE_COMMENT_COUNT("article:comment:count:%d"),

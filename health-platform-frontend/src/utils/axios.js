@@ -10,7 +10,6 @@ const instance = axios.create({
         "Content-Type": "application/json",
     },
 });
-
 // 请求拦截器 - 自动携带 Token
 instance.interceptors.request.use(
     config => {
@@ -24,7 +23,6 @@ instance.interceptors.request.use(
         return Promise.reject(error);
     }
 );
-
 // 响应拦截器 - 统一错误处理
 instance.interceptors.response.use(
     response => response.data,
@@ -33,17 +31,14 @@ instance.interceptors.response.use(
         if (process.env.NODE_ENV === "development") {
             console.error("API Error:", error);
         }
-
         const { response } = error;
         if (!response) {
             // 无响应错误（网络问题）
             ElMessage.error("网络连接异常，请检查网络后重试");
             return Promise.reject(error);
         }
-
         const { status, data } = response;
         const errorMessage = data?.message || "请求失败，请稍后重试";
-
         // 状态码分类处理
         switch (status) {
             case 400:
@@ -65,11 +60,9 @@ instance.interceptors.response.use(
             default:
                 ElMessage.error(`系统错误 (${status}): ${errorMessage}`);
         }
-
         return Promise.reject(error);
     }
 );
-
 // 400 错误细化处理
 function handleBadRequest(data) {
     if (data?.errors) {
@@ -81,12 +74,10 @@ function handleBadRequest(data) {
         ElMessage.warning(data.message || "操作失败，请检查输入");
     }
 }
-
 // 401 统一处理
 function handleUnauthorized() {
     ElMessage.warning("登录已过期，请重新登录");
     sessionStorage.removeItem("token");
     router.push("/login").catch(() => {}); // 防止重复跳转报错
 }
-
 export default instance;

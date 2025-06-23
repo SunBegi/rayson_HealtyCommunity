@@ -1,8 +1,11 @@
 package com.health.message;
 
+import com.health.enums.EventType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
 
 /*
 *
@@ -22,10 +25,14 @@ public class ArticleLikeMessage {
     private Long userId;
     private Boolean isLike;
     private String operationId;
-
-    public ArticleLikeMessage(Long articleId, Long userId, boolean isLike) {
+    private EventType eventType;
+    private Long timestamp;
+    public ArticleLikeMessage(Long articleId, Long userId, boolean isLike, String operationId, EventType eventType) {
         this.articleId = articleId;
         this.userId = userId;
         this.isLike = isLike;
+        this.operationId =operationId;
+        this.eventType =eventType;
+        this.timestamp= System.currentTimeMillis();
     }
 }

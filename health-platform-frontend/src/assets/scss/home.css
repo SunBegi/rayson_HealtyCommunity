@@ -1,0 +1,524 @@
+
+/* 应用头部样式 */
+.app-header {
+  background: white;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.app-header .header-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  height: 64px;
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+}
+
+/* Logo和标题组合 */
+.app-header .brand-group {
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+
+.app-header .brand-group .logo {
+  height: 42px;
+  width: auto;
+  margin-right: 8px;
+  transition: all 0.3s;
+}
+
+.app-header .brand-group .logo:hover {
+  transform: translateX(2px);
+}
+
+.app-header .brand-group .site-title {
+  font-size: 20px;
+  color: #333;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  position: relative;
+  padding-left: 12px;
+}
+
+.app-header .brand-group .site-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 24px;
+  width: 2px;
+  background: #409eff;
+}
+
+/* 导航菜单 */
+.app-header .main-nav {
+  display: flex;
+  gap: 1.5rem;
+  margin-left: 2rem;
+  flex: 1;
+  justify-content: center;
+}
+
+.app-header .main-nav .nav-item {
+  color: #666;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 8px 0;
+  position: relative;
+  transition: all 0.3s;
+}
+
+.app-header .main-nav .nav-item::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: #409eff;
+  transition: width 0.3s;
+}
+
+.app-header .main-nav .nav-item:hover,
+.app-header .main-nav .nav-item.active {
+  color: #409eff;
+}
+
+.app-header .main-nav .nav-item:hover::after,
+.app-header .main-nav .nav-item.active::after {
+  width: 100%;
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .app-header .main-nav .nav-item {
+    padding: 10px 16px;
+  }
+
+  .app-header .main-nav .nav-item:hover {
+    background-size: 160% 160%;
+    box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
+  }
+
+  .app-header .brand-group .logo {
+    height: 36px;
+    margin-right: 4px;
+  }
+
+  .app-header .brand-group .site-title {
+    font-size: 16px;
+    padding-left: 8px;
+  }
+
+  .app-header .brand-group .site-title::before {
+    height: 18px;
+  }
+}
+
+.app-header .header-right {
+  display: flex;
+  align-items: center;
+  gap: 1.0rem;
+  margin-left: auto;
+  width: 45%;
+}
+
+/* 搜索组合容器 */
+.app-header .header-right .search-group {
+  display: flex;
+  align-items: center;
+  background: #f5f7fa;
+  border-radius: 28px;
+  padding: 1px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s;
+}
+
+.app-header .header-right .search-group:hover {
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+}
+
+/* 输入框样式 */
+.app-header .header-right .custom-input {
+  width: 380px;
+}
+
+.app-header .header-right .custom-input .el-input__wrapper {
+  background: transparent;
+  box-shadow: none !important;
+  border-radius: 24px 0 0 24px;
+}
+
+.app-header .header-right .custom-input .el-input__wrapper .el-icon {
+  color: #666;
+  font-size: 18px;
+}
+
+.app-header .header-right .custom-input .el-input__wrapper input::placeholder {
+  color: #999;
+}
+
+/* 搜索按钮 */
+.app-header .header-right .search-btn {
+  border-radius: 0 24px 24px 0;
+  padding: 0 20px;
+  height: 40px;
+  background: linear-gradient(135deg, #b0ea50, #7cec4c);
+  border: none;
+  transition: all 0.3s;
+}
+
+.app-header .header-right .search-btn:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+/* 登录注册组 */
+.app-header .header-right .auth-group {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-header .header-right .auth-group .login-btn {
+  color: #666;
+  padding: 4px 12px;
+  border-radius: 20px;
+  transition: all 0.3s;
+}
+
+
+.app-header .header-right .auth-group .register-btn {
+  background: linear-gradient(135deg, #b6e3a3, #5dbe29);
+  border-radius: 20px;
+  padding: 4px 12px;
+  border: none;
+}
+
+.app-header .header-right .auth-group .register-btn:hover {
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+/* 响应式适配 */
+@media (max-width: 1200px) {
+  .app-header .header-content {
+    padding: 0 16px;
+  }
+
+  .app-header .main-nav {
+    gap: 1rem;
+    margin-left: 1rem;
+  }
+
+  .app-header .brand-group .site-title {
+    display: none;
+  }
+}
+
+@media (max-width: 992px) {
+  .app-header .header-content {
+    height: 56px;
+  }
+
+  .app-header .main-nav {
+    display: none;
+  }
+
+  .app-header .header-right {
+    gap: 1rem;
+  }
+}
+
+
+/* 侧边栏模块 */
+.sidebar-block {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  margin-bottom: 24px;
+}
+
+.sidebar-block .sidebar-title {
+  font-size: 16px;
+  color: #333;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 10px;
+}
+
+.sidebar-block .category-list,
+.sidebar-block .hot-articles {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar-block .category-list .category-item,
+.sidebar-block .hot-articles .article-item {
+  margin-bottom: 10px;
+}
+
+.sidebar-block .category-list .category-item a,
+.sidebar-block .hot-articles .article-item a {
+  color: #666;
+  text-decoration: none;
+}
+
+.sidebar-block .category-list .category-item a:hover,
+.sidebar-block .hot-articles .article-item a:hover {
+  color: #409eff;
+}
+
+.sidebar-block .health-tips p {
+  margin-bottom: 8px;
+  color: #666;
+  padding: 8px;
+  background: #f9f9f9;
+  border-radius: 4px;
+}
+
+/* 话题列表 */
+.topic-list .topic-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #ebeef5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s;
+}
+
+.topic-list .topic-item:last-child {
+  border-bottom: none;
+}
+
+.topic-list .topic-item .rank {
+  color: #999;
+  min-width: 20px;
+}
+
+.topic-list .topic-item.top3 {
+  font-weight: 500;
+  color: #333;
+}
+
+.topic-list .topic-item.top3 .hot-tag {
+  background: #ff4757;
+  color: white;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-left: auto;
+}
+
+.topic-list .topic-item:hover {
+  transform: translateX(8px);
+  color: #409eff;
+}
+
+/* 应用页脚 */
+.app-footer {
+  background: #2c3e50;
+  color: white;
+  margin-top: 3rem;
+}
+
+.app-footer .footer-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+.app-footer .footer-section h4 {
+  margin-bottom: 1rem;
+  color: #ddd;
+}
+
+.app-footer .footer-section a {
+  display: block;
+  color: #ccc;
+  margin: 0.5rem 0;
+  transition: color 0.3s;
+}
+
+.app-footer .footer-section a:hover {
+  color: #409eff;
+}
+
+.app-footer .copyright {
+  text-align: center;
+  padding: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ddd;
+}
+
+@media (max-width: 768px) {
+  .carousel-container {
+    margin-top: 0.5rem;
+    border-radius: 0;
+    box-shadow: none;
+    aspect-ratio: 3/4;
+  }
+
+  .carousel-container .el-carousel__item h3 {
+    font-size: 14px;
+  }
+
+  .carousel-image {
+    height: 200px;
+  }
+
+  .main-content {
+    margin-top: 40px;
+    padding-top: 1rem;
+  }
+
+  .left-sidebar,
+  .content-sidebar {
+    position: static;
+    min-width: auto;
+    width: 100%;
+  }
+
+  .app-header {
+    padding: 0 1rem;
+  }
+
+  .app-header .main-nav {
+    display: none;
+  }
+}
+
+/* 轮播图样式 */
+.el-carousel__item h3 {
+  color: #475669;
+  opacity: 0.75;
+  line-height: 200px;
+  margin: 0;
+  text-align: center;
+}
+
+.el-carousel__item:nth-child(2n) {
+  background-color: #99a9bf;
+}
+
+.el-carousel__item:nth-child(2n + 1) {
+  background-color: #d3dce6;
+}
+
+/* 轮播图容器 */
+.carousel-container {
+  width: 100%;
+  max-width: 1500px;
+  margin: 1rem auto 2rem;
+  position: relative;
+  z-index: 20;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.carousel-container .el-carousel__item h3 {
+  line-height: 1.5;
+  padding: 16px;
+}
+
+.carousel-image {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.3s;
+}
+
+.carousel-image:hover {
+  transform: scale(1.02);
+}
+
+/* 自定义标题样式 */
+.carousel-title {
+  position: absolute !important;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white !important;
+  font-size: 24px;
+  text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.5);
+  z-index: 10;
+  width: 30%;
+  padding: 12px 24px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+}
+
+@media (max-width: 768px) {
+  .carousel-title {
+    font-size: 16px;
+    width: 90%;
+    bottom: 10px;
+  }
+}
+
+/* 顶部导航链接样式 */
+.main-nav .nav-item {
+  text-decoration: none !important;
+}
+
+.main-nav .nav-item:hover,
+.main-nav .nav-item.active {
+  text-decoration: none !important;
+}
+
+.main-nav a.router-link-exact-active {
+  text-decoration: none !important;
+}
+
+/* 移动端搜索栏适配 */
+@media (max-width: 768px) {
+  .search-box {
+    flex-direction: column;
+  }
+
+  .search-box .custom-input .el-input__wrapper {
+    border-radius: 20px;
+    padding: 0 16px;
+  }
+
+  .search-box .search-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 20px;
+  }
+}
+
+/* 待同步文章视觉提示 */
+.article-item[data-pending] {
+  position: relative;
+  opacity: 0.9;
+}
+
+.article-item[data-pending]::after {
+  content: "同步中...";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(245, 159, 7, 0.2);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}

@@ -1,11 +1,15 @@
 package com.health.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.config.JwtAuthenticationFilter;
 import com.health.dto.*;
+import com.health.enums.EventType;
+import com.health.enums.RedisKeys;
 import com.health.event.impl.ArticleLikeEvent;
 import com.health.message.*;
+import com.health.utils.PageUtils;
 import com.health.websocket.NotificationWebSocketHandler;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
@@ -30,10 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -66,18 +67,10 @@ public class ArticleService {
     private UserRepository userRepository; // 等同authorRepository
     @Autowired
     private  RedisTemplate redisTemplate;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
-
-   /* public void sendMessage(String content) {
-        TestMessage message = new TestMessage(content);
-        rabbitTemplate.convertAndSend(
-                RabbitMQConfig.TEST_EXCHANGE,
-                RabbitMQConfig.TEST_ROUTING_KEY,
-                message
-        );
-        System.out.println("测试消息已发送: " + content);
-    }*/
 
     /**
      * 文章点赞/取消点赞
@@ -92,14 +85,18 @@ public class ArticleService {
         }
         // 2. 检查当前点赞状态
         boolean currentLikeStatus = likeRepository.existsByArticleIdAndUserId(articleId, userId);
+        // 修正：当前状态为true时，说明已经点赞，此时应该发送UNLIKE事件
+        // 当前状态为false时，说明未点赞，此时应该发送LIKE事件
+        EventType eventType = currentLikeStatus ? EventType.UNLIKE : EventType.LIKE;
+        // 乐观更新Redis计数（预操作）
+        updateRedisCount(RedisKeys.ARTICLE_LIKE_COUNT, articleId, eventType == EventType.LIKE);
+        String operationId = UUID.randomUUID().toString(); // 生成唯一操作切换状态
+
         // 3. 发送消息到MQ
         try {
             System.out.println("成功发送消息"); // 打印序列化后的消息内容
-            ArticleLikeMessage message = new ArticleLikeMessage(articleId, userId, currentLikeStatus);
-
-            ObjectMapper mapper = new ObjectMapper();
-            log.info("Sending message: {}", mapper.writeValueAsString(message));
-
+            ArticleLikeMessage message = new ArticleLikeMessage(
+                    articleId, userId, currentLikeStatus, operationId, eventType);
 
             rabbitTemplate.convertAndSend(
                     RabbitMQConfig.ARTICLE_EXCHANGE,
@@ -115,8 +112,21 @@ public class ArticleService {
             return Result.success("操作成功");
         } catch (Exception e) {
             log.error("发送点赞消息失败", e);
+            rollbackRedisCount(RedisKeys.ARTICLE_LIKE_COUNT, articleId, eventType == EventType.LIKE);
             return Result.serverError("点赞服务暂时不可用");
         }
+    }
+
+    /**
+     * Redis 计数更新方法
+     */
+    private void updateRedisCount(RedisKeys keyEnum, Long resourceId, boolean isAdd){
+        String key = String.format(keyEnum.getKeyPattern(), resourceId);
+        redisTemplate.opsForValue().increment(key, isAdd ? 1 : -1);
+    }
+    // 统一回滚方法
+    private void rollbackRedisCount(RedisKeys keyEnum, Long resourceId, boolean wasAdd) {
+        updateRedisCount(keyEnum, resourceId, !wasAdd); // 回滚操作
     }
 
     /**
@@ -126,15 +136,34 @@ public class ArticleService {
      * @param content 评论内容
      * @param parentId 父评论ID（可为null，表示直接评论文章）
      */
-    public void commentArticle(Long articleId, Long userId, String content, Long parentId) {
-        ArticleCommentMessage commentMessage = new ArticleCommentMessage(articleId, userId, content, parentId);
+    public Result<Object> commentArticle(Long articleId, Long userId, String content, Long parentId) {
 
-        rabbitTemplate.convertAndSend(
-                RabbitMQConfig.ARTICLE_EXCHANGE,
-                RabbitMQConfig.ROUTING_KEY_COMMENT,
-                commentMessage
-        );
-        /*eventPublisher.publishEvent(new ArticleCommentEvent(articleId, userId, content, parentId));*/
+        // 1. 验证资源存在性
+        if (!articleRepository.existsById(articleId)) {
+            return Result.notFound().message("文章不存在");
+        }
+        updateRedisCount(RedisKeys.ARTICLE_COMMENT_COUNT, articleId,true);
+        String operationId = UUID.randomUUID().toString(); // 生成唯一操作切换状态
+        try {
+            ArticleCommentMessage commentMessage = new ArticleCommentMessage(articleId, userId, content, parentId, operationId);
+
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.ARTICLE_EXCHANGE,
+                    RabbitMQConfig.ROUTING_KEY_COMMENT,
+                    commentMessage,
+                    msg -> {
+                        msg.getMessageProperties().setMessageId(commentMessage.getOperationId());
+                        msg.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+                        return msg;
+                    }
+            );
+
+            return Result.success("操作成功");
+        } catch (Exception e) {
+            log.error("发送点赞消息失败", e);
+            rollbackRedisCount(RedisKeys.ARTICLE_COMMENT_COUNT, articleId, true);
+            return Result.serverError("点赞服务暂时不可用");
+        }
     }
 
     /**
@@ -142,7 +171,6 @@ public class ArticleService {
      * @param followerId 当前用户ID
      * @param followingId 被关注用户ID
      */
-    @Transactional
     public void toggleFollowUser(Long followerId, Long followingId) {
         boolean isFollowing = followRepository.existsByFollowerIdAndFollowingId(followerId, followingId);
 
@@ -161,18 +189,42 @@ public class ArticleService {
      * @param articleId 文章ID
      * @param userId 当前用户ID
      */
-    @Transactional
-    public void toggleCollectArticle(Long articleId, Long userId) {
+    public Result<Object> toggleCollectArticle(Long articleId, Long userId) {
+        // 1. 验证资源存在性
+        if (!articleRepository.existsById(articleId)) {
+            return Result.notFound().message("文章不存在");
+        }
+        // 2. 检查当前收藏状态
         boolean isCollected = collectionRepository.existsByUserIdAndArticleId(userId, articleId);
-        ArticleCollectionMessage collectionMessage = new ArticleCollectionMessage(articleId, userId, !isCollected);
 
-        rabbitTemplate.convertAndSend(
-                RabbitMQConfig.ARTICLE_EXCHANGE,
-                RabbitMQConfig.ROUTING_KEY_COLLECTION,
-                collectionMessage
-        );
-        /*eventPublisher.publishEvent(new ArticleCollectionMessage(articleId, userId,isCollected));*/
+        EventType eventType = isCollected ? EventType.UNCOLLECT : EventType.COLLECT;
+        // 乐观更新Redis计数（预操作）
+        updateRedisCount(RedisKeys.ARTICLE_COLLECT_COUNT, articleId, eventType == EventType.COLLECT);
+
+        String operationId = UUID.randomUUID().toString(); // 生成唯一操作切换状态
+
+        try {
+            ArticleCollectionMessage collectionMessage = new ArticleCollectionMessage(
+                    articleId, userId, isCollected, operationId, eventType);
+
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.ARTICLE_EXCHANGE,
+                    RabbitMQConfig.ROUTING_KEY_COLLECTION,
+                    collectionMessage,
+                    msg -> {
+                        msg.getMessageProperties().setMessageId(collectionMessage.getOperationId());
+                        msg.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+                        return msg;
+                    }
+            );
+            return Result.success("操作成功");
+        } catch (Exception e) {
+            log.error("发送收藏消息失败", e);
+            rollbackRedisCount(RedisKeys.ARTICLE_COLLECT_COUNT, articleId, eventType == EventType.COLLECT);
+            return Result.serverError("收藏服务暂时不可用");
+        }
     }
+
 
 
 
@@ -187,7 +239,9 @@ public class ArticleService {
      * @return
      */
     public Page<ArticleDTO> getFilteredArticles(
-            int page, int size, String mainTag, String sort, Long authorId, String currentUsername) {
+            int page, int size,
+            String mainTag, String sort,
+            Long authorId, String currentUsername) {
 
         Pageable pageable = PageRequest.of(page - 1, size, parseSort(sort));
         Page<Articles> articlesPage = articleRepository.findArticlesFull(mainTag, authorId, pageable);
@@ -202,15 +256,52 @@ public class ArticleService {
                 dto.setIsCollected(false);
             } else {
                 // 已登录用户，查询实际互动状态
-                User currentUser = userRepository.findByNickname(currentUsername)
+                User currentUser = userRepository.findByPhone(currentUsername)
                         .orElseThrow(() -> new RuntimeException("User not found"));
                 dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
+                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
+                System.out.println("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
+                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
                 dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
                 dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
             }
 
             return dto;
         });
+    }
+
+    public PageResult<ArticleDTO> getAdminFilteredArticles(
+            int pageNum, int pageSize,
+            String mainTag,
+            Long authorId, String currentUsername,
+            String sortField,
+            String sortDirection) {
+// 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
+        Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
+        Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
+        Page<Articles> articlesPage =articleRepository.findArticlesFull(mainTag, authorId, pageable);
+        return PageUtils.toPageResult(articlesPage.map(article -> {
+            ArticleDTO dto = convertToDTO(article, article.getId(),article.getAuthor().getId());
+
+            // 当用户未登录时，互动状态全部设为false
+            if (currentUsername == null) {
+                dto.setIsLiked(false);
+                dto.setIsFollowed(false);
+                dto.setIsCollected(false);
+            } else {
+                // 已登录用户，查询实际互动状态
+                User currentUser = userRepository.findByPhone(currentUsername)
+                        .orElseThrow(() -> new RuntimeException("User not found"));
+                dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
+                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
+                System.out.println("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
+                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
+                dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
+                dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
+            }
+
+            return dto;
+        }),pageNum );
     }
 
     private Sort parseSort(String sort) {
@@ -226,49 +317,6 @@ public class ArticleService {
         }
     }
 
-/*    *//**
-     * 保存文章
-     * @param article
-     * @return
-     *//*
-    @Transactional
-    public Articles saveArticle(Articles article) {
-        // 1.自动设置时间戳(如果JPA审计未启用)
-        if(article.getId() == null){
-            article.setCreatedAt(LocalDateTime.now());
-        }
-        article.setUpdatedAt(LocalDateTime.now());
-        // 2. 智能封面图处理
-        if (StringUtils.isEmpty(article.getCoverImage())) {
-            article.setCoverImage(
-                    Optional.ofNullable(article.getMedia())
-                            .flatMap(media -> media.stream()
-                                    .filter(m -> m.getType() == ArticleMedia.MediaType.IMAGE)
-                                    .findFirst()
-                                    .map(ArticleMedia::getUrl))
-                            .orElse(DEFAULT_COVER_IMAGE));
-        }
-        // 3. 保存主实体（级联保存媒体和标签）
-        return articleRepository.save(article);
-    }*/
-
-    /**
-     * 根据作者id查找
-     * @param authorId
-     * @return
-     */
-    public List<Articles> findByAuthorId(Long authorId) {
-        // 1. 验证作者是否存在
-        if (!userRepository.existsById(authorId)) {
-            throw new BusinessException("作者ID不存在: " + authorId);
-        }
-        // 2.查询文章列表
-        // 默认按最新排序（DESC）
-        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
-        List<Articles> articles = articleRepository.findByAuthorId(authorId, sort);
-
-        return  articles;
-    }
 
    /* *//**
      * 处理默认的封面图
@@ -391,6 +439,18 @@ public class ArticleService {
     }
 
     /**
+     * 根据作者id查找
+     * @param authorId
+     * @return
+     */
+    public List<Articles> findByAuthorId(Long authorId) {
+        // 1. 验证作者是否存在
+        if (!userRepository.existsById(authorId)) {
+            throw new BusinessException("作者ID不存在: " + authorId);
+        }
+        return articleRepository.findByAuthorId(authorId);
+    }
+    /**
      * 新增，仅返回实体
      * @param id 文章ID
      * @return Articles
@@ -407,7 +467,6 @@ public class ArticleService {
      */
     @Transactional
     public void addLike(Long articleId, Long userId) {
-
         log.info("处理点赞请求：articleId={}, userId={}", articleId, userId);
         Articles article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
@@ -419,20 +478,16 @@ public class ArticleService {
             log.info("用户 {} 已点赞文章 {}，跳过插入", userId, articleId);
             return;
         }
-
         // 创建点赞记录
         ArticleLike like = new ArticleLike();
         like.setArticle(article);
         like.setUser(user);
         like.setCreatedAt(LocalDateTime.now());
         likeRepository.save(like);
-
         // 更新文章点赞数
         article.setLikeCount(article.getLikeCount() + 1);
         articleRepository.save(article);
         log.info("成功插入点赞记录：{}", like);
-
-
     }
 
     /**
@@ -440,10 +495,7 @@ public class ArticleService {
      */
     @Transactional
     public void removeLike(Long articleId, Long userId) {
-  /*      String lockKey = "like:lock:" + articleId + ":" + userId;
-        if (!redisTemplate.opsForValue().setIfAbsent(lockKey, "1", 10, TimeUnit.SECONDS)) {
-            throw new RuntimeException("操作频繁，请稍后再试");
-        }*/
+
         try {
             log.info("开始执行取消点赞，articleId: {}, userId: {}", articleId, userId);
 
@@ -495,17 +547,20 @@ public class ArticleService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        if (parentId != 0) { // 仅当 parentId 非 0 时，才查询父评论
-            Optional<ArticleComment> parentComment = commentRepository.findById(parentId);
-            parentComment.orElseThrow(() -> new RuntimeException("父评论不存在"));
-        }
-        // 创建评论
         ArticleComment comment = new ArticleComment();
         comment.setArticle(article);
         comment.setUser(user);
         comment.setContent(content);
         comment.setCreatedAt(LocalDateTime.now());
 
+        // 处理父评论关联
+        if (parentId != null && parentId > 0) {
+            ArticleComment parentComment = commentRepository.findById(parentId)
+                    .orElseThrow(() -> new RuntimeException("父评论不存在"));
+            comment.setParentComment(parentComment);
+            // 将当前评论添加到父评论的回复列表中
+            parentComment.getReplies().add(comment);
+        }
 
         commentRepository.save(comment);
 
@@ -700,25 +755,55 @@ public class ArticleService {
         }
         return dto;
     }
-
-    public ArticleDTO toggleLikeAndGetArticle(Long articleId, Long userId) {
-        // 发送消息到MQ处理点赞逻辑
-        toggleLikeArticle(articleId, userId);
-
-      /*  // 等待一小段时间（可优化为异步回调）
-        try {
-            Thread.sleep(200); // 仅作示例，实际应使用更优雅的方式
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }*/
-
+    @Transactional(readOnly = true)
+    public ArticleDTO toggleAndGetArticle(Long articleId, Long userId , String eventType ) {
+        if(Objects.equals(eventType, "LIKE")){
+            toggleLikeArticle(articleId, userId);
+        }else if("COLLECT".equals(eventType)){
+            toggleCollectArticle(articleId, userId);
+        }else if("FOLLOWER".equals(eventType)){
+            // 这里的articleId是关注者，userId为被关注者
+            toggleFollowUser(articleId, userId);
+        }
         // 获取更新后的文章数据
         Articles article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
-
-        // 转换为DTO并设置互动状态
-        System.out.println("点赞状态："+likeRepository.existsByArticleIdAndUserId(articleId, userId));
         return convertToDTO(article,articleId, userId);
     }
 
+    @Transactional
+    public ArticleDTO updateArticle(ArticleCreateDTO articleDTO, Long articleId) {
+        // 1. 查询要更新的文章
+        Articles article = articleRepository.findById(articleId)
+                .orElseThrow(() -> new RuntimeException("文章不存在"));
+        // 关键：获取并设置作者信息，确保作者关联不丢失
+        User author = article.getAuthor(); // 获取原作者信息
+        if (author == null) {
+            throw new RuntimeException("文章作者信息丢失");
+        }
+        // 2. 更新基本字段
+        article.setTitle(articleDTO.getTitle());
+        article.setContent(articleDTO.getContent());
+        article.setUpdatedAt(LocalDateTime.now());
+        article.setAuthor(author); // 明确设置作者关联
+
+        // 4. 处理标签（与创建逻辑相同）
+        if (articleDTO.getTags() != null) {
+            List<Tags> tags = articleDTO.getTags().stream()
+                    .map(tagName -> tagRepository.findByName(tagName)
+                            .orElseGet(() -> {
+                                Tags tag = new Tags();
+                                tag.setName(tagName);
+                                return tagRepository.save(tag);
+                            }))
+                    .collect(Collectors.toList());
+            article.setTags(new HashSet<>(tags));
+        }
+
+        // 5. 保存更新
+        Articles updatedArticle = articleRepository.save(article);
+
+        // 6. 转换为DTO返回（与创建逻辑相同）
+        return convertToDTO(updatedArticle, updatedArticle.getId(), updatedArticle.getAuthor().getId());
+    }
 }

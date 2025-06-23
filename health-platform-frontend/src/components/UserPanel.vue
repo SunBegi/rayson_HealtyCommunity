@@ -22,7 +22,7 @@
       <div class="author-card">
         <!-- 返回按钮 -->
         <el-button
-            @click="router.push('/')"
+            @click="router.push('/community')"
             class="back-btn"
 
             icon="el-icon-arrow-left"
@@ -55,7 +55,7 @@
             <div class="stat-divider"></div>
             <div class="stat-item">
               <div class="stat-number">{{ totalViews }}</div>
-              <div class="stat-label">阅读</div>
+              <div class="stat-label">收藏</div>
             </div>
             <div class="stat-divider"></div>
             <div class="stat-item">
@@ -106,15 +106,15 @@ import { ElMessage } from 'element-plus'
 import axios from "axios";
 import { watch } from 'vue' // 新增 watch
 
-
+import { emitter } from "@/utils/eventBus.js";
 const loading = ref(true);
 const route = useRoute();
 const router = useRouter();
 const authorId = ref(route.params.id) // 改为响应式
 const authorData = ref({});
 const authorArticles = ref([]);
-const totalViews = computed(() => authorArticles.value.reduce((sum, a) => sum + a.views, 0));
-const totalLikes = computed(() => authorArticles.value.reduce((sum, a) => sum + a.likes, 0));
+const totalViews = computed(() => authorArticles.value.reduce((sum, a) => sum + a.collection, 0));
+const totalLikes = computed(() => authorArticles.value.reduce((sum, a) => sum + a.likeCount, 0));
 
 // 新增统一数据加载方法
 const loadAuthorData = async () => {
@@ -136,12 +136,15 @@ const loadAuthorData = async () => {
     authorArticles.value = res.map(article => ({
       id: article.id,
       title: article.title,
-      content: article.content,
       views: article.views,
-      likes: article.likes,
-      comments: article.comments,
+      content: article.content || '无内容',
       tags: article.tags,
       media: article.media,
+      isLiked: article.isLiked || false,
+      likeCount: article.likeCount || 0,
+      commentCount: article.commentCount || 0,
+      collection: article.collection || 0,
+      isCollected: article.isCollected || false,
       author: {
         id: article.author.id,
         avatar: article.author.avatar,
@@ -205,12 +208,27 @@ const logout = () => {
 };
 
 
+onMounted(() => {
+  loadAuthorData();
+
+  // 监听文章刷新事件
+  emitter.on('refresh-author-articles', (articleId) => {
+    // 延迟加载以确保后端数据已更新
+    setTimeout(() => {
+      loadAuthorData();
+    }, 300);
+  });
+});
+
+onBeforeUnmount(() => {
+  emitter.off('refresh-author-articles');
+});
 </script>
 
 <style scoped>
 /* 保持原有布局结构 */
 .author-profile {
-  width: 780px;
+  width: 740px;
   margin: 0 auto;
   padding: 0;
   min-height: 100vh;

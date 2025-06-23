@@ -1,461 +1,993 @@
 <template>
-  <div class="home-container">
-    <!-- 顶部导航栏 -->
-    <header class="app-header">
-      <div class="header-content">
-        <!-- Logo和标题组合 -->
-        <div class="brand-group">
-          <router-link to="/" class="logo-link">
-            <img :src="logoImg" alt="健康科普社区" class="logo">
-          </router-link>
-          <h1 class="site-title">健康科普社区</h1>
-        </div>
-        <!-- 导航菜单 -->
-        <nav class="main-nav">
-          <router-link to="/" class="nav-item active" >首页</router-link>
-          <router-link to="/science" class="nav-item">健康科普</router-link>
-          <router-link to="/community" class="nav-item">社区动态</router-link>
-          <router-link to="/ask" class="nav-item">在线问答</router-link>
-          <router-link to="/nutrition" class="nav-item">营养健康</router-link>
-          <router-link to="/disease" class="nav-item">疾病预防</router-link>
-<!--          <router-link to="/exercise" class="nav-item">运动健身</router-link>-->
+  <div class="home-container" >
+    <!-- 动态粒子背景 -->
+    <div class="home-particle-bg" ref="particleContainer"></div>
+    <!-- 英雄区域 -->
+    <section class="home-hero-section" >
 
-        </nav>
-        <!-- 右侧功能区 -->
-        <div class="header-right">
-          <!-- 搜索组合 -->
-          <div class="search-group">
-            <el-input
-                v-model="data.searchKeyword"
-                placeholder="搜索健康知识..."
-                class="custom-input"
-            >
-              <template #prefix>
-                <el-icon><Search /></el-icon>
-              </template>
-            </el-input>
-            <el-button
-                type="primary"
-                class="search-btn"
-                @click="handleSearch"
-            >
-              搜索
-            </el-button>
+      <div class="home-hero-bg">
 
+        <img src="@/assets/picture/home/background.png" alt="健康生活背景图" class="home-bg-image">
+        <div class="home-bg-overlay"></div>
+        <!-- 背景动态效果元素 -->
+        <div class="home-bg-shapes"></div>
+
+      </div>
+
+      <div class="home-hero-content container">
+        <div class="home-hero-text" ref="heroText">
+          <h1 class="home-hero-title">
+            健康生活<br>
+            <span class="home-accent-text">智慧</span>社区
+          </h1>
+          <p class="home-hero-subtitle">
+            探索专业健康知识，<br>
+            开启个性化健康生活方式
+          </p>
+          <div class="home-hero-cta">
+            <button class="home-btn-primary" @click="goToLogin">立即体验</button>
+            <button class="home-btn-secondary" @click="scrollToFeatures">了解更多</button>
           </div>
-          <!-- 登录注册按钮组 -->
+        </div>
+      </div>
 
-            <!-- 未登录状态 -->
-            <div  class="auth-group" v-if="!isLoggedIn">
-              <el-button class="login-btn" @click="toLogin">登录</el-button>
-              <el-button type="primary" class="register-btn" @click="toRegister">注册</el-button>
+      <!-- 向下滚动指示器 -->
+      <div class="home-scroll-indicator" @click="scrollToFeatures">
+        <i class="el-icon-arrow-down"></i>
+      </div>
+    </section>
+
+    <!-- 功能板块 -->
+    <section class="home-features-section" ref="featuresSection">
+      <div class="home-section-wrapper">
+        <div class="home-section-header">
+          <h2 class="home-section-title">我们的服务</h2>
+          <p class="home-section-subtitle">探索全方位的健康管理服务</p>
+        </div>
+
+        <div class="home-features-grid">
+          <!-- 健康科普 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="1">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/健康科普.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">健康科普</h3>
+              <p class="home-feature-description">获取专业健康知识，守护您的健康生活</p>
+              <button class="home-btn-feature" @click="goToHealthKnowledge">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
             </div>
-            <!-- 已登录状态 -->
-          <div v-else style="display: flex; align-items: center; gap: 12px;">
-            <el-button class="profile-btn" @click="viewAuthor()">
-              <img :src="user" style="width: 20px; height: 24px;">&nbsp;个人中心
-            </el-button>
-            <notification-component style="margin-top: 4px;">
-              <template #default>
-                <div class="notification-badge" style="padding: 8px 10px; border-radius: 20px; height: 34px; align-items: center;">
-                  <el-icon><Message style="font-size: 16px; color: #666;"/></el-icon>
-                  <span class="badge-count" style="min-width: 15px; height: 18px; font-size: 10px; line-height: 18px;">
-                  {{ notificationCount }}
-                </span>
-                </div>
-              </template>
-            </notification-component>
           </div>
-          </div>
-      </div>
-    </header>
-    <!-- 轮播图区域 -->
-    <div class="carousel-container">
-      <el-carousel :interval="4000" height="450px">
-        <el-carousel-item v-for="(item, index) in bannerImages" :key="index">
-          <img :src="item.url" :alt="item.title" class="carousel-image">
-          <h3 class="carousel-title">{{ item.title }}</h3>
-        </el-carousel-item>
-      </el-carousel>
-    </div>
-    <!-- 主体内容区 -->
-    <main class="main-content">
-      <!-- 左侧侧边栏 -->
-      <aside class="left-sidebar">
-        <section class="sidebar-block">
-          <h3 class="sidebar-title"><el-icon><Expand /></el-icon> &nbsp;健康分类</h3>
-          <ul class="category-list">
-            <li v-for="category in categories" :key="category.id" class="category-item">
-              <router-link :to="category.link">{{ category.name }}</router-link>
-            </li>
-          </ul>
-        </section>
-        <section class="sidebar-block">
-          <h3 class="sidebar-title"><el-icon><Memo /></el-icon> &nbsp; 热门文章</h3>
-          <ul class="hot-articles">
-            <li v-for="article in hotArticles" :key="article.id" class="article-item">
-              <img :src="hot">
-              <router-link :to="article.link">{{ article.title }}</router-link><hr>
-            </li>
-          </ul>
-        </section>
-        <section class="sidebar-block">
-          <h3 class="sidebar-title"> <el-icon><Opportunity /></el-icon> &nbsp; 健康小贴士</h3>
-          <div class="health-tips">
-            <p v-for="tip in healthTips" :key="tip">{{ tip }}</p>
-          </div>
-        </section>
-      </aside>
 
-      <!-- 中间主内容 -->
-      <div class="content-primary">
-<!--         分类导航-->
-<!--        <nav class="category-nav">
-          <button
-              v-for="category in categories"
-              :key="category.id"
-              class="category-tab"
-              :class="{ active: activeCategory === category.id }"
-              @click="handleCategoryChange(category.id)"
-          >
-            {{ category.name }}
-          </button>
-        </nav>-->
-        <!-- 加载状态 -->
-        <div v-if="isLoading" class="loading">
-<!--          <el-icon class="is-loading"><Loading /></el-icon>-->
-          <el-skeleton :rows="5" animated />
-          加载中...
+          <!-- 社区动态 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="2">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/社区动态-copy.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">社区动态</h3>
+              <p class="home-feature-description">参与健康话题讨论，分享健康生活点滴</p>
+              <button class="home-btn-feature" @click="goToCommunity">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 在线问答 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="3">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/在线问答.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">在线问答</h3>
+              <p class="home-feature-description">专家在线答疑，解决您的健康疑惑</p>
+              <button class="home-btn-feature" @click="goToHealthChat">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 膳食计划 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="4">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/膳食.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">膳食计划</h3>
+              <p class="home-feature-description">定制专属膳食计划，享受健康饮食</p>
+              <button class="home-btn-feature" @click="goToMealPlanner">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 健康运动 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="5">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/运动模式.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">健康运动</h3>
+              <p class="home-feature-description">专业运动指导，科学规划健身路径</p>
+              <button class="home-btn-feature" @click="goToHealthExercise">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 健康测试 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="6">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/健康测试.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">健康测试</h3>
+              <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
+              <button class="home-btn-feature" @click="goToHealthTest">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 营养分析 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="6">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/营养早餐.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">营养分析</h3>
+              <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
+              <button class="home-btn-feature" @click="goFoodAnalyzer">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
         </div>
-
-        <!-- 文章列表 -->
-
-        <div class="content-primary">
-            <router-view :articles="articles"></router-view>
-        </div>
-
-        <!-- 分页组件 -->
-<!--        <el-pagination
-            v-model:current-page="pagination.page"
-            :page-size="pagination.size"
-            :total="pagination.total"
-            layout="prev, pager, next"
-            @current-change="handlePageChange"
-        />-->
       </div>
-
-
-      <!-- 右侧边栏 -->
-      <aside class="content-sidebar">
-        <!-- 热门话题 -->
-        <section class="sidebar-block hot-topics">
-          <h3 class="sidebar-title">
-            <img :src="hot_total"> 今日热门话题&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-            <a onclick=""><el-icon><Refresh /></el-icon>刷新</a>
-          </h3>
-          <ul class="topic-list">
-            <li
-                v-for="(topic, index) in hotTopics"
-                :key="topic.id"
-                class="topic-item"
-                :class="{ 'top3': index < 3 }"
-            >
-              <span class="rank">{{ index + 1 }}.</span>
-              {{ topic.title }}
-              <span class="hot-tag" v-if="index < 3">HOT</span>
-            </li>
-          </ul>
-        </section>
-        <!-- 专家推荐 -->
-        <section class="sidebar-block expert-recommend">
-          <h3 class="sidebar-title">
-            <img :src="expert"> 健康专家
-          </h3>
-          <ExpertCard
-              v-for="expert in experts"
-              :key="expert.id"
-              :expert="expert"
-              class="mb-16"
-          />
-        </section>
-      </aside>
-    </main>
+    </section>
 
     <!-- 页脚 -->
-<!--    <footer class="app-footer">
-      <div class="footer-content">
-        <div class="footer-section about">
-          <h4>关于我们</h4>
-          <p>致力于传播权威健康知识，构建专业医患交流平台</p>
+    <footer class="home-footer">
+      <div class="home-footer-container">
+        <div class="home-footer-content">
+          <div class="home-footer-logo">
+            <img src="@/assets/picture/logo/logo.png" alt="健康生活智慧社区">
+            <p class="home-footer-slogan">探索健康知识，开启美好生活</p>
+          </div>
+
+          <div class="home-footer-links">
+            <div class="home-footer-col">
+              <h4 class="home-footer-title">关于我们</h4>
+              <ul>
+                <li><a href="#">公司介绍</a></li>
+                <li><a href="#">团队成员</a></li>
+                <li><a href="#">加入我们</a></li>
+                <li><a href="#">联系方式</a></li>
+              </ul>
+            </div>
+
+            <div class="home-footer-col">
+              <h4 class="home-footer-title">服务项目</h4>
+              <ul>
+                <li><a href="#">健康科普</a></li>
+                <li><a href="#">社区动态</a></li>
+                <li><a href="#">在线问答</a></li>
+                <li><a href="#">膳食计划</a></li>
+              </ul>
+            </div>
+
+            <div class="home-footer-col">
+              <h4 class="home-footer-title">帮助中心</h4>
+              <ul>
+                <li><a href="#">常见问题</a></li>
+                <li><a href="#">使用指南</a></li>
+                <li><a href="#">隐私政策</a></li>
+                <li><a href="#">用户协议</a></li>
+              </ul>
+            </div>
+
+            <div class="home-footer-col">
+              <h4 class="home-footer-title">关注我们</h4>
+              <div class="home-social-links">
+                <a href="#" class="home-social-icon">
+                  <i class="el-icon-weibo"></i>
+                </a>
+                <a href="#" class="home-social-icon">
+                  <i class="el-icon-wechat"></i>
+                </a>
+                <a href="#" class="home-social-icon">
+                  <i class="el-icon-qq"></i>
+                </a>
+                <a href="#" class="home-social-icon">
+                  <i class="el-icon-instagram"></i>
+                </a>
+              </div>
+              <p class="home-footer-contact">客服热线：400-123-4567</p>
+            </div>
+          </div>
         </div>
-        <div class="footer-section links">
-          <h4>快速链接</h4>
-          <router-link to="/about">关于我们</router-link>
-          <router-link to="/contact">联系我们</router-link>
-          <router-link to="/privacy">隐私政策</router-link>
+
+        <div class="home-footer-bottom">
+          <p class="home-copyright">© 2025 健康生活智慧社区 版权所有</p>
+          <div class="home-footer-nav">
+            <a href="#">隐私政策</a>
+            <a href="#">用户协议</a>
+            <a href="#">网站地图</a>
+          </div>
         </div>
       </div>
-      <div class="copyright">
-        © 2025 健康科普社区 保留所有权利
-      </div>
-    </footer>-->
+    </footer>
   </div>
 </template>
 
 <script setup>
-import { ref , onMounted, watchEffect,onUnmounted} from 'vue'
-import user from '@/assets/userPanel.png';
-import ExpertCard from '@/components/ExpertCard.vue'
-import logoImg from '@/assets/picture/logo/logo.png'
-import banner1 from '@/assets/index_lun2.jpg'
-import banner2 from '@/assets/index_lun1.jpg'
-import banner3 from '@/assets/index_lun3.jpg'
-import hot from '@/assets/hot.png'
-import hot_total from '@/assets/hot_total.png'
-import expert from '@/assets/expert.png'
-import {Delete, Edit, Search} from "@element-plus/icons-vue";
-import { useRouter } from 'vue-router'  // 正确导入方式
-import { getArticles } from '@/api/article'
-import { emitter } from '@/utils/eventBus';
-import {ElMessage} from "element-plus";
-import NotificationComponent from './websocket.vue'; // 引入通知组件
-// 文章数据
-const articles = ref([])
-// 分类数据
-const categories = ref([
-  { id: 1, name: '最新动态', link: '/latest' },
-  { id: 2, name: '疾病预防', link: '/disease' },
-  { id: 3, name: '营养健康', link: '/nutrition' },
-  { id: 4, name: '运动健身', link: '/exercise' }
-])
-// 当前选中分类
-const activeCategory = ref('all')
-// 分页参数
-const pagination = ref({
-  page: 1,
-  size: 10,
-  total: 0
-})
-// 加载状态
-const isLoading = ref(false)
-// 获取文章数据
-const fetchArticles = async () => {
-  try {
-    isLoading.value = true
-    const params = {
-      page: pagination.value.page,
-      size: pagination.value.size,
-      tag: activeCategory.value !== 'all' ? activeCategory.value : undefined,
-      sort: 'newest'
-    }
+import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import { debounce } from 'lodash-es';
+import Header from "@/components/Header.vue";
 
-    const response = await getArticles(params)
-    articles.value = response.content
-    pagination.value.total = response.totalElements
-  } catch (error) {
-    console.error('加载失败:', error)
-  } finally {
-    isLoading.value = false
-  }
-}
-
-// 监听参数变化自动加载
-watchEffect(() => {
-  fetchArticles()
-})
-
-// 初始化加载
-onMounted(fetchArticles)
-
-// 分页改变处理
-const handlePageChange = (newPage) => {
-  pagination.value.page = newPage
-}
-
-// 分类切换处理
-const handleCategoryChange = (categoryId) => {
-  activeCategory.value = categoryId
-  pagination.value.page = 1 // 切换分类时回到第一页
-}
-
-
-const data = reactive({
-  searchKeyword:'',
-})
 // 获取路由实例
-const router = useRouter()
-// 判断用户是否登录
-const isLoggedIn = ref(false);
-// 检查登录状态
-const checkLoginStatus = () => {
-  const token = sessionStorage.getItem('token');
-  isLoggedIn.value = token ? true : false;
+const router = useRouter();
+const particleContainer = ref(null);
+const heroText = ref(null);
+const featuresSection = ref(null);
+
+// 显示状态
+const showFeatures = ref(false);
+
+
+watch(() => router.path, () => {
+  // 重置组件状态
+  showFeatures.value = false;
+  nextTick(() => {
+    handleScroll(); // 重新触发滚动事件，更新动画状态
+  });
+});
+
+// 导航方法
+const goToHealthKnowledge = () => router.push('/healthKnowledge');
+const goToCommunity = () => router.push('/community');
+const goToHealthChat = () => router.push('/healthChat');
+const goToMealPlanner = () => router.push('/mealPlanner');
+const goToHealthExercise = () => {
+  ElMessage.info('健康运动功能即将上线，敬请期待！');
+};
+const goToHealthTest = () => {
+  ElMessage.info('健康测试功能即将上线，敬请期待！');
+};
+const goFoodAnalyzer = () => router.push('/foodAnalyzer');
+const goToLogin = () => {
+  const isAuthenticated = !!sessionStorage.getItem('token');
+
+  if (isAuthenticated) {
+    // 用户已登录，提示或跳转到其他页面
+    ElMessage.info('您已登录，正在前往首页...');
+  } else {
+    // 用户未登录，跳转到登录页
+    router.push({ name: 'Login' })
+        .catch(err => {
+          console.error('路由导航错误:', err);
+          alert('导航失败: ' + err.message);
+        });
+  }
 };
 
-// 初始化检查登录状态
-onMounted(checkLoginStatus);
-// 登录跳转方法
-const toLogin = () => {router.push('/login')}
-// 登录跳转方法
-const toRegister = () => {router.push('/register')}
+// 滚动到功能区
+const scrollToFeatures = () => {
+  featuresSection.value.scrollIntoView({ behavior: 'smooth' });
+};
 
-// 模拟数据
-const bannerImages = ref([
-  { id: 1, url: banner1, title: '健康生活从科普开始' },
-  { id: 2, url: banner2, title: '专家在线答疑' },
-  { id: 3, url: banner3, title: '健康中国' },
-])
+// 监听滚动事件
+const handleScroll = debounce(() => {
+  const scrollY = window.scrollY;
 
-const hotTopics = ref([
-  { id: 1, title: '新冠疫苗加强针接种注意事项' },
-  { id: 2, title: '如何预防季节性流感' },
-  { id: 3, title: '心血管疾病早期症状识别' },
-  { id: 4, title: '夏季防暑降温小技巧' },
-  { id: 5, title: '儿童营养膳食搭配指南' }
-])
-
-
-
-const hotArticles = ref([
-  { id: 1, title: '营养健康', link: '/article/1' },
-  { id: 2, title: '心血管疾病预防指南', link: '/article/2' },
-])
-
-const healthTips = ref([
-  '保持充足的睡眠对健康至关重要。',
-  '每天至少喝8杯水，保持身体水分平衡。',
-  '定期进行体育锻炼，增强体质。',
-  '保持均衡饮食，多吃蔬菜水果。',
-  '减少压力，保持良好的心态。'
-])
-
-const experts = ref([
-  {
-    id: 1,
-    name: '王健康教授',
-    title: '心血管疾病专家',
-    answers: 428,
-    followers: 2563,
-    avatar: 'https://via.placeholder.com/150'
-  },
-])
-// 跳转到user主页
-const viewAuthor = () => {
- const authorId = sessionStorage.getItem('userId');
- console.log('用户id：'+authorId)
-  // 使用命名路由跳转
-  router.push({
-    name: 'User',
-    params: { id: authorId }
-  })
-}
-
-// 添加文章后显示
-// 在主页组件中添加以下代码
-const handleRefresh = async (event) => {
-  if (event.type === 'add') {
-    // 显示带有动画的成功提示
-    const message = ElMessage.success({
-      message: '文章发布成功',
-      duration: 2000,
-      customClass: 'success-message',
-      offset: 60
-    })
-
-    // 乐观更新：立即显示新文章（带骨架屏效果）
-    const optimisticArticle = {
-      ...event.article,
-      _isOptimistic: true, // 标记为乐观更新
-      _skeleton: true // 标记为骨架屏状态
-    }
-
-    articles.value.unshift(optimisticArticle)
-
-    // 3秒后静默同步真实数据
-    setTimeout(async () => {
-      try {
-        await fetchArticles()
-
-        // 移除骨架屏状态
-        articles.value = articles.value.map(article => {
-          if (article._isOptimistic) {
-            return {
-              ...article,
-              _skeleton: false
-            }
-          }
-          return article
-        })
-
-        // 5秒后完全移除乐观更新标记
-        setTimeout(() => {
-          articles.value = articles.value.filter(article => !article._isOptimistic)
-        }, 2000)
-
-      } catch (err) {
-        console.error('同步失败:', err)
-        // 保持乐观更新状态，但移除骨架屏
-        articles.value = articles.value.map(article => {
-          if (article._isOptimistic) {
-            return {
-              ...article,
-              _skeleton: false,
-              _syncError: true
-            }
-          }
-          return article
-        })
-      }
-    }, 3000)
+  // 英雄区文字动画
+  if (heroText.value && scrollY < 300) {
+    const opacity = 1 - (scrollY / 300);
+    heroText.value.style.opacity = opacity;
+    heroText.value.style.transform = `translateY(${scrollY * 0.3}px)`;
   }
-}
 
-// 监听删除文章事件
-const handleDeleteArticle = (articleId) => {
-  fetchArticles();
-}
+  // 功能区动画
+  if (featuresSection.value) {
+    const rect = featuresSection.value.getBoundingClientRect();
+    if (rect.top < window.innerHeight - 100) {
+      showFeatures.value = true;
+      animateFeatures();
+    }
+  }
+}, 10);
+
+// 功能卡片动画 - 减慢加载速度
+const animateFeatures = () => {
+  const cards = document.querySelectorAll('.home-feature-card');
+  cards.forEach((card, index) => {
+    const delay = index * 300; // 增加延迟时间，减慢加载速度
+    setTimeout(() => {
+      card.classList.add('animate-in');
+    }, delay);
+  });
+};
+
+// 动态粒子背景
 onMounted(() => {
-  /*监听删除*/
-  emitter.on('delete-article', handleDeleteArticle);
-  /*监听新增*/
-  emitter.on('refresh-articles', handleRefresh);
+  window.addEventListener('scroll', handleScroll);
+
+  if (particleContainer.value) {
+    createParticles(particleContainer.value, 100);
+  }
+
+  // 初始触发一次滚动事件
+  handleScroll();
 });
 
 onUnmounted(() => {
-  emitter.off('refresh-articles', handleRefresh);
+  window.removeEventListener('scroll', handleScroll);
+
+  // 清除粒子动画
+  const particles = document.querySelectorAll('.particle');
+  particles.forEach(particle => particle.remove());
 });
+
+// 使用JavaScript动态创建粒子并设置随机属性
+const createParticles = (container, count) => {
+  for (let i = 0; i < count; i++) {
+    const particle = document.createElement('div');
+
+    // 随机大小
+    const size = Math.random() * 8 + 2;
+
+    // 随机透明度
+    const opacity = Math.random() * 0.5 + 0.1;
+
+    // 随机持续时间
+    const duration = Math.random() * 30 + 20;
+
+    // 随机延迟
+    const delay = Math.random() * 10;
+
+    // 随机位置
+    const top = Math.random() * 100;
+    const left = Math.random() * 100;
+
+    // 随机位移和旋转
+    const x = Math.random() > 0.5 ? Math.random() * 30 + 10 : -(Math.random() * 30 + 10);
+    const y = Math.random() > 0.5 ? Math.random() * 30 + 10 : -(Math.random() * 30 + 10);
+    const rotate = Math.random() > 0.5 ? Math.random() * 10 + 5 : -(Math.random() * 10 + 5);
+
+    particle.classList.add('particle');
+    particle.style.width = `${size}px`;
+    particle.style.height = `${size}px`;
+    particle.style.backgroundColor = `rgba(255, 255, 255, ${opacity})`;
+    particle.style.borderRadius = '50%';
+    particle.style.position = 'absolute';
+    particle.style.top = `${top}%`;
+    particle.style.left = `${left}%`;
+    // 使用JavaScript设置transform
+    particle.style.transform = `translate(0, 0) rotate(0deg)`;
+    // 使用JavaScript设置动画
+    particle.style.animation = `home-float ${duration}s ease-in-out ${delay}s infinite`;
+    particle.style.zIndex = '1';
+    // 设置自定义属性，用于动画
+    particle.dataset.x = x;
+    particle.dataset.y = y;
+    particle.dataset.rotate = rotate;
+    container.appendChild(particle);
+  }
+};
+
 </script>
 
-<style lang="scss" scoped>
-@import "@/assets/scss/home.scss";
+<style lang="css" scoped>
+/* 基础容器 */
+.home-container {
+  position: relative;
+  overflow: hidden;
+}
 
-/* 响应式设计 */
-@media (max-width: 992px) {
-  .fixed-sidebar {
-    position: static;
-    width: auto;
-    height: auto;
+/* 动态粒子背景 */
+.home-particle-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.particle {
+  --random-x: 0px;
+  --random-y: 0px;
+  --random-rotate: 0deg;
+  position: absolute;
+  border-radius: 50%;
+  animation: home-float 10s infinite alternate ease-in-out;
+}
+
+@keyframes home-float {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate(calc(var(--random-x) + 5px), calc(var(--random-y) - 3px)) rotate(calc(var(--random-rotate) + 5deg));
   }
 }
 
-
-.profile-btn:hover {
-  box-shadow: 0 4px 12px rgba(20, 128, 239, 0.8);
-}
-.profile-btn {
-  border-radius: 20px;
-  padding: 8px 16px;
-  border: none !important; /* 去掉边框 */
-  transition: all 0.3s;
+/* 英雄区域样式 */
+.home-hero-section {
+  position: relative;
+  height: 100vh;
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: transparent; /* 透明背景，避免视觉冲突 */
+  justify-content: center;
+  overflow: hidden;
+  z-index: 20; /* 避免被头部遮挡 */
 }
 
-.profile-btn img {
-  width: 24px; /* 统一图片尺寸 */
-  height: 24px;
+.home-hero-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
 }
 
+.home-bg-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.5) contrast(1.2);
+  animation: bgZoom 20s infinite alternate ease-in-out;
+}
+
+.home-bg-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.4), rgba(0,0,0,0.7));
+}
+
+.home-bg-shapes {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.home-bg-shapes::before {
+  content: '';
+  position: absolute;
+  bottom: -100px;
+  left: -50px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: rgba(76, 175, 80, 0.1);
+  animation: floatShape 20s infinite alternate ease-in-out;
+}
+
+.home-bg-shapes::after {
+  content: '';
+  position: absolute;
+  top: 100px;
+  right: -100px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: rgba(139, 195, 74, 0.1);
+  animation: floatShape 25s infinite alternate ease-in-out;
+}
+
+.home-hero-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 800px;
+  padding: 0 20px;
+}
+
+.home-hero-text {
+  opacity: 0;
+  transform: translateY(50px);
+  transition: opacity 1s ease-out, transform 1s ease-out;
+}
+
+.home-hero-text.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.home-hero-title {
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 900;
+  margin-bottom: 2rem;
+  color: white;
+  line-height: 1.2;
+}
+
+.home-accent-text {
+  color: #4CAF50;
+}
+
+.home-hero-subtitle {
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  margin-bottom: 3rem;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.6;
+}
+
+.home-hero-cta {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.home-btn-primary {
+  background: linear-gradient(90deg, #4CAF50, #8BC34A);
+  color: white;
+  font-size: 1.2rem;
+  padding: 1rem 2.5rem;
+  border-radius: 50px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(76, 175, 80, 0.4);
+  transition: all 0.3s ease;
+}
+
+.home-btn-primary:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 30px rgba(76, 175, 80, 0.6);
+}
+
+.home-btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font-size: 1.2rem;
+  padding: 1rem 2.5rem;
+  border-radius: 50px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+  transition: all 0.3s ease;
+}
+
+.home-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-3px);
+}
+
+.home-scroll-indicator {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 2rem;
+  animation: bounce 2s infinite;
+  cursor: pointer;
+  z-index: 2;
+}
+
+@keyframes bgZoom {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.1); }
+}
+
+@keyframes floatShape {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(20px, -30px); }
+}
+
+@keyframes bounce {
+  0%, 20%, 50%, 80%, 100% { transform: translateY(0) translateX(-50%); }
+  40% { transform: translateY(-20px) translateX(-50%); }
+  60% { transform: translateY(-10px) translateX(-50%); }
+}
+
+/* 通用部分样式 */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.section-header {
+  text-align: center;
+  margin-bottom: 4rem;
+}
+
+.section-title {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.section-title::after {
+  content: '';
+  display: block;
+  width: 80px;
+  height: 4px;
+  background: #4CAF50;
+  margin: 0.5rem auto 0;
+  border-radius: 2px;
+}
+
+.section-subtitle {
+  font-size: 1.2rem;
+  color: #666;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* 功能板块 */
+.home-features-section {
+  padding: 2rem 0;
+  position: relative;
+  background: linear-gradient(to bottom, #f9f9f9 0%, #e9f5e9 100%);
+  z-index: 15; /* 避免与其他组件层级冲突 */
+}
+
+.home-features-section::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  left: 0;
+  width: 100%;
+  height: 60px;
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(249,249,249,1) 100%);
+  z-index: 2;
+}
+
+.home-section-wrapper {
+  position: relative;
+  z-index: 3;
+}
+
+.home-features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2.5rem;
+  padding: 0 20px;
+}
+
+.home-feature-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  transform: translateY(50px);
+  opacity: 0;
+  transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.home-feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(76, 175, 80, 0.1);
+}
+
+.home-feature-card.animate-in {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.home-card-inner {
+  padding: 3rem 2rem;
+  text-align: center;
+  position: relative;
+}
+
+.home-card-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, #4CAF50, #8BC34A);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+
+.home-card-inner:hover::before {
+  transform: scaleX(1);
+}
+
+.home-feature-icon {
+  width: 80px;
+  height: 80px;
+  background: rgba(76, 175, 80, 0.1);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 2rem auto;
+  color: #4CAF50;
+  transition: all 0.3s ease;
+}
+
+.home-feature-icon:hover {
+  background: rgba(76, 175, 80, 0.2);
+  transform: scale(1.05);
+}
+
+.home-feature-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.home-feature-description {
+  font-size: 1rem;
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 2rem;
+}
+
+.home-btn-feature {
+  background: transparent;
+  color: #4CAF50;
+  font-size: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 25px;
+  border: 1px solid #4CAF50;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.home-btn-feature:hover {
+  background: linear-gradient(90deg, #4CAF50, #8BC34A);
+  color: white;
+  box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+  transform: translateY(-2px);
+}
+
+/* 页脚 */
+.home-footer {
+  background: #333;
+  color: white;
+  padding: 6rem 0 3rem;
+  margin-top: 3rem;
+}
+
+.home-footer-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.home-footer-content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 4rem;
+}
+
+.home-footer-logo {
+  max-width: 300px;
+}
+
+.home-footer-logo img {
+  height: 50px;
+  margin-bottom: 1.5rem;
+}
+
+.home-footer-slogan {
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.6;
+}
+
+.home-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+
+.home-footer-col {
+  min-width: 200px;
+}
+
+.home-footer-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+}
+
+.home-footer-links ul {
+  list-style: none;
+  padding: 0;
+}
+
+.home-footer-links li {
+  margin-bottom: 1rem;
+}
+
+.home-footer-links a {
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.home-footer-links a:hover {
+  color: white;
+  text-decoration: underline;
+}
+
+.home-social-links {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.home-social-icon {
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  transition: all 0.3s ease;
+}
+
+.home-social-icon:hover {
+  background: #4CAF50;
+}
+
+.home-footer-contact {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.home-footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.home-copyright {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.home-footer-nav {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.home-footer-nav a {
+  color: rgba(255, 255, 255, 0.5);
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.home-footer-nav a:hover {
+  color: white;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .home-hero-title {
+    font-size: clamp(2rem, 6vw, 4rem);
+  }
+
+  .home-hero-subtitle {
+    font-size: clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .home-features-grid {
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .section-title {
+    font-size: 2rem;
+  }
+
+  .home-hero-cta {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .home-btn-primary,
+  .home-btn-secondary {
+    width: 80%;
+  }
+
+  .home-footer-content {
+    flex-direction: column;
+    gap: 3rem;
+  }
+
+  .home-footer-bottom {
+    flex-direction: column;
+    gap: 1rem;
+    text-align: center;
+  }
+}
+
+@media (max-width: 576px) {
+  .home-hero-title {
+    font-size: 2.5rem;
+  }
+
+  .home-hero-subtitle {
+    font-size: 1.2rem;
+  }
+
+
+  .home-features-section {
+    padding: 5rem 0;
+  }
+}
+.section-header .home-section-title {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.home-section-title::after {
+  content: '';
+  display: block;
+  width: 80px;
+  height: 4px;
+  background: #4CAF50;
+  margin: 0.5rem auto 0;
+  border-radius: 2px;
+}
+.home-section-title{
+  font-size: 1.2rem;
+  color: #666;
+  max-width: 800px;
+  margin: 0 auto;
+}
+/* 通用部分样式 */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.home-section-header {
+  text-align: center;
+  margin-bottom: 4rem;
+}
+
+.home-section-header {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.home-section-header::after {
+  content: '';
+  display: block;
+  width: 80px;
+  height: 4px;
+
+  margin: 0.5rem auto 0;
+  border-radius: 2px;
+}
+
+.home-section-header {
+  font-size: 1.2rem;
+  color: #666;
+  max-width: 800px;
+  margin: 0 auto;
+}
 </style>

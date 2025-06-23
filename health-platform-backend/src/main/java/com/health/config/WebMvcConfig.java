@@ -1,8 +1,11 @@
 package com.health.config;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.orm.hibernate5.support.OpenSessionInViewFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -17,12 +20,13 @@ import io.swagger.v3.oas.models.info.Info;
  * @Version: 1.0
  */
 @Configuration
+@Slf4j
 public class WebMvcConfig implements WebMvcConfigurer {
 
     @Value("${file.upload.dir:files}")
     private String uploadDir;
     /**
-     * OpenAPI 配置（Knife4j 4.0+）
+     * 全局 OpenAPI 配置
      */
     @Bean
     public OpenAPI openAPI() {
@@ -32,6 +36,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         .description("该文档包含了基于Spring Boot与Vue 3的个性化健康管理平台的所有接口信息。")
                         .version("1.0"));
     }
+
+
 
 
 

@@ -604,7 +604,7 @@ const handleVideoSelect = (file) => {
 
     &:hover {
       transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 4px 12px rgba(30, 28, 28, 0.1);
 
       .remove-btn {
         opacity: 1;
@@ -630,7 +630,7 @@ const handleVideoSelect = (file) => {
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(0, 0, 0, 0.5);
+      background: rgb(0, 0, 0);
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -755,28 +755,5 @@ const handleVideoSelect = (file) => {
   100% {
     box-shadow: 0 0 0 0 rgba(var(--el-color-primary-rgb), 0);
   }
-}
-</style>
-
-<style>
-.success-message {
-  background: var(--el-color-success-light-9);
-  border-color: var(--el-color-success-light-8);
-  color: var(--el-color-success);
-  font-weight: 500;
-}
-
-.error-message {
-  background: var(--el-color-error-light-9);
-  border-color: var(--el-color-error-light-8);
-  color: var(--el-color-error);
-  font-weight: 500;
-}
-
-.visibility-select .el-select-dropdown__item {
-  padding: 0 16px;
-  height: 36px;
-  line-height: 36px;
-  font-size: 14px;
 }
 </style>

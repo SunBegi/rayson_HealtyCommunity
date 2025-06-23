@@ -30,7 +30,6 @@ public class User {
     private Long id;
     private String nickname; // 用户昵称
     private String avatar;   // 用户头像
-
     @Column(nullable = false, unique = true, length = 11)
     private String phone;
 

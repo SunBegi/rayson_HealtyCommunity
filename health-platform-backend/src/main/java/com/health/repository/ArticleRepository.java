@@ -41,8 +41,14 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
     );
 
     // 方法 1: 使用 Spring Data JPA 自动生成查询
-    List<Articles> findByAuthorId(Long authorId, Sort sort);
-
+    /*List<Articles> findByAuthorId(Long authorId, Sort sort );*/
+    @Query("SELECT a FROM Articles a " +
+            "JOIN FETCH a.author " + // 确保加载作者
+            "LEFT JOIN FETCH a.tags " + // 使用LEFT JOIN，允许文章没有标签
+            "LEFT JOIN FETCH a.media " + // 使用LEFT JOIN，允许文章没有媒体
+            "WHERE a.author.id = :authorId " +
+            "ORDER BY a.createdAt DESC")
+    List<Articles> findByAuthorId(@Param("authorId") Long authorId );
     // 使用 JPQL 查询直接投影所需字段
     @Query("SELECT new com.health.dto.ArticleWithAuthorDTO(a.id, a.title, a.author.id, a.author.nickname) " +
             "FROM Articles a " +

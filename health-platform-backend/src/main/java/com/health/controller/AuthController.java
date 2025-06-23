@@ -47,12 +47,7 @@ public class AuthController {
     @Autowired
     private RedisTemplate<String, String> redisTemplate; // 注入 RedisTemplate
 
-
-
-
-
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
-
     public AuthController() {
     }
 
@@ -106,13 +101,13 @@ public class AuthController {
             redisTemplate.delete("CAPTCHA:" + request.getCaptchaKey());
 
             // ================= 5. 构造响应 =================
+            UserDTO userDTO = convertToDTO(user);
+            LoginResponseDTO responseData = new LoginResponseDTO(token, userDTO);
+
             Map<String, Object> response = Map.of(
                     "code", "200",
                     "message", "登录成功",
-                    "data", Map.of(
-                            "token", token,
-                            "user", user
-                    )
+                    "data", responseData
             );
             log.info("{}登录成功，用户ID：{}", logPrefix, user.getId());
             return ResponseEntity.ok(response);
@@ -140,7 +135,16 @@ public class AuthController {
             ));
         }
     }
-
+    private UserDTO convertToDTO(User user) {
+        return new UserDTO(
+                user.getId(),
+                user.getNickname(),
+                user.getAvatar(),
+                user.getPhone(),
+                user.getFollowingCount(),
+                user.getFollowerCount()
+        );
+    }
     // 验证码校验方法
     private void validateCaptcha(String captchaKey, String inputCode) {
         // 参数基础校验

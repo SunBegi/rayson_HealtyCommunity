@@ -51,12 +51,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/upload/",           // 上传目录
             "/files/",            // 文件访问
             "/swagger-ui/",       // Swagger UI
-            "/v3/api-docs/",      // OpenAPI文档
+            "/v3/api-docs",      // OpenAPI文档
+            "/v3/api-docs/swagger-config",
             "/webjars/",          // WebJars资源
             "/doc.html",          // Knife4j文档
             "/ws/notification",   // 新增：放行 WebSocket 路径
-            "/error"              // 错误页面
-    );
+            "/error"      ,        // 错误页面
+            "/favicon.ico",
+            "/api/HealthScience/",
+            "/api/HealthScience/getAllKnowledgeCards" ,// 明确放行知识卡片接口
+            "/api/food/" ,// 明确放行知识卡片接口
+            "/api/food/clarifaiAnalyze", // 明确放行知识卡片接口,
+            "/api/food/generate-meal-plan", // 明确放行知识卡片接口,
+            "/api/food/recognize", // 明确放行知识卡片接口,
+            "/api/ai/hotQuestions" ,
+            "/api/ai/chat",
+            "/api/face/login",
+            "/api/face/register"
+
+            );
 
     /**
      * 过滤器的核心处理方法
@@ -65,69 +78,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String requestURI = request.getRequestURI();
-        log.info("请求路径：{}", requestURI);
+        // 1. 始终尝试解析Token（无论路径是否需要认证）
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            try {
+                String token = authHeader.substring(7);
+                String username = jwtUtil.getUsernameFromToken(token);
 
-        // 使用startsWith()方法进行前缀匹配，放行公共路径
-        if (PUBLIC_PATHS.stream().anyMatch(requestURI::startsWith)) {
-            log.debug("放行公共路径: {}", requestURI);
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        // 处理需要认证的请求
-        final String authHeader = request.getHeader("Authorization");
-
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            log.debug("未提供有效的Bearer Token，继续过滤器链");
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "未提供有效的Bearer Token");
-            return;
-        }
-
-        try {
-            final String jwt = authHeader.substring(7);
-            log.info("收到Token：{}", jwt); // 打印Token（测试时用，生产需移除）
-            final String username = jwtUtil.getUsernameFromToken(jwt);
-            log.info("解析用户名：{}", username); // 检查是否为null
-
-            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-
-                if (userDetails != null && jwtUtil.validateToken(jwt)) { // 先验证Token有效性
-                    String token = getTokenFromRequest(request);
-                    if (StringUtils.isNotBlank(token)) {
-                        // 检查token是否在黑名单中
-                        Boolean isBlacklisted = redisTemplate.hasKey("logout:" + token);
-                        if (Boolean.TRUE.equals(isBlacklisted)) {
-                            log.warn("检测到黑名单Token：{}", token);
-                            response.sendError(HttpStatus.UNAUTHORIZED.value(), "Token已失效");
-                            return;
-                        }
-
-                        // 设置认证信息
+                if (username != null) {
+                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                    if (userDetails != null && jwtUtil.validateToken(token)) {
+                        // 设置认证信息到SecurityContext
                         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities()
+                                userDetails, null, userDetails.getAuthorities()
                         );
                         authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(authToken);
-                        log.debug("成功设置用户认证: {}", username);
+                        log.debug("设置用户认证: {}", username);
                     }
                 }
+            } catch (Exception e) {
+                log.warn("Token解析失败或无须认证: {}", e.getMessage());
             }
-        } catch (ExpiredJwtException e) {
-            // Token过期处理
-            log.error("JWT 已过期: {}", e.getMessage());
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token 已过期，请重新登录");
-            return;
-        } catch (Exception e) {
-            // 统一异常处理
-            log.error("无法设置用户认证", e);
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token 无效");
         }
 
-        // 继续过滤器链
+        // 2. 执行路径权限检查（由SecurityConfig决定是否放行）
         filterChain.doFilter(request, response);
     }
 

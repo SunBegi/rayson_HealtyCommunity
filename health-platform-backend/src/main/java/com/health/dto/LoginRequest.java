@@ -17,4 +17,6 @@ public class LoginRequest {
 
     @NotBlank(message = "验证码标识不能为空")
     private String captchaKey; // 验证码key
+
+    private String image;
 } 

@@ -7,10 +7,13 @@ package com.health.entity;
  * @Date: 2025-05-12 21:35
  * @Version: 1.0
  */
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Data
@@ -30,8 +33,22 @@ public class ArticleComment {
     @JoinColumn(name = "article_id")
     private Articles article;
 
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
-    private Long parentId;
+    @JsonIgnore // 关键修改：添加JsonIgnore避免循环引用
+    private ArticleComment parentComment; // 父评论关联
+
+    @OneToMany(mappedBy = "parentComment", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ArticleComment> replies = new ArrayList<>(); // 子评论列表
+
+    @JoinColumn(name = "location")
+    private String location;
+
+    @JoinColumn(name = "url")
+    private String url;
+
+    @JoinColumn(name = "commentLikeCount")
+    private Long commentLikeCount;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
