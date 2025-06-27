@@ -38,7 +38,21 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
 
+    @Bean
+    public GroupedOpenApi userGroup() {
+        return GroupedOpenApi.builder()
+                .group("用户接口")
+                .packagesToScan("com.health.controller.user") // 只扫描用户 Controller 所在包
+                .build();
+    }
 
+    @Bean
+    public GroupedOpenApi adminGroup() {
+        return GroupedOpenApi.builder()
+                .group("管理员接口")
+                .packagesToScan("com.health.controller.admin") // 只扫描管理员 Controller 所在包
+                .build();
+    }
 
 
     @Override

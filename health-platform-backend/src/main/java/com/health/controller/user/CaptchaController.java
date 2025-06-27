@@ -1,4 +1,4 @@
-package com.health.controller;
+package com.health.controller.user;
 
 import cn.hutool.core.util.StrUtil;
 import com.health.service.CaptchaService;

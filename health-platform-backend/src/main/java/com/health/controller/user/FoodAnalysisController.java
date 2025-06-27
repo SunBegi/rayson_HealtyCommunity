@@ -1,4 +1,4 @@
-package com.health.controller;
+package com.health.controller.user;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

@@ -71,17 +71,19 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
     int deleteByAuthorAndArticle(@Param("authorId") Long authorId,
                                  @Param("articleId") Long articleId);
 
-    @Query("SELECT a FROM Articles a LEFT JOIN FETCH a.author WHERE a.id = :id")
-    Optional<Articles> findByIdWithAuthor(@Param("id") Long id);
-    
-    @Query("SELECT a FROM Articles a LEFT JOIN FETCH a.author ORDER BY a.createdAt DESC")
-    Page<Articles> findAllWithAuthor(Pageable pageable);
-    
-    @Query("SELECT a FROM Articles a LEFT JOIN FETCH a.author ORDER BY a.likeCount DESC")
-    Page<Articles> findAllOrderByLikeCount(Pageable pageable);
+
 
     @Query("SELECT a FROM Articles a LEFT JOIN FETCH a.author WHERE a.id = :id")
     Articles fetchArticleWithAuthor(@Param("id") Long id);
 
 
+    /******************管理端业务*********************/
+    @Query("SELECT a FROM Articles a " +
+            "LEFT JOIN FETCH a.tags " +
+            "LEFT JOIN FETCH a.media " +
+            "LEFT JOIN FETCH a.author "
+           )
+    Page<Articles> findAdminArticlesFull(Pageable pageable); //获取文章
+    @Query("select t from Tags t ")
+    Page<Articles> findArticlesTag(Pageable pageable); // 获取文章分类
 }

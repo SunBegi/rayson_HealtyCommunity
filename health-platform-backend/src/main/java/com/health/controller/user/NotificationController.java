@@ -1,4 +1,4 @@
-package com.health.controller;
+package com.health.controller.user;
 
 import com.health.common.Result;
 import com.health.entity.Notification;

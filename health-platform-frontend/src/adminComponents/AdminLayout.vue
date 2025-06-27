@@ -10,9 +10,9 @@
             <img src="@/assets/picture/logo/logo.png" class="logo" alt="系统Logo" />
           </div>
           <span class="logo-text">健康管理系统</span>
-          <div class="sidebar-toggle" @click="toggleSidebar">
+<!--          <div class="sidebar-toggle" @click="toggleSidebar">
             <i :class="['fas', sidebarCollapsed ? 'fa-angle-right' : 'fa-angle-left']"></i>
-          </div>
+          </div>-->
         </div>
 
         <el-menu

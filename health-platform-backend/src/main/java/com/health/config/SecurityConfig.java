@@ -54,6 +54,12 @@ public class SecurityConfig {
 
                         // 明确放行不需要认证的接口（按优先级排序）
                         .requestMatchers(
+                                "/v3/api-docs/**",        // 包含所有分组的文档（如 /v3/api-docs/用户接口）
+                                "/swagger-ui/**",         // Swagger UI 页面
+                                "/swagger-resources/**",  // Swagger 资源
+                                "/doc.html",              // 如果你用的是 knife4j 或 springdoc 的 doc.html
+                                "/webjars/**",            // 前端依赖
+
                                 "/api/auth/**",         // 认证相关
                                 "/api/HealthScience/**",
                                 "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口

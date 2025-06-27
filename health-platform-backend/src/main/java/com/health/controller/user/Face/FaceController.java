@@ -1,4 +1,4 @@
-package com.health.controller.Face;
+package com.health.controller.user.Face;
 
 
 import com.health.common.Result;

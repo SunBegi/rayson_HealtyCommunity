@@ -272,35 +272,14 @@ public class ArticleService {
 
     public PageResult<ArticleDTO> getAdminFilteredArticles(
             int pageNum, int pageSize,
-            String mainTag,
-            Long authorId, String currentUsername,
             String sortField,
             String sortDirection) {
-// 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
+            // 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
         Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
-        Page<Articles> articlesPage =articleRepository.findArticlesFull(mainTag, authorId, pageable);
+        Page<Articles> articlesPage =articleRepository.findAdminArticlesFull(pageable);
         return PageUtils.toPageResult(articlesPage.map(article -> {
-            ArticleDTO dto = convertToDTO(article, article.getId(),article.getAuthor().getId());
-
-            // 当用户未登录时，互动状态全部设为false
-            if (currentUsername == null) {
-                dto.setIsLiked(false);
-                dto.setIsFollowed(false);
-                dto.setIsCollected(false);
-            } else {
-                // 已登录用户，查询实际互动状态
-                User currentUser = userRepository.findByPhone(currentUsername)
-                        .orElseThrow(() -> new RuntimeException("User not found"));
-                dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
-                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
-                System.out.println("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
-                log.info("获取到的点赞状态："+likeRepository.existsByArticleAndUser(article, currentUser));
-                dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
-                dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
-            }
-
-            return dto;
+            return convertToDTO(article, article.getId(),article.getAuthor().getId());
         }),pageNum );
     }
 
@@ -806,4 +785,26 @@ public class ArticleService {
         // 6. 转换为DTO返回（与创建逻辑相同）
         return convertToDTO(updatedArticle, updatedArticle.getId(), updatedArticle.getAuthor().getId());
     }
+
+  /******************* 管理端业务*******************/
+    /**
+     * 文章分类
+     * @param pageNum
+     * @param pageSize
+     * @param sortField
+     * @param sortDirection
+     * @return
+     */
+    public PageResult<ArticleDTO> getAllArticlesTag(
+            int pageNum, int pageSize,
+            String sortField, String sortDirection) {
+        // 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
+        Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
+        Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
+        Page<Articles> articlesPage =articleRepository.findArticlesTag(pageable);
+        return PageUtils.toPageResult(articlesPage.map(article -> {
+            return convertToDTO(article, article.getId(),article.getAuthor().getId());
+        }),pageNum );
+    }
+
 }

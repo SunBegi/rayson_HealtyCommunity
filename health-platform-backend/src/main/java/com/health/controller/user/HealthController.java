@@ -1,4 +1,4 @@
-package com.health.controller;
+package com.health.controller.user;
 
 import com.health.entity.HealthData;
 import com.health.service.HealthService;

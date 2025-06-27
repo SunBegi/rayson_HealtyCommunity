@@ -1,16 +1,13 @@
-package com.health.adminController;
+package com.health.controller.user;
 
-import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.dto.ArticleCreateDTO;
 import com.health.dto.ArticleDTO;
+import com.health.dto.CommentDTO;
 import com.health.dto.CommentRequest;
 import com.health.entity.Articles;
 import com.health.entity.User;
-import com.health.repository.CollectionRepository;
-import com.health.repository.FollowRepository;
-import com.health.repository.LikeRepository;
-import com.health.repository.UserRepository;
+import com.health.repository.*;
 import com.health.service.ArticleService;
 import com.health.service.CommentService;
 import com.health.service.NotificationService;
@@ -35,7 +32,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,12 +47,12 @@ import java.util.stream.Collectors;
  * @Date: 2025-03-24 15:12
  * @Version: 1.0
  */
-@Tag(name = "管理员接口", description = "管理员相关操作")
+@Tag(name = "文章接口", description = "与文章相关的操作接口")
 @RestController
-@RequestMapping("/api/admin/article")
+@RequestMapping("/api/article")
 @RequiredArgsConstructor
 @Slf4j
-public class AdminArticleController {
+public class ArticleController {
 
     private final ArticleService articleService;
     @Autowired
@@ -74,6 +73,7 @@ public class AdminArticleController {
      * @param page 页码，默认值为 1
      * @param size 每页数量，默认值为 10
      * @param mainTag 主标签，可选参数
+     * @param sort 排序方式，默认值为 "newest"
      * @param authorId 作者 ID，可选参数
      * @return 分页的文章 DTO 列表
      */
@@ -83,14 +83,13 @@ public class AdminArticleController {
                     content = @Content(schema = @Schema(implementation = Page.class)))
     })
     @GetMapping("/getAllArticles")
-    public ResponseEntity<PageResult<ArticleDTO>> getAllArticles(
+    public ResponseEntity<Page<ArticleDTO>> getAllArticles(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String mainTag,
+            @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(required = false) Long authorId,
-            @AuthenticationPrincipal UserDetails userDetails,
-            @RequestParam(defaultValue = "createdAt") String sortField,
-            @RequestParam(defaultValue = "desc") String sortDirection
+            @AuthenticationPrincipal UserDetails userDetails
     ) {
         String userPhone = Optional.ofNullable(userDetails)
                 .map(UserDetails::getUsername)
@@ -98,8 +97,8 @@ public class AdminArticleController {
 
         log.info("获取文章列表 - 用户: {}", userPhone != null ? userPhone : "匿名用户");
 
-        PageResult<ArticleDTO> articles = articleService.getAdminFilteredArticles(
-                page, size, mainTag, authorId, userPhone,sortField,sortDirection
+        Page<ArticleDTO> articles = articleService.getFilteredArticles(
+                page, size, mainTag, sort, authorId, userPhone
         );
 
         return ResponseEntity.ok(articles);
@@ -228,7 +227,7 @@ public class AdminArticleController {
         }
     }
 
-    @Operation(summary = "文章评论", description = "对文章进行评论或回复")
+    @Operation(summary = "获取文章评论", description = "对文章进行评论或回复")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "评论成功", content = @Content),
             @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content),
