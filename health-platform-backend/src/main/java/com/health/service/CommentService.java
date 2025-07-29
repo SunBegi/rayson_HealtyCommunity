@@ -32,13 +32,8 @@ public class CommentService {
             return commentRepository.getRootCommentsByArticleIdOrderByTime(articleId);
         }
     }
-/*************************管理端*************************/
-    /**
-     * 文章审核
-     * @param sortField
-     * @return
-     */
-/*    public List<ArticleComment> getCommentsReview(String sortField) {
 
-    }*/
+
+
+
 }

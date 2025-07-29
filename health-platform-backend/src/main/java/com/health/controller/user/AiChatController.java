@@ -2,9 +2,9 @@ package com.health.controller.user;
 
 
 import com.health.common.Result;
-import com.health.service.QianFan.AliYunAiService;
+import com.health.service.AiModel.AliYunAiService;
 
-import com.health.service.QianFan.HotQuestionService;
+import com.health.service.AiModel.HotQuestionService;
 
 import com.health.vo.ChatRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -13,8 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ai")

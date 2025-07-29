@@ -120,6 +120,9 @@ clarifai:
 usda:
   api-key: "qAy1wWXTnIVaX8ABuzLNEnfKcTT2ZnUYnohe3SHs"
 
+# 百度AI审核配置
+
+
 edamam:
   nutrition:
     app-id: "1eb59601"
@@ -138,6 +141,10 @@ baidu:
   face:
     api-key: "jKTqjcCq2xCcopKZjaUL0evt"
     secret-key: "yNpP7vwPKHUY4Ec4kLcJuJRRq4lNbMFo"
+  audit:
+    app-id: "119574521"
+    api-key: "DVYzVI8HIDNXhtAYT8Jbibrj"
+    secret-key: "ZSQKDdnIGKF6Uk7V989QzZRDojikjF6I"
 
 volcengine:
   ai:
@@ -160,3 +167,5 @@ langchain4j:
       streaming-chat-model:
       model-name: qwen-plus
       api-key: sk-86d42509b9c3489ea6607473d5c0995c
+server:
+  port: 8080

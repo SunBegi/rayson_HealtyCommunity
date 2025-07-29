@@ -1,7 +1,7 @@
 package com.health.config;
 
-import com.health.service.QianFan.HotQuestionService;
-import com.health.service.QianFan.RedisHotQuestionService;
+import com.health.service.AiModel.HotQuestionService;
+import com.health.service.AiModel.RedisHotQuestionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;

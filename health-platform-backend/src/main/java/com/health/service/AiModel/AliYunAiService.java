@@ -1,4 +1,4 @@
-package com.health.service.QianFan;
+package com.health.service.AiModel;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

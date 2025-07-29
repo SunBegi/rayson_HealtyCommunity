@@ -1,4 +1,4 @@
-package com.health.service.QianFan;
+package com.health.service.AiModel;
 
 import com.health.entity.HotQuestion;
 import com.health.repository.HotQuestionRepository;

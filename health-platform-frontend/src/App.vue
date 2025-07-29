@@ -47,7 +47,16 @@ const router = useRouter();
 
 // 计算属性：判断是否为管理端布局
 const isAdminLayout = computed(() => {
-  return router.currentRoute.value.meta.layout === 'admin';
+  const currentPath = router.currentRoute.value.path;
+  const currentLayout = router.currentRoute.value.meta.layout;
+
+  // 优先通过路径判断，避免刷新时meta信息丢失的问题
+  if (currentPath.startsWith('/admin')) {
+    return true;
+  }
+
+  // 其次通过meta.layout判断
+  return currentLayout === 'admin';
 });
 
 // 计算属性：判断是否为用户端认证页面（登录/注册等）

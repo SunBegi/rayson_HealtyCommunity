@@ -88,19 +88,25 @@ const AdminRoutes = [
         name: 'AdminHome',
         meta: { title: '管理后台首页', requiresAuth: true },
         component: () => import('@/adminComponents/AdminHome.vue')
+      },
+      {
+        path: 'comment-audit',
+        name: 'CommentAudit',
+        meta: { title: '评论审核管理', requiresAuth: true },
+        component: () => import('@/adminComponents/CommentAudit.vue')
       }
     ]
   },
   {
     path: '/admin/login',
     name: 'AdminLogin',
-    meta: { title: '管理员登录', guestOnly: true },
+    meta: { title: '管理员登录', guestOnly: true, layout: 'admin' },
     component: () => import('@/adminComponents/AdminLogin.vue')
   },
   {
     path: '/admin/register',
     name: 'AdminRegister',
-    meta: { title: '管理员注册', guestOnly: true ,layout: 'user'},
+    meta: { title: '管理员注册', guestOnly: true, layout: 'admin'},
     component: () => import('@/adminComponents/AdminRegister.vue')
   },
 ];
@@ -125,7 +131,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   // 1. 区分路由类型（用户端/管理端）
   const isUserRoute = to.meta.layout === 'user';
-  const isAdminRoute = to.meta.layout === 'admin';
+  const isAdminRoute = to.meta.layout === 'admin' || to.path.startsWith('/admin');
 
   // 2. 认证状态（用户端用 userToken，管理端用 adminToken）
   const userIsAuthenticated = !!sessionStorage.getItem('userToken');

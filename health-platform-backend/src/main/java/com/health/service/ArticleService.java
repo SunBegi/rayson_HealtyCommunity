@@ -1,18 +1,16 @@
 package com.health.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.config.JwtAuthenticationFilter;
 import com.health.dto.*;
+import com.health.enums.CommentAuditStatus;
 import com.health.enums.EventType;
 import com.health.enums.RedisKeys;
-import com.health.event.impl.ArticleLikeEvent;
 import com.health.message.*;
+import com.health.service.Audit.AuditService;
 import com.health.utils.PageUtils;
-import com.health.websocket.NotificationWebSocketHandler;
 import org.springframework.amqp.core.MessageDeliveryMode;
-import org.springframework.amqp.core.MessageProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.RedisTemplate;
 import com.health.config.RabbitMQConfig;
@@ -35,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -67,8 +65,11 @@ public class ArticleService {
     private UserRepository userRepository; // 等同authorRepository
     @Autowired
     private  RedisTemplate redisTemplate;
+
     @Autowired
-    private ApplicationEventPublisher eventPublisher;
+    private AuditService auditService;
+
+
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
 
@@ -520,32 +521,36 @@ public class ArticleService {
      * 保存评论
      */
     @Transactional
-    public void saveComment(Long articleId, Long userId, String content, Long parentId) {
+    public ArticleComment saveComment(Long articleId, Long userId, String content, Long parentId) {
+        // 查找文章和用户
         Articles article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
+        // 创建评论
         ArticleComment comment = new ArticleComment();
         comment.setArticle(article);
         comment.setUser(user);
         comment.setContent(content);
         comment.setCreatedAt(LocalDateTime.now());
+        comment.setAuditStatus(CommentAuditStatus.PENDING); // 设置初始审核状态
 
         // 处理父评论关联
         if (parentId != null && parentId > 0) {
             ArticleComment parentComment = commentRepository.findById(parentId)
                     .orElseThrow(() -> new RuntimeException("父评论不存在"));
             comment.setParentComment(parentComment);
-            // 将当前评论添加到父评论的回复列表中
             parentComment.getReplies().add(comment);
         }
 
-        commentRepository.save(comment);
+        // 保存评论（状态为"待审核"）
+        comment = commentRepository.save(comment);
 
-        // 更新文章评论数
-        article.setCommentCount(article.getCommentCount() + 1);
-        articleRepository.save(article);
+        // 异步审核评论
+        auditService.autoAuditComment(comment);
+
+        return comment;
     }
 
     /**
@@ -806,5 +811,8 @@ public class ArticleService {
             return convertToDTO(article, article.getId(),article.getAuthor().getId());
         }),pageNum );
     }
+
+
+
 
 }

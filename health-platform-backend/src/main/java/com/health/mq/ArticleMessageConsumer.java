@@ -141,7 +141,13 @@ public class ArticleMessageConsumer {
     }
 
 
-
+    /**
+     * 处理评论消息
+     * @param commentMessage
+     * @param channel
+     * @param message
+     * @throws IOException
+     */
     @RabbitListener(queues = RabbitMQConfig.ARTICLE_COMMENT_QUEUE)
     public void handleCommentMessage(ArticleCommentMessage commentMessage, Channel channel, Message message) throws IOException {
         String operationId = commentMessage.getOperationId();

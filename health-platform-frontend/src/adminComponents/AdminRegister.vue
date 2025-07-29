@@ -1,119 +1,160 @@
 <template>
-  <div class="register-container">
-    <div class="register-card">
-      <div class="register-header">
-        <h1 class="title">智慧健康社区管理系统</h1>
-        <p class="subtitle">管理员注册</p>
+  <div class="login-container">
+    <!-- 科技感背景动画 -->
+    <div class="tech-background">
+      <div class="grid-lines"></div>
+      <div class="floating-particles">
+        <div v-for="n in 50" :key="n" class="particle"
+             :style="{
+               left: Math.random() * 100 + '%',
+               top: Math.random() * 100 + '%',
+               animationDelay: Math.random() * 3 + 's',
+               animationDuration: (3 + Math.random() * 4) + 's'
+             }">
+        </div>
+      </div>
+      <div class="circuit-lines">
+        <div v-for="n in 8" :key="n" class="circuit-line"
+             :style="{
+               left: Math.random() * 100 + '%',
+               animationDelay: Math.random() * 2 + 's'
+             }">
+        </div>
+      </div>
+    </div>
+
+    <div class="login-card">
+      <!-- 科技感头部 -->
+      <div class="login-header">
+        <div class="tech-logo">
+          <div class="logo-ring">
+            <div class="inner-ring"></div>
+            <div class="pulse-ring"></div>
+          </div>
+          <div class="logo-text">
+            <h1 class="title">智慧健康管理系统</h1>
+            <p class="subtitle">ADMIN REGISTER</p>
+          </div>
+        </div>
+        <div class="status-bar">
+          <div class="status-item">
+            <div class="status-dot online"></div>
+            <span>系统在线</span>
+          </div>
+          <div class="status-item">
+            <div class="status-dot secure"></div>
+            <span>安全连接</span>
+          </div>
+        </div>
       </div>
 
-      <el-form
-          :model="form"
-          label-width="80px"
-          class="register-form"
-          @submit.prevent="handleRegister"
-      >
-        <el-form-item>
-          <div class="input-group">
-            <el-icon class="input-icon"><User /></el-icon>
-            <el-input
+      <!-- 紧凑注册表单 -->
+      <div class="register-form-container">
+        <div class="register-form">
+          <!-- 管理员账号 -->
+          <div class="tech-input-group">
+            <div class="input-border"></div>
+            <i class="fas fa-user input-icon"></i>
+            <input
                 v-model="form.username"
-                placeholder="请设置管理员账号"
-                class="input-field"
-                :class="{ 'focused': isUsernameFocused }"
-              @focus="isUsernameFocused = true"
-                @blur="isUsernameFocused = false"
+                placeholder="管理员账号"
+                class="tech-input"
+                @focus="handleInputFocus"
+                @blur="handleInputBlur"
             />
+            <div class="input-glow"></div>
           </div>
-        </el-form-item>
 
-        <el-form-item>
-          <div class="input-group">
-            <el-icon class="input-icon"><Lock /></el-icon>
-            <el-input
+          <!-- 登录密码 -->
+          <div class="tech-input-group">
+            <div class="input-border"></div>
+            <i class="fas fa-lock input-icon"></i>
+            <input
                 v-model="form.password"
-                placeholder="请设置密码"
+                placeholder="登录密码"
                 type="password"
-                class="input-field"
-                :class="{ 'focused': isPasswordFocused }"
-              @focus="isPasswordFocused = true"
-                @blur="isPasswordFocused = false"
+                class="tech-input"
+                @focus="handleInputFocus"
+                @blur="handleInputBlur"
             />
+            <div class="input-glow"></div>
           </div>
-        </el-form-item>
 
-        <el-form-item>
-          <div class="input-group">
-            <el-icon class="input-icon"><Lock /></el-icon>
-            <el-input
+          <!-- 确认密码 -->
+          <div class="tech-input-group">
+            <div class="input-border"></div>
+            <i class="fas fa-shield-alt input-icon"></i>
+            <input
                 v-model="form.confirmPassword"
-                placeholder="请确认密码"
+                placeholder="确认密码"
                 type="password"
-                class="input-field"
-                :class="{ 'focused': isConfirmPasswordFocused }"
-              @focus="isConfirmPasswordFocused = true"
-                @blur="isConfirmPasswordFocused = false"
+                class="tech-input"
+                @focus="handleInputFocus"
+                @blur="handleInputBlur"
             />
+            <div class="input-glow"></div>
           </div>
-        </el-form-item>
 
-        <el-form-item>
-          <div class="input-group">
-            <el-icon class="input-icon"><Phone /></el-icon>
-            <el-input
-                v-model="form.phone"
-                placeholder="请输入联系电话"
-                class="input-field"
-                :class="{ 'focused': isPhoneFocused }"
-              @focus="isPhoneFocused = true"
-                @blur="isPhoneFocused = false"
-            />
-          </div>
-        </el-form-item>
+          <!-- 注册按钮 -->
+          <button class="tech-login-btn" @click="handleRegister" :disabled="isLoading">
+            <div class="btn-bg"></div>
+            <div class="btn-content">
+              <i v-if="!isLoading" class="fas fa-user-plus"></i>
+              <i v-else class="fas fa-spinner fa-spin"></i>
+              <span>{{ isLoading ? '创建中...' : '创建账户' }}</span>
+            </div>
+            <div class="btn-glow"></div>
+          </button>
+        </div>
+      </div>
 
-        <el-form-item>
-          <el-button
-              type="primary"
-              class="register-button"
-              @click="handleRegister"
-              :class="{ 'hover': isButtonHover }"
-            @mouseenter="isButtonHover = true"
-              @mouseleave="isButtonHover = false"
-          >
-            注 册
-          </el-button>
-        </el-form-item>
-      </el-form>
-
-      <div class="register-footer">
-        <span>已有账号？</span>
-        <router-link to="/admin/login" class="login-link">立即登录</router-link>
+      <!-- 底部链接 -->
+      <div class="login-footer">
+        <div class="footer-links">
+          <router-link to="/admin/login" class="tech-link">
+            <i class="fas fa-sign-in-alt"></i>
+            <span>立即登录</span>
+          </router-link>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { User, Lock, Phone } from '@element-plus/icons-vue';
-import gsap from 'gsap';
 
 const router = useRouter();
+
+// 表单数据
 const form = ref({
   username: '',
   password: '',
-  confirmPassword: '',
-  phone: ''
+  confirmPassword: ''
 });
-const isUsernameFocused = ref(false);
-const isPasswordFocused = ref(false);
-const isConfirmPasswordFocused = ref(false);
-const isPhoneFocused = ref(false);
-const isButtonHover = ref(false);
 
-const handleRegister = () => {
-  // 简单验证
-  if (!form.value.username || !form.value.password || !form.value.confirmPassword || !form.value.phone) {
+// 状态
+const isLoading = ref(false);
+
+// 输入框焦点处理
+const handleInputFocus = (event) => {
+  const inputGroup = event.target.closest('.tech-input-group');
+  if (inputGroup) {
+    inputGroup.classList.add('focused');
+  }
+};
+
+const handleInputBlur = (event) => {
+  const inputGroup = event.target.closest('.tech-input-group');
+  if (inputGroup) {
+    inputGroup.classList.remove('focused');
+  }
+};
+
+const handleRegister = async () => {
+  // 验证
+  if (!form.value.username || !form.value.password || !form.value.confirmPassword) {
     alert('请填写所有字段');
     return;
   }
@@ -123,217 +164,719 @@ const handleRegister = () => {
     return;
   }
 
-  // 模拟注册成功
-  alert('注册成功！');
-  router.push('/admin/login');
+  if (form.value.password.length < 6) {
+    alert('密码长度不能少于6位');
+    return;
+  }
+
+  isLoading.value = true;
+
+  try {
+    // 模拟注册请求
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    alert('注册成功！请登录');
+    router.push('/admin/login');
+  } catch (error) {
+    alert('注册失败，请重试');
+  } finally {
+    isLoading.value = false;
+  }
 };
 
 // 页面加载动画
 onMounted(() => {
-  const registerCard = document.querySelector('.register-card');
-  registerCard.style.opacity = '0';
-  registerCard.style.transform = 'translateY(20px)';
+  // 初始化动画
+  const card = document.querySelector('.login-card');
+  const particles = document.querySelectorAll('.particle');
+  const circuitLines = document.querySelectorAll('.circuit-line');
 
-  setTimeout(() => {
-    gsap.to(registerCard, {
-      duration: 0.6,
-      opacity: 1,
-      transform: 'translateY(0)',
-      ease: 'power2.out'
-    });
-  }, 100);
-});
-
-// 密码确认同步验证
-watch(() => form.value.password, (newVal) => {
-  if (form.value.confirmPassword && form.value.confirmPassword !== newVal) {
-    form.value.confirmPassword = '';
+  if (card) {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(50px) scale(0.9)';
   }
+
+  particles.forEach(particle => {
+    particle.style.opacity = '0';
+  });
+
+  circuitLines.forEach(line => {
+    line.style.transform = 'scaleY(0)';
+  });
+
+  // 登录卡片动画
+  setTimeout(() => {
+    if (card) {
+      card.style.transition = 'all 1s ease-out';
+      card.style.opacity = '1';
+      card.style.transform = 'translateY(0) scale(1)';
+    }
+  }, 200);
+
+  // 粒子动画
+  setTimeout(() => {
+    particles.forEach((particle, index) => {
+      setTimeout(() => {
+        particle.style.transition = 'opacity 0.5s ease';
+        particle.style.opacity = '1';
+      }, index * 20);
+    });
+  }, 500);
+
+  // 电路线动画
+  setTimeout(() => {
+    circuitLines.forEach((line, index) => {
+      setTimeout(() => {
+        line.style.transition = 'transform 1s ease';
+        line.style.transform = 'scaleY(1)';
+      }, index * 100);
+    });
+  }, 800);
 });
 </script>
 
 <style scoped lang="scss">
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap');
 
-.register-container {
+.login-container {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: #f0f2f5;
+  background: url('@/assets/picture/admin/adminLogin_Bj.png') no-repeat center center;
+  background-size: cover;
   padding: 20px;
   position: relative;
   overflow: hidden;
 }
 
-.register-container::before {
-  content: '';
+/* 超级科技感背景效果 */
+.tech-background {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background: url('https://picsum.photos/id/1039/1920/1080') no-repeat center center;
-  background-size: cover;
-  opacity: 0.05;
   z-index: 0;
 }
 
-.register-card {
+.grid-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  max-width: 420px;
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-  padding: 40px;
-  position: relative;
-  z-index: 1;
+  height: 100%;
+  background-image:
+      linear-gradient(rgba(0, 255, 255, 0.15) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 255, 0.15) 1px, transparent 1px);
+  background-size: 30px 30px;
+  animation: grid-matrix 20s linear infinite;
 }
 
-.register-header {
+.floating-particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.particle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: #00ffff;
+  border-radius: 50%;
+  animation: particle-matrix linear infinite;
+  box-shadow:
+      0 0 10px #00ffff,
+      0 0 20px #00ffff,
+      0 0 30px #00ffff;
+}
+
+.circuit-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.circuit-line {
+  position: absolute;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(to bottom,
+      transparent,
+      #00ffff,
+      #00ff88,
+      #00ffff,
+      transparent);
+  animation: circuit-pulse 3s ease-in-out infinite;
+  transform-origin: top;
+  box-shadow: 0 0 10px #00ffff;
+}
+
+.login-card {
+  width: 400px;
+  height: 420px;
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.95),
+      rgba(240, 248, 255, 0.95));
+  border: 2px solid #16a34a;
+  border-radius: 20px;
+  box-shadow:
+      0 0 30px rgba(22, 163, 74, 0.3),
+      0 0 60px rgba(22, 163, 74, 0.2),
+      inset 0 0 30px rgba(22, 163, 74, 0.1);
+  padding: 25px;
+  position: relative;
+  z-index: 1;
+  backdrop-filter: blur(15px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  animation: card-glow 3s ease-in-out infinite alternate;
+}
+
+/* 超炫科技头部设计 */
+.login-header {
   text-align: center;
-  margin-bottom: 30px;
-  animation: fadeInUp 0.8s ease forwards;
+  margin-bottom: 15px;
+}
+
+.tech-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.logo-ring {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 10px;
+}
+
+.inner-ring {
+  width: 100%;
+  height: 100%;
+  border: 3px solid #16a34a;
+  border-radius: 50%;
+  position: relative;
+  animation: ring-spin 4s linear infinite;
+  box-shadow:
+      0 0 20px rgba(22, 163, 74, 0.3),
+      inset 0 0 20px rgba(22, 163, 74, 0.1);
+}
+
+.inner-ring::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 70%;
+  height: 70%;
+  border: 2px solid #22c55e;
+  border-radius: 50%;
+  animation: ring-spin 3s linear infinite reverse;
+  box-shadow: 0 0 15px rgba(34, 197, 94, 0.3);
+}
+
+.inner-ring::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40%;
+  height: 40%;
+  background: radial-gradient(circle, #16a34a, transparent);
+  border-radius: 50%;
+  animation: core-pulse 2s ease-in-out infinite;
+}
+
+.pulse-ring {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  border: 1px solid rgba(22, 163, 74, 0.3);
+  border-radius: 50%;
+  animation: pulse-wave 2s ease-in-out infinite;
+}
+
+.logo-text {
+  text-align: center;
 }
 
 .title {
-  font-size: 28px;
+  font-family: 'Orbitron', monospace;
+  font-size: 18px;
   font-weight: 700;
-  color: #1a73e8;
-  margin-bottom: 10px;
-  position: relative;
-  display: inline-block;
-}
-
-.title::after {
-  content: '';
-  position: absolute;
-  bottom: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 3px;
-  background: #1a73e8;
-  border-radius: 3px;
+  color: #16a34a;
+  margin: 0 0 6px 0;
+  text-shadow: 0 0 5px rgba(22, 163, 74, 0.3);
+  letter-spacing: 1px;
+  animation: text-glow 2s ease-in-out infinite alternate;
 }
 
 .subtitle {
-  font-size: 16px;
-  color: #666;
-  font-weight: 400;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: #22c55e;
+  font-weight: 500;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin: 0;
+  text-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+  animation: subtitle-flicker 3s ease-in-out infinite;
+}
+
+.status-bar {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #22c55e;
+  text-shadow: 0 0 5px rgba(34, 197, 94, 0.3);
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: status-pulse 1.5s ease-in-out infinite;
+}
+
+.status-dot.online {
+  background: #00ff00;
+  box-shadow:
+      0 0 10px #00ff00,
+      0 0 20px #00ff00;
+}
+
+.status-dot.secure {
+  background: #00ffff;
+  box-shadow:
+      0 0 10px #00ffff,
+      0 0 20px #00ffff;
+}
+
+/* 紧凑注册表单样式 */
+.register-form-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .register-form {
-  animation: fadeInUp 0.8s ease 0.2s forwards;
-  opacity: 0;
-  transform: translateY(20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 300px;
+  margin: 0 auto;
 }
 
-.input-group {
+/* 科技感输入框组 */
+.tech-input-group {
   position: relative;
-  margin-bottom: 25px;
+  margin-bottom: 0;
+}
+
+.input-border {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border: 1px solid rgba(22, 163, 74, 0.3);
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+.tech-input-group.focused .input-border {
+  border-color: #16a34a;
+  box-shadow: 0 0 15px rgba(22, 163, 74, 0.3);
 }
 
 .input-icon {
   position: absolute;
-  left: 15px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #909399;
-  font-size: 20px;
-  z-index: 1;
-  transition: color 0.3s;
-}
-
-.input-field {
-  width: 100%;
-  padding: 16px 16px 16px 45px;
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
-  font-size: 16px;
-  color: #333;
-  background: transparent;
+  color: #16a34a;
+  font-size: 14px;
+  z-index: 2;
   transition: all 0.3s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
-.input-field:focus {
-  outline: none;
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.2);
-}
-
-.input-field.focused {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.2);
-}
-
-.register-button {
+.tech-input {
   width: 100%;
-  height: 50px;
-  border-radius: 8px;
-  background: #1a73e8;
-  color: white;
-  font-size: 18px;
-  font-weight: 500;
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 12px 12px 40px;
+  color: #333333;
+  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  transition: all 0.3s ease;
+}
+
+.tech-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 10px rgba(22, 163, 74, 0.3);
+}
+
+.tech-input::placeholder {
+  color: rgba(102, 102, 102, 0.7);
+  font-size: 12px;
+}
+
+.input-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 12px;
+  background: linear-gradient(45deg, transparent, rgba(0, 255, 255, 0.1), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.tech-input-group.focused .input-glow {
+  opacity: 1;
+}
+
+.tech-input-group.focused .input-icon {
+  color: #22c55e;
+  transform: translateY(-50%) scale(1.1);
+}
+
+/* 科技感注册按钮 */
+.tech-login-btn {
+  position: relative;
+  width: 100%;
+  height: 45px;
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  border: 1px solid #16a34a;
+  border-radius: 12px;
+  color: #ffffff;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 8px;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+}
+
+.tech-login-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: linear-gradient(135deg, #9ca3af 0%, #d1d5db 100%) !important;
+  border-color: #9ca3af !important;
+  color: #6b7280 !important;
+  box-shadow: none !important;
+}
+
+.btn-bg {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.tech-login-btn:hover:not(:disabled) .btn-bg {
+  left: 100%;
+}
+
+.btn-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.btn-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.1);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.tech-login-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #15803d 0%, #16a34a 100%);
+  box-shadow: 0 6px 20px rgba(22, 163, 74, 0.4);
+  transform: translateY(-2px);
+}
+
+.tech-login-btn:hover:not(:disabled) .btn-glow {
+  opacity: 1;
+}
+
+.login-footer {
+  text-align: center;
+  margin-top: 8px;
+}
+
+.footer-links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.tech-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #3b82f6;
+  text-decoration: none;
+  font-size: 12px;
+  background: none;
   border: none;
   cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
+  transition: all 0.3s ease;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
-.register-button.hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 16px rgba(26, 115, 232, 0.4);
+.tech-link:hover {
+  color: #ffffff;
+  background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+  border-color: #3b82f6;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
 }
 
-.register-button:active {
-  transform: translateY(1px);
-  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.2);
+
+
+/* 超炫科技动画效果 */
+@keyframes card-glow {
+  0%, 100% {
+    box-shadow:
+        0 0 30px rgba(22, 163, 74, 0.3),
+        0 0 60px rgba(22, 163, 74, 0.2),
+        inset 0 0 30px rgba(22, 163, 74, 0.1);
+  }
+  50% {
+    box-shadow:
+        0 0 40px rgba(34, 197, 94, 0.4),
+        0 0 80px rgba(22, 163, 74, 0.3),
+        inset 0 0 40px rgba(34, 197, 94, 0.15);
+  }
 }
 
-.register-footer {
-  text-align: center;
-  margin-top: 30px;
-  animation: fadeInUp 0.8s ease 0.4s forwards;
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.login-link {
-  color: #1a73e8;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 0.3s;
-}
-
-.login-link:hover {
-  color: #0d47a1;
-  text-decoration: underline;
-}
-
-@keyframes fadeInUp {
+@keyframes ring-spin {
   from {
-    opacity: 0;
-    transform: translateY(20px);
+    transform: rotate(0deg);
   }
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: rotate(360deg);
   }
 }
 
+@keyframes core-pulse {
+  0%, 100% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes pulse-wave {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.1;
+  }
+}
+
+@keyframes text-glow {
+  0%, 100% {
+    text-shadow:
+      0 0 10px rgba(22, 163, 74, 0.3),
+      0 0 20px rgba(22, 163, 74, 0.2),
+      0 0 30px rgba(22, 163, 74, 0.1);
+  }
+  50% {
+    text-shadow:
+      0 0 15px rgba(34, 197, 94, 0.4),
+      0 0 30px rgba(22, 163, 74, 0.3),
+      0 0 45px rgba(34, 197, 94, 0.2),
+      0 0 60px rgba(22, 163, 74, 0.1);
+  }
+}
+
+@keyframes subtitle-flicker {
+  0%, 100% {
+    opacity: 1;
+    text-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+  }
+  50% {
+    opacity: 0.8;
+    text-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+  }
+}
+
+@keyframes status-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes grid-matrix {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(30px, 30px);
+  }
+}
+
+@keyframes particle-matrix {
+  0% {
+    transform: translateY(100vh) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100px) translateX(100px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes circuit-pulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scaleY(1);
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.5);
+    filter: hue-rotate(90deg);
+  }
+}
+
+@keyframes input-glow {
+  0% {
+    box-shadow:
+        0 0 15px rgba(0, 255, 255, 0.3),
+        inset 0 0 15px rgba(0, 255, 255, 0.1);
+  }
+  100% {
+    box-shadow:
+        0 0 25px rgba(0, 255, 255, 0.6),
+        0 0 35px rgba(0, 255, 136, 0.4),
+        inset 0 0 20px rgba(0, 255, 255, 0.2);
+  }
+}
+
+@keyframes icon-pulse {
+  0% {
+    transform: translateY(-50%) scale(1);
+  }
+  100% {
+    transform: translateY(-50%) scale(1.2);
+  }
+}
+
+@keyframes button-pulse {
+  0% {
+    transform: translateY(-3px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.05);
+  }
+  100% {
+    transform: translateY(-3px) scale(1);
+  }
+}
+
+/* 响应式设计 */
 @media (max-width: 480px) {
-  .register-card {
-    padding: 30px 20px;
+  .login-card {
+    width: 95%;
+    height: auto;
+    padding: 20px 15px;
   }
 
   .title {
-    font-size: 24px;
+    font-size: 16px;
   }
 
-  .input-field {
-    padding: 14px 14px 14px 45px;
+  .logo-ring {
+    width: 50px;
+    height: 50px;
+  }
+
+  .register-form {
+    max-width: 100%;
+  }
+
+  .tech-input {
+    padding: 10px 10px 10px 35px;
+    font-size: 12px;
+  }
+
+  .input-icon {
+    left: 10px;
+    font-size: 12px;
+  }
+
+  .tech-login-btn {
+    height: 38px;
+    font-size: 11px;
   }
 }
+
+
 </style>

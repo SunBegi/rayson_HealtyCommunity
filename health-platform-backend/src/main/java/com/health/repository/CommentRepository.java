@@ -2,6 +2,9 @@ package com.health.repository;
 
 import com.health.dto.CommentDTO;
 import com.health.entity.ArticleComment;
+import com.health.enums.CommentAuditStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,24 +15,36 @@ import java.util.List;
 public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
     boolean existsByArticleIdAndUserId(Long id, Long id1);
 
-    @Query("SELECT COUNT(c) FROM ArticleComment c WHERE c.article.id = :articleId")
+    // 只统计已通过审核且未删除的评论
+    @Query("SELECT COUNT(c) FROM ArticleComment c WHERE c.article.id = :articleId " +
+           "AND c.auditStatus = 'APPROVED' AND c.deleted = false")
     int countByArticleId(@Param("articleId") Long articleId);
 
-    // 获取根评论并按点赞数排序，同时获取所有回复
-    @Query("SELECT c FROM ArticleComment c " +
+    // 获取根评论并按点赞数排序，同时获取已通过审核的回复
+    @Query("SELECT DISTINCT c FROM ArticleComment c " +
             "JOIN FETCH c.user u " +
             "JOIN FETCH c.article a " +
-            "LEFT JOIN FETCH c.replies r " + // 新增：获取评论的回复
+            "LEFT JOIN FETCH c.replies r " +
             "WHERE a.id = :articleId AND c.parentComment IS NULL " +
+            "AND c.auditStatus = 'APPROVED' AND c.deleted = false " +
+            "AND (r IS NULL OR (r.auditStatus = 'APPROVED' AND r.deleted = false)) " +
             "ORDER BY c.commentLikeCount DESC")
     List<ArticleComment> getRootCommentsByArticleIdOrderByLikeCount(Long articleId);
 
-    // 获取根评论并按时间排序，同时获取所有回复
-    @Query("SELECT c FROM ArticleComment c " +
+    // 获取根评论并按时间排序，同时获取已通过审核的回复
+    @Query("SELECT DISTINCT c FROM ArticleComment c " +
             "JOIN FETCH c.user u " +
             "JOIN FETCH c.article a " +
-            "LEFT JOIN FETCH c.replies r " + // 新增：获取评论的回复
+            "LEFT JOIN FETCH c.replies r " +
             "WHERE a.id = :articleId AND c.parentComment IS NULL " +
+            "AND c.auditStatus = 'APPROVED' AND c.deleted = false " +
+            "AND (r IS NULL OR (r.auditStatus = 'APPROVED' AND r.deleted = false)) " +
             "ORDER BY c.createdAt DESC")
     List<ArticleComment> getRootCommentsByArticleIdOrderByTime(Long articleId);
+
+    // 根据审核状态分页查询评论
+    Page<ArticleComment> findByAuditStatusIn(List<CommentAuditStatus> auditStatuses, Pageable pageable);
+
+    // 根据单个审核状态分页查询评论
+    Page<ArticleComment> findByAuditStatus(CommentAuditStatus auditStatus, Pageable pageable);
 }

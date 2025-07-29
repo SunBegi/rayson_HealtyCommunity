@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
  * @Date: 2025-03-24 15:12
  * @Version: 1.0
  */
-@Tag(name = "管理员接口", description = "管理员相关操作")
+@Tag(name = "文章处理接口", description = "管理文章接口")
 @RestController
 @RequestMapping("/api/admin/article")
 @RequiredArgsConstructor
@@ -117,40 +117,7 @@ public class AdminArticleController {
         return ResponseEntity.ok(result);
     }
 
-    /**
-     * 文章点赞/取消点赞
-     * @param articleId 文章 ID
-     * @param userDetails 当前登录用户信息
-     */
-    @Operation(summary = "文章点赞/取消点赞", description = "切换文章的点赞状态")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "操作成功", content = @Content),
-            @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content)
-    })
-    @PostMapping("/toggleLike/{articleId}")
-    public ResponseEntity<Result> toggleLikeArticle(
-            @PathVariable Long articleId,
-            @AuthenticationPrincipal UserDetails userDetails
-    ) {
-        if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-                    Result.error("请先登录")
-            );
-        }
-        User user = userRepository.findByPhone(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        // 只负责调用 Service，Service 里发消息到 MQ，异步处理
-        // 同步处理点赞并返回更新后的文章
-        ArticleDTO updatedArticle = articleService.toggleAndGetArticle(articleId, user.getId(),"LIKE");
-
-        // 根据操作结果返回不同的状态码
-        if (updatedArticle != null) {
-            return ResponseEntity.ok(Result.success(updatedArticle,"操作成功"));
-        } else {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Result.error());
-        }
-    }
     /**
      * 删除文章，通过用户id和文章id
      * @param authorId 作者 ID
@@ -263,23 +230,7 @@ public class AdminArticleController {
         return ResponseEntity.ok(articles);
     }
 
-/*    @Operation(summary = "获取文章评论", description = "对文章进行评论或回复")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "评论成功", content = @Content),
-            @ApiResponse(responseCode = "404", description = "文章或用户不存在", content = @Content),
-            @ApiResponse(responseCode = "400", description = "请求参数无效", content = @Content)
-    })
-    @GetMapping("/getCommentsReview")
-    public ResponseEntity<Result> getCommentsReview(
-            @RequestParam(defaultValue = "created_at") String sortField
-    ) {
-        try {
-            return ResponseEntity.ok(Result.success(commentService.getCommentsReview(sortField)));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Result.error("获取列表失败: " + e.getMessage()));
-        }
-    }*/
+
 
     /**
      * 数据转换 将一个复杂的 Articles 实体对象转换为一个轻量的 ArticleDTO 对象

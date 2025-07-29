@@ -1,4 +1,4 @@
-package com.health.service.QianFan;
+package com.health.service.AiModel;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;

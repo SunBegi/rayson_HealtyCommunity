@@ -35,12 +35,6 @@ public class AuthService {
     @Autowired
     private AuthenticationManager authenticationManager;
 
-    // 发送短信验证码
-    public void sendSmsCode(String phone) {
-        // TODO: 接入短信服务商SDK
-        // 这里模拟发送验证码
-        System.out.println("向手机号" + phone + "发送验证码: 1234");
-    }
 
     // 用户注册
     @Transactional
@@ -85,15 +79,6 @@ public class AuthService {
         }
     }
 
-
-    /**
-     * 按用户名模糊查询用户
-     * @param phone 查询关键字
-     * @return 用户列表
-     */
-    public List<User> findByNicknameContainingIgnoreCase(String phone) {
-        return userRepository.findByNicknameContainingIgnoreCase(phone);
-    }
 
     public User searchUserPasswordByPhone(String keyword) {
         return userRepository.searchUserPasswordByPhone(keyword);
