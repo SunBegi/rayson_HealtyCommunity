@@ -228,6 +228,7 @@ import { User, Lock } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import gsap from 'gsap';
 import axios from "@/utils/axios.js";
+import {adminApi} from "@/utils/adminAxios.js";
 
 
 const router = useRouter();
@@ -288,24 +289,44 @@ const handleLogin = async () => {
       phone: form.value.username,
       password: form.value.password,
     };
-    axios.post('/api/admin/operation/login', params, {
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    }).then((res) =>{
-      if(res.code === '200'){
-        sessionStorage.setItem('adminToken', res.data.token);
-        sessionStorage.setItem('adminInfo',  res.data.admin);
-        ElMessage.success('登录成功');
-        router.push('/admin/home');
-      }
-      else {
-        ElMessage.error(res.message);
-      }
-    })
-  }catch (error) {
-    ElMessage.error('登录失败，请检查账号密码');
+
+    console.log('管理员登录参数:', params);
+    console.log('登录接口URL: http://localhost:8080/api/admin/operation/login');
+
+    // 使用管理端专用API
+    const response = await adminApi.login(params);
+
+    console.log('登录响应结构:', response);
+    console.log('登录响应数据:', response.data);
+
+    // 登录接口使用原始axios，响应在 response.data 中
+    const res = response.data;
+
+    if(res.code === '200'){
+      // 根据后端返回结构，token和admin信息在 res.data 中
+      sessionStorage.setItem('adminToken', res.data.token);
+      sessionStorage.setItem('adminInfo', JSON.stringify(res.data.admin));
+      ElMessage.success('登录成功');
+      router.push('/admin/home');
+    } else {
+      ElMessage.error(res.message || '登录失败');
+    }
+  } catch (error) {
+    console.error('管理员登录错误:', error);
+    if (error.response) {
+      // 服务器返回了错误响应
+      const errorData = error.response.data;
+      const errorMessage = errorData?.message || '登录失败，请检查账号密码';
+      ElMessage.error(errorMessage);
+    } else if (error.request) {
+      // 请求发送了但没有收到响应
+      ElMessage.error('网络连接失败，请检查网络');
+    } else {
+      // 其他错误
+      ElMessage.error('登录失败，请重试');
+    }
   } finally {
+    // 无论成功还是失败，都要重置加载状态
     isLoading.value = false;
   }
 };

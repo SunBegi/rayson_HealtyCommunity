@@ -1758,14 +1758,10 @@ const animateNumbers = () => {
   });
 };
 
-// 导航栏滚动效果
+// 导航栏滚动效果 - 暂时禁用，因为模板中没有对应的元素
 const handleHeaderScroll = () => {
-  const header = ref('header').value;
-  if (window.scrollY > 50) {
-    header.classList.add('scrolled');
-  } else {
-    header.classList.remove('scrolled');
-  }
+  // 功能已禁用，避免DOM查询错误
+  // 如果需要滚动效果，请确保模板中有对应的 .dashboard-header 元素
 };
 
 // 系统状态更新
@@ -1879,6 +1875,10 @@ const goToContent = () => {
 };
 
 onMounted(() => {
+  console.log("🏠 管理端首页开始加载");
+  console.log("当前adminToken:", sessionStorage.getItem("adminToken"));
+  console.log("当前adminInfo:", sessionStorage.getItem("adminInfo"));
+
   // 初始化系统状态
   updateSystemStatus();
   updateRevenueData();

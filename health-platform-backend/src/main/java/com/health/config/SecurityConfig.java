@@ -61,7 +61,7 @@ public class SecurityConfig {
                                 "/webjars/**",            // 前端依赖
 
                                 "/api/auth/**",         // 认证相关
-                                "/api/admin/operation/**",                 // 管理员认证相关
+                                "/api/admin/operation/**",      // 管理员认证相关（登录、注册等）
                                 "/api/HealthScience/**",
                                 "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
                                 "/manager/home",        // 管理首页

@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 @Tag(name = "管理员接口", description = "管理员相关操作")
 @RestController
 @RequestMapping("/api/admin/operation")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class AdminController {
 
     @Autowired

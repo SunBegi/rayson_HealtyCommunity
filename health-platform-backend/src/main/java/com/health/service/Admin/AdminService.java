@@ -72,19 +72,16 @@ public class AdminService {
     }
 
     // 用户登录认证
+    // 不使用 AuthenticationManager，直接进行管理员认证
     public Admin authenticate(String phone, String password) {
-        try {
-            // 使用 AuthenticationManager 进行认证
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(phone, password)
-            );
+        Admin admin = adminRepository.findByPhone(phone)
+                .orElseThrow(() -> new BusinessException("管理员账号不存在"));
 
-            // 如果认证成功，返回用户信息
-            return adminRepository.findByPhone(phone)
-                    .orElseThrow(() -> new BusinessException("用户不存在"));
-        } catch (AuthenticationException e) {
+        if (!passwordEncoder.matches(password, admin.getPassword())) {
             throw new BusinessException("密码错误");
         }
+
+        return admin;
     }
 
     public Admin searchUserPasswordByPhone(String keyword) {

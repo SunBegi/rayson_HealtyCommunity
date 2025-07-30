@@ -441,6 +441,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { gsap } from 'gsap';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import adminAxios, { adminApi } from '@/utils/adminAxios.js';
 import {
   House,
   User,
@@ -647,10 +648,26 @@ const logout = () => {
       type: 'warning',
       center: true
     }
-  ).then(() => {
-    // 用户确认退出
+  ).then(async () => {
+    try {
+      // 调用后端退出登录接口
+      await adminApi.logout();
+    } catch (error) {
+      console.warn('后端退出登录接口调用失败:', error);
+      // 即使后端调用失败，也要继续前端退出流程
+    }
+
+    // 清除所有管理员相关的存储数据
     sessionStorage.removeItem('adminToken');
     sessionStorage.removeItem('adminUsername');
+    sessionStorage.removeItem('adminInfo');
+    sessionStorage.removeItem('adminUser');
+
+    // 清除可能的缓存数据
+    localStorage.removeItem('adminToken');
+    localStorage.removeItem('adminUsername');
+    localStorage.removeItem('adminInfo');
+    localStorage.removeItem('adminUser');
 
     ElMessage.success('已安全退出登录');
 
@@ -713,10 +730,33 @@ const initAnimations = () => {
   );
 };
 
+// 初始化管理员信息
+const initAdminInfo = async () => {
+  const adminToken = sessionStorage.getItem('adminToken');
+  const adminInfo = sessionStorage.getItem('adminInfo');
+
+  console.log('🔍 初始化管理员信息');
+  console.log('adminToken:', adminToken ? '存在' : '不存在');
+  console.log('adminInfo:', adminInfo ? '存在' : '不存在');
+
+  if (adminToken && adminInfo) {
+    console.log('✅ 管理员已登录，跳过token验证（后端暂无验证接口）');
+    // 后端暂无token验证接口，直接跳过验证
+    // 如果需要验证，可以在后端实现 /api/admin/operation/verify 接口后启用
+  } else {
+    console.log('❌ 管理员未登录，跳转到登录页');
+    ElMessage.warning('请先登录');
+    router.push('/admin/login');
+  }
+};
+
 // 添加点击事件监听
 onMounted(() => {
   document.addEventListener('click', closeDropdowns);
   window.addEventListener('resize', handleResize);
+
+  // 初始化管理员信息
+  initAdminInfo();
 
   // 初始化动画
   nextTick(() => {

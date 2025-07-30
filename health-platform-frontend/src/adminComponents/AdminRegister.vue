@@ -54,7 +54,7 @@
           <!-- 管理员账号 -->
           <div class="tech-input-group">
             <div class="input-border"></div>
-            <i class="fas fa-user input-icon"></i>
+            <el-icon class="input-icon"><User /></el-icon>
             <input
                 v-model="form.username"
                 placeholder="管理员账号"
@@ -64,11 +64,22 @@
             />
             <div class="input-glow"></div>
           </div>
-
+          <div class="tech-input-group">
+            <div class="input-border"></div>
+            <el-icon class="input-icon"><EditPen /></el-icon>
+            <input
+                v-model="form.nickname"
+                placeholder="昵称"
+                class="tech-input"
+                @focus="handleInputFocus"
+                @blur="handleInputBlur"
+            />
+            <div class="input-glow"></div>
+          </div>
           <!-- 登录密码 -->
           <div class="tech-input-group">
             <div class="input-border"></div>
-            <i class="fas fa-lock input-icon"></i>
+            <el-icon class="input-icon"><Lock /></el-icon>
             <input
                 v-model="form.password"
                 placeholder="登录密码"
@@ -83,7 +94,7 @@
           <!-- 确认密码 -->
           <div class="tech-input-group">
             <div class="input-border"></div>
-            <i class="fas fa-shield-alt input-icon"></i>
+            <el-icon class="input-icon"><Aim /></el-icon>
             <input
                 v-model="form.confirmPassword"
                 placeholder="确认密码"
@@ -124,12 +135,16 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import {Aim, EditPen, Lock, User} from "@element-plus/icons-vue";
+import { adminApi } from '@/utils/adminAxios';
 
 const router = useRouter();
 
 // 表单数据
 const form = ref({
   username: '',
+  nickname:'',
   password: '',
   confirmPassword: ''
 });
@@ -153,32 +168,105 @@ const handleInputBlur = (event) => {
 };
 
 const handleRegister = async () => {
-  // 验证
+  // 表单验证
   if (!form.value.username || !form.value.password || !form.value.confirmPassword) {
-    alert('请填写所有字段');
+    ElMessage.warning('请填写所有必填字段');
+    return;
+  }
+
+  if (!form.value.nickname) {
+    ElMessage.warning('请填写昵称');
     return;
   }
 
   if (form.value.password !== form.value.confirmPassword) {
-    alert('两次输入的密码不一致');
+    ElMessage.warning('两次输入的密码不一致');
     return;
   }
 
   if (form.value.password.length < 6) {
-    alert('密码长度不能少于6位');
+    ElMessage.warning('密码长度不能少于6位');
+    return;
+  }
+
+  // 用户名格式验证
+  if (form.value.username.length < 3) {
+    ElMessage.warning('用户名长度不能少于3位');
+    return;
+  }
+
+  // 昵称长度验证
+  if (form.value.nickname.length < 2) {
+    ElMessage.warning('昵称长度不能少于2位');
     return;
   }
 
   isLoading.value = true;
 
   try {
-    // 模拟注册请求
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // 准备注册参数
+    const registerParams = {
+      phone: form.value.username.trim(),
+      password: form.value.password,
+      nickname: form.value.nickname.trim()
+    };
 
-    alert('注册成功！请登录');
-    router.push('/admin/login');
+    console.log('发送注册请求:', registerParams);
+    console.log('注册接口URL: http://localhost:8080/api/admin/operation/register');
+
+    // 调用管理员注册API
+    const response = await adminApi.register(registerParams);
+
+    console.log('注册响应:', response);
+
+    // 检查响应状态 - 注册接口使用原始axios，响应结构为 response.data
+    console.log('完整响应结构:', response);
+    console.log('响应数据:', response.data);
+
+    // 注册接口使用原始axios，所以响应在 response.data 中
+    const responseData = response.data;
+
+    if (responseData && responseData.code === '200') {
+      ElMessage.success('注册成功！请登录');
+      // 清空表单
+      form.value = {
+        username: '',
+        nickname: '',
+        password: '',
+        confirmPassword: ''
+      };
+      // 跳转到登录页
+      router.push('/admin/login');
+    } else {
+      // 处理业务错误
+      const errorMsg = responseData?.message || '注册失败，请重试';
+      ElMessage.error(errorMsg);
+      console.log('注册失败，错误信息:', errorMsg);
+    }
   } catch (error) {
-    alert('注册失败，请重试');
+    console.error('注册错误:', error);
+
+    // 处理不同类型的错误
+    if (error.response) {
+      const { status, data } = error.response;
+
+      if (status === 400) {
+        // 参数错误或业务逻辑错误
+        const errorMsg = data?.message || '注册信息有误，请检查后重试';
+        ElMessage.error(errorMsg);
+      } else if (status === 409) {
+        // 用户名已存在
+        ElMessage.error('用户名已存在，请更换其他用户名');
+      } else {
+        ElMessage.error('注册失败，请稍后重试');
+      }
+    } else if (error.request) {
+      // 网络错误
+      ElMessage.error('网络连接异常，请检查网络后重试');
+    } else {
+      // 其他错误
+      ElMessage.error('注册失败，请重试');
+    }
   } finally {
     isLoading.value = false;
   }
@@ -525,7 +613,7 @@ onMounted(() => {
 }
 
 .tech-input {
-  width: 100%;
+  width: 77%;
   background: rgba(255, 255, 255, 0.9);
   border: none;
   border-radius: 12px;
