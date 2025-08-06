@@ -26,7 +26,8 @@ public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
             "JOIN FETCH c.article a " +
             "LEFT JOIN FETCH c.replies r " +
             "WHERE a.id = :articleId AND c.parentComment IS NULL " +
-            "AND c.auditStatus = 'APPROVED' AND c.deleted = false " +
+            "AND (c.auditStatus = 'APPROVED' OR c.auditStatus = 'PENDING') " + // 显示已通过和待审核的
+            "AND c.deleted = false " +
             "AND (r IS NULL OR (r.auditStatus = 'APPROVED' AND r.deleted = false)) " +
             "ORDER BY c.commentLikeCount DESC")
     List<ArticleComment> getRootCommentsByArticleIdOrderByLikeCount(Long articleId);
@@ -37,7 +38,8 @@ public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
             "JOIN FETCH c.article a " +
             "LEFT JOIN FETCH c.replies r " +
             "WHERE a.id = :articleId AND c.parentComment IS NULL " +
-            "AND c.auditStatus = 'APPROVED' AND c.deleted = false " +
+            "AND (c.auditStatus = 'APPROVED' OR c.auditStatus = 'PENDING') " + // 显示已通过和待审核的
+            "AND c.deleted = false " +
             "AND (r IS NULL OR (r.auditStatus = 'APPROVED' AND r.deleted = false)) " +
             "ORDER BY c.createdAt DESC")
     List<ArticleComment> getRootCommentsByArticleIdOrderByTime(Long articleId);
@@ -47,4 +49,15 @@ public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
 
     // 根据单个审核状态分页查询评论
     Page<ArticleComment> findByAuditStatus(CommentAuditStatus auditStatus, Pageable pageable);
+
+    // 在CommentRepository中
+    @Query("SELECT COUNT(c) FROM ArticleComment c WHERE c.auditStatus = :status")
+    Long countByAuditStatus(@Param("status") CommentAuditStatus status);
+
+    @Query("SELECT c FROM ArticleComment c WHERE " +
+            "(:auditStatus IS NULL OR c.auditStatus = :auditStatus) AND " +
+            "c.auditStatus IN ('PENDING_HUMAN', 'FAILED', 'REJECTED') " +
+            "ORDER BY c.createdAt DESC")
+    Page<ArticleComment> findPendingCommentsWithFilter(@Param("auditStatus") CommentAuditStatus auditStatus,
+                                                       Pageable pageable);
 }

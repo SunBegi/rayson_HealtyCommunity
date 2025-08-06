@@ -306,6 +306,12 @@ const handleLogin = async () => {
       // 根据后端返回结构，token和admin信息在 res.data 中
       sessionStorage.setItem('adminToken', res.data.token);
       sessionStorage.setItem('adminInfo', JSON.stringify(res.data.admin));
+
+      console.log("token:", res.data.token)
+      console.log("adminInfo:", res.data.admin)
+      console.log("token:", res.token)
+      console.log("adminInfo:", res.token)
+
       ElMessage.success('登录成功');
       router.push('/admin/home');
     } else {

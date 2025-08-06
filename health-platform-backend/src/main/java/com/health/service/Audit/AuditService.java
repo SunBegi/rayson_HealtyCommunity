@@ -1,5 +1,7 @@
 package com.health.service.Audit;
 
+import com.health.common.PageResult;
+import com.health.dto.audit.ArticleCommentAuditDTO;
 import com.health.entity.ArticleComment;
 import com.health.entity.Audit.AuditLog;
 import com.health.enums.CommentAuditStatus;
@@ -33,7 +35,7 @@ public interface AuditService {
      * @param pageable 分页参数
      * @return 评论分页数据
      */
-    Page<ArticleComment> getPendingHumanAuditComments(Pageable pageable);
+    PageResult<ArticleCommentAuditDTO> getPendingHumanAuditComments(Pageable pageable, String auditStatus);
 
     /**
      * 查询审核日志（支持按状态、时间筛选）

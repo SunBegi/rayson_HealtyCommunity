@@ -25,10 +25,10 @@ public class ArticleConverter {
         dto.setId(article.getId());
         dto.setTitle(article.getTitle());
         dto.setContent(article.getContent());
-        dto.setMainTag(article.getMainTag());
         dto.setCoverImage(article.getCoverImage());
         dto.setLikeCount(article.getLikeCount());
         dto.setCommentCount(article.getCommentCount());
+        dto.setViewCount(article.getViewCount());
         dto.setCreatedAt(article.getCreatedAt());
         dto.setUpdatedAt(article.getUpdatedAt());
 

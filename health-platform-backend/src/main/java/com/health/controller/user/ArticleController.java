@@ -72,7 +72,6 @@ public class ArticleController {
      * 获取文章资源
      * @param page 页码，默认值为 1
      * @param size 每页数量，默认值为 10
-     * @param mainTag 主标签，可选参数
      * @param sort 排序方式，默认值为 "newest"
      * @param authorId 作者 ID，可选参数
      * @return 分页的文章 DTO 列表
@@ -86,7 +85,6 @@ public class ArticleController {
     public ResponseEntity<Page<ArticleDTO>> getAllArticles(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String mainTag,
             @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(required = false) Long authorId,
             @AuthenticationPrincipal UserDetails userDetails
@@ -98,7 +96,7 @@ public class ArticleController {
         log.info("获取文章列表 - 用户: {}", userPhone != null ? userPhone : "匿名用户");
 
         Page<ArticleDTO> articles = articleService.getFilteredArticles(
-                page, size, mainTag, sort, authorId, userPhone
+                page, size, sort, authorId, userPhone
         );
 
         return ResponseEntity.ok(articles);
@@ -395,6 +393,8 @@ public class ArticleController {
         return ResponseEntity.ok(dtos);
     }
 
+
+    
     /**
      * 数据转换 将一个复杂的 Articles 实体对象转换为一个轻量的 ArticleDTO 对象
      * @param article 文章实体

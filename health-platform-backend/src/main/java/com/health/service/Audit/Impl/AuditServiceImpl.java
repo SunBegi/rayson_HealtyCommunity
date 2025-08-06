@@ -1,13 +1,22 @@
 package com.health.service.Audit.Impl;
 
 import com.baidu.aip.contentcensor.AipContentCensor;
+import com.health.common.PageResult;
+import com.health.dto.UserDTO;
+import com.health.dto.audit.ArticleCommentAuditDTO;
+import com.health.dto.audit.ArticleSimpleDTO;
+import com.health.dto.audit.AuditStatisticsDTO;
 import com.health.entity.ArticleComment;
+import com.health.entity.Articles;
 import com.health.entity.Audit.AuditLog;
 import com.health.enums.CommentAuditStatus;
 import com.health.repository.Audit.ArticleCommentRepository;
 import com.health.repository.Audit.AuditLogRepository;
+import com.health.repository.ArticleRepository;
 import com.health.repository.CommentRepository;
 import com.health.service.Audit.AuditService;
+import com.health.utils.PageUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,12 +27,15 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class AuditServiceImpl implements AuditService {
 
@@ -38,18 +50,21 @@ public class AuditServiceImpl implements AuditService {
 
     private final CommentRepository commentRepository;
     private final AuditLogRepository auditLogRepository;
+    private final ArticleRepository articleRepository;
 
     @Autowired
-    public AuditServiceImpl(CommentRepository commentRepository, AuditLogRepository auditLogRepository) {
+    public AuditServiceImpl(CommentRepository commentRepository, AuditLogRepository auditLogRepository, ArticleRepository articleRepository) {
         this.commentRepository = commentRepository;
         this.auditLogRepository = auditLogRepository;
+        this.articleRepository = articleRepository;
     }
 
     // 初始化百度云内容审核客户端
-    private AipContentCensor getBaiduClient() {
+    public AipContentCensor getBaiduClient() {
+        log.info("初始化百度云内容审核客户端 - AppID: {}, API Key: {}", baiduAppId, baiduApiKey);
         AipContentCensor client = new AipContentCensor(baiduAppId, baiduApiKey, baiduSecretKey);
-        // 设置连接超时和读取超时
-        client.setConnectionTimeoutInMillis(2000);
+        // 增加连接超时时间
+        client.setConnectionTimeoutInMillis(10000); // 改为10秒
         client.setSocketTimeoutInMillis(60000);
         return client;
     }
@@ -59,10 +74,13 @@ public class AuditServiceImpl implements AuditService {
      * 注意：异步方法不使用@Transactional，在内部方法中处理事务
      */
     @Override
-    @Async("auditExecutor") // 使用自定义线程池执行异步任务
+    @Async("auditExecutor")
     public CompletableFuture<AuditLog> autoAuditComment(ArticleComment comment) {
+        log.info("开始AI审核评论: ID={}, 内容长度={}", comment.getId(), comment.getContent().length());
+
         // 检查评论状态，避免重复审核
         if (!CommentAuditStatus.PENDING.equals(comment.getAuditStatus())) {
+            log.warn("评论状态不是PENDING，跳过审核: ID={}, 状态={}", comment.getId(), comment.getAuditStatus());
             return CompletableFuture.completedFuture(null);
         }
 
@@ -70,7 +88,7 @@ public class AuditServiceImpl implements AuditService {
         auditLog.setCommentId(comment.getId());
         auditLog.setIsAiAudit(true);
         auditLog.setAuditTime(LocalDateTime.now());
-        auditLog.setAuditorId(-1L); // AI 审核标记
+        auditLog.setAuditorId(-1L);
 
         try {
             // 带重试的AI审核调用
@@ -82,10 +100,13 @@ public class AuditServiceImpl implements AuditService {
             auditLog.setStatus(status);
             auditLog.setReason(parseAiAuditReason(response));
 
+            log.info("AI审核完成: 评论ID={}, 状态={}, 原因={}", comment.getId(), status, auditLog.getReason());
+
             // 在事务中更新评论状态和保存审核日志
             saveAuditResultInTransaction(comment, status, auditLog.getReason(), auditLog);
 
         } catch (Exception e) {
+            log.error("AI审核失败: 评论ID={}, 错误={}", comment.getId(), e.getMessage(), e);
             // 根据异常类型进行分类处理
             handleAuditException(comment, auditLog, e);
             // 异常情况下也要保存审核日志
@@ -100,7 +121,9 @@ public class AuditServiceImpl implements AuditService {
      */
     @Override
     @Transactional
-    public AuditLog manualAuditComment(Long commentId, CommentAuditStatus status, String reason, Long auditorId) {
+    public AuditLog manualAuditComment(Long commentId, CommentAuditStatus status, String reason, Long adminId) {
+        log.info("开始人工审核: 评论ID={}, 目标状态={}, 审核人ID={}", commentId, status, adminId);
+        
         ArticleComment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new RuntimeException("评论不存在：" + commentId));
 
@@ -114,13 +137,14 @@ public class AuditServiceImpl implements AuditService {
         auditLog.setStatus(status);
         auditLog.setReason(reason);
         auditLog.setAuditTime(LocalDateTime.now());
-        auditLog.setAuditorId(auditorId);
+        auditLog.setAuditorId(adminId);
         auditLog.setIsAiAudit(false);
         auditLog.setAuditDetails("人工审核操作，状态变更为：" + status.getDescription());
 
         // 更新评论状态（使用人工审核专用方法）
-        updateCommentStatusManual(comment, status, reason, auditorId);
+        updateCommentStatusManual(comment, status, reason, adminId);
 
+        log.info("人工审核完成: 评论ID={}, 状态={}", commentId, status);
         return auditLogRepository.save(auditLog);
     }
 
@@ -128,14 +152,30 @@ public class AuditServiceImpl implements AuditService {
      * 查询待人工审核的评论
      */
     @Override
-    public Page<ArticleComment> getPendingHumanAuditComments(Pageable pageable) {
-        List<CommentAuditStatus> statuses = List.of(
-                CommentAuditStatus.PENDING_HUMAN,
-                CommentAuditStatus.FAILED
-        );
-        return commentRepository.findByAuditStatusIn(statuses, pageable);
-    }
+    public PageResult<ArticleCommentAuditDTO> getPendingHumanAuditComments(Pageable pageable, String auditStatus) {
+        CommentAuditStatus statusEnum = null;
+        if (auditStatus != null && !auditStatus.trim().isEmpty()) {
+            try {
+                statusEnum = CommentAuditStatus.valueOf(auditStatus);
+            } catch (IllegalArgumentException e) {
+                log.warn("无效的审核状态: {}", auditStatus);
+            }
+        }
 
+        Page<ArticleComment> page = commentRepository.findPendingCommentsWithFilter(statusEnum, pageable);
+
+        List<ArticleCommentAuditDTO> dtoList = page.getContent().stream()
+                .map(this::toAuditDTO)
+                .collect(Collectors.toList());
+
+        return PageUtils.toPageResult(
+                dtoList,
+                page.getTotalElements(),
+                pageable.getPageNumber(),
+                pageable.getPageSize()
+        );
+    }
+    
     /**
      * 查询审核日志
      */
@@ -167,9 +207,11 @@ public class AuditServiceImpl implements AuditService {
      */
     private CommentAuditStatus parseAiAuditStatus(JSONObject response) {
         if (response.has("error_code") || response.has("error_msg")) {
+            log.warn("API返回错误: {}", response.toString());
             return CommentAuditStatus.FAILED;
         }
         int conclusionType = response.optInt("conclusionType", 3);
+        log.info("API审核结论类型: {}", conclusionType);
         return switch (conclusionType) {
             case 1 -> CommentAuditStatus.APPROVED;   // 合规
             case 2 -> CommentAuditStatus.REJECTED;   // 不合规
@@ -212,8 +254,19 @@ public class AuditServiceImpl implements AuditService {
             // 按照您的需求：不通过就删除该评论
             comment.setDeleted(true);
             commentRepository.save(comment);
+            
+            // 如果是根评论，减少文章评论计数
+            if (comment.getParentComment() == null) {
+                Articles article = comment.getArticle();
+                article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
+                articleRepository.save(article);
+                log.info("AI审核拒绝评论，文章{}评论计数减少1，当前计数: {}", article.getId(), article.getCommentCount());
+            }
+            
+            log.info("评论被拒绝并删除: ID={}", comment.getId());
         } else {
             commentRepository.save(comment);
+            log.info("评论状态更新: ID={}, 状态={}", comment.getId(), status);
         }
     }
 
@@ -232,8 +285,19 @@ public class AuditServiceImpl implements AuditService {
             // 人工审核拒绝也删除评论
             comment.setDeleted(true);
             commentRepository.save(comment);
+            
+            // 如果是根评论，减少文章评论计数
+            if (comment.getParentComment() == null) {
+                Articles article = comment.getArticle();
+                article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
+                articleRepository.save(article);
+                log.info("人工审核拒绝评论，文章{}评论计数减少1，当前计数: {}", article.getId(), article.getCommentCount());
+            }
+            
+            log.info("人工审核拒绝并删除评论: ID={}", comment.getId());
         } else {
             commentRepository.save(comment);
+            log.info("人工审核更新评论状态: ID={}, 状态={}", comment.getId(), status);
         }
     }
 
@@ -250,30 +314,37 @@ public class AuditServiceImpl implements AuditService {
      * 带重试的AI审核调用
      */
     private JSONObject callAiAuditWithRetry(String content, int maxRetries) throws Exception {
+        log.info("开始调用百度云内容审核API，内容长度: {}", content.length());
         Exception lastException = null;
 
         for (int i = 0; i < maxRetries; i++) {
             try {
+                log.info("第{}次尝试调用API", i + 1);
                 AipContentCensor client = getBaiduClient();
                 JSONObject response = client.textCensorUserDefined(content);
 
+                log.info("API响应: {}", response.toString());
+
                 // 检查响应是否有效
                 if (response != null && !response.has("error_code")) {
+                    log.info("API调用成功");
                     return response;
                 }
 
                 // 如果是API限流，等待后重试
                 if (response != null && response.optInt("error_code") == 18) {
-                    Thread.sleep(1000 * (i + 1)); // 递增等待时间
+                    log.warn("API限流，等待后重试");
+                    Thread.sleep(1000 * (i + 1));
                     continue;
                 }
 
+                log.error("API返回错误: {}", response);
                 throw new RuntimeException("AI审核API返回错误: " + response);
 
             } catch (Exception e) {
+                log.error("第{}次API调用失败: {}", i + 1, e.getMessage(), e);
                 lastException = e;
                 if (i < maxRetries - 1) {
-                    // 网络异常等，等待后重试
                     try {
                         Thread.sleep(500 * (i + 1));
                     } catch (InterruptedException ie) {
@@ -292,6 +363,7 @@ public class AuditServiceImpl implements AuditService {
      */
     private void handleAuditException(ArticleComment comment, AuditLog auditLog, Exception e) {
         String errorMessage = e.getMessage();
+        log.error("处理审核异常: 评论ID={}, 错误={}", comment.getId(), errorMessage);
 
         if (errorMessage.contains("网络") || errorMessage.contains("timeout") || errorMessage.contains("连接")) {
             // 网络相关异常，标记为需要人工审核
@@ -302,15 +374,60 @@ public class AuditServiceImpl implements AuditService {
             // API限流异常，标记为失败
             auditLog.setStatus(CommentAuditStatus.FAILED);
             auditLog.setReason("API调用限流：" + errorMessage);
-            saveAuditResultInTransaction(comment, CommentAuditStatus.PENDING_HUMAN, auditLog.getReason(), auditLog);
+            saveAuditResultInTransaction(comment, CommentAuditStatus.FAILED, auditLog.getReason(), auditLog); // 修复这里
         } else {
             // 其他异常，标记为失败
             auditLog.setStatus(CommentAuditStatus.FAILED);
             auditLog.setReason("AI审核服务异常：" + errorMessage);
-            saveAuditResultInTransaction(comment, CommentAuditStatus.PENDING_HUMAN, auditLog.getReason(), auditLog);
+            saveAuditResultInTransaction(comment, CommentAuditStatus.FAILED, auditLog.getReason(), auditLog); // 修复这里
         }
 
         auditLog.setAuditDetails("异常详情：" + e.toString());
+    }
+
+    /**
+     * 获取审核统计数据
+     */
+    public AuditStatisticsDTO getAuditStatistics() {
+        AuditStatisticsDTO statistics = new AuditStatisticsDTO();
+
+        try {
+            // 获取当前日期
+            LocalDate today = LocalDate.now();
+            LocalDateTime startOfDay = today.atStartOfDay();
+            LocalDateTime endOfDay = today.atTime(23, 59, 59);
+
+            // 1. AI审核中的数量（如果有这个状态）
+            statistics.setAiProcessing(commentRepository.countByAuditStatus(CommentAuditStatus.PENDING));
+
+
+            // 2. 待人工审核数量
+            statistics.setPendingHuman(
+                    commentRepository.countByAuditStatus(CommentAuditStatus.PENDING_HUMAN)
+            );
+
+            // 3. 今日通过数量 - 从审核日志表查询
+            statistics.setApprovedToday(
+                    auditLogRepository.countByStatusAndAuditTimeBetween(
+                            CommentAuditStatus.APPROVED, startOfDay, endOfDay)
+            );
+
+            // 4. 今日拒绝数量 - 从审核日志表查询
+            statistics.setRejectedToday(
+                    auditLogRepository.countByStatusAndAuditTimeBetween(
+                            CommentAuditStatus.REJECTED, startOfDay, endOfDay)
+            );
+
+            // 5. 计算衍生数据
+            statistics.calculateTotalAudited();
+            statistics.calculateApprovalRate();
+
+        } catch (Exception e) {
+            log.error("获取审核统计失败", e);
+            // 返回默认值
+        }
+
+        return statistics;
     }
 
     /**
@@ -320,6 +437,7 @@ public class AuditServiceImpl implements AuditService {
     public void saveAuditResultInTransaction(ArticleComment comment, CommentAuditStatus status, String reason, AuditLog auditLog) {
         updateCommentStatus(comment, status, reason);
         auditLogRepository.save(auditLog);
+        log.info("审核结果已保存: 评论ID={}, 状态={}", comment.getId(), status);
     }
 
     /**
@@ -328,5 +446,39 @@ public class AuditServiceImpl implements AuditService {
     @Transactional
     public void saveAuditLogInTransaction(AuditLog auditLog) {
         auditLogRepository.save(auditLog);
+        log.info("审核日志已保存: 评论ID={}, 状态={}", auditLog.getCommentId(), auditLog.getStatus());
+    }
+
+    /**
+     * DTO转换
+     * @param comment
+     * @return
+     */
+    public ArticleCommentAuditDTO toAuditDTO(ArticleComment comment) {
+        if (comment == null) return null;
+        ArticleCommentAuditDTO dto = new ArticleCommentAuditDTO();
+        dto.setId(comment.getId());
+        dto.setContent(comment.getContent());
+        dto.setUser(new UserDTO(
+                comment.getUser().getId(),
+                comment.getUser().getNickname(),
+                comment.getUser().getAvatar(),
+                comment.getUser().getPhone(),
+                comment.getUser().getFollowingCount(),
+                comment.getUser().getFollowerCount()
+        ));
+        dto.setArticle(new ArticleSimpleDTO(
+                comment.getArticle().getId(),
+                comment.getArticle().getTitle()
+        ));
+        dto.setLocation(comment.getLocation());
+        dto.setUrl(comment.getUrl());
+        dto.setCommentLikeCount(comment.getCommentLikeCount());
+        dto.setCreatedAt(comment.getCreatedAt());
+        dto.setAuditStatus(comment.getAuditStatus() != null ? comment.getAuditStatus().name() : null);
+        dto.setAuditReason(comment.getAuditReason());
+        dto.setAuditTime(comment.getAuditTime());
+        dto.setIsAiAudit(comment.getIsAiAudit());
+        return dto;
     }
 }

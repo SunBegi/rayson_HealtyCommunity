@@ -25,8 +25,6 @@ public class ArticleCreateDTO {
     @NotBlank(message = "内容不能为空")
     private String content;
 
-    @NotNull(message = "必须选择主分类")
-    private String mainTag;
 
     private String coverImage; // 封面图URL（可选）
 

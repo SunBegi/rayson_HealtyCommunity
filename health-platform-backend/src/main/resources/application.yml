@@ -143,8 +143,8 @@ baidu:
     secret-key: "yNpP7vwPKHUY4Ec4kLcJuJRRq4lNbMFo"
   audit:
     app-id: "119574521"
-    api-key: "DVYzVI8HIDNXhtAYT8Jbibrj"
-    secret-key: "ZSQKDdnIGKF6Uk7V989QzZRDojikjF6I"
+    api-key: "DVYzVl8HIDNXhtAYT8Jbibrj"
+    secret-key: "ZSQKDdnlGKF6Uk7V989QzZRDojjkjF6I"
 
 volcengine:
   ai:

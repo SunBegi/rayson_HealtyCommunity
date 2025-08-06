@@ -31,5 +31,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 
     User searchUserPasswordByPhone(String keyword);
+
+    List<User> findByNicknameContaining(String auditor);
 }
 

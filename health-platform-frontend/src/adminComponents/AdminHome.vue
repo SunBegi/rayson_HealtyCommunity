@@ -64,14 +64,14 @@
       <div class="welcome-card">
         <div class="welcome-content">
           <div class="welcome-avatar">
-            <img src="https://picsum.photos/id/237/200/200" alt="管理员头像" />
+            <img :src="adminInfo.avatar" :alt="adminInfo.nickname + '头像'" />
             <div class="avatar-glow"></div>
           </div>
 
           <div class="welcome-text">
             <h1 class="welcome-title">
-              <span class="title-main">欢迎回来</span>
-              <span class="title-sub">Welcome Back</span>
+              <span class="title-main">欢迎回来，{{ adminInfo.nickname }}</span>
+              <span class="title-sub">Welcome Back, {{ adminInfo.nickname }}</span>
             </h1>
             <p class="welcome-subtitle">
               <span class="subtitle-zh">健康科普平台管理中心</span>
@@ -693,6 +693,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount, computed, reactive, watch, nextTick } from 'vue';
+import { useRouter } from 'vue-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 import * as echarts from 'echarts/core';
@@ -701,9 +702,19 @@ import { TooltipComponent, GridComponent, LegendComponent, TitleComponent, Toolb
 import { CanvasRenderer } from 'echarts/renderers';
 import 'element-plus/dist/index.css';
 import Chart from 'chart.js/auto';
+import {ElMessage, ElMessageBox} from "element-plus";
 // 注册ECharts组件
 echarts.use([LineChart, BarChart, PieChart, TooltipComponent, GridComponent, LegendComponent, TitleComponent, ToolboxComponent, CanvasRenderer]);
 
+// 初始化 router
+const router = useRouter();
+
+// 管理员信息
+const adminInfo = ref({
+  nickname: '管理员',
+  phone: '',
+  avatar: 'https://picsum.photos/id/237/200/200'
+});
 
 // 系统状态数据
 const systemUptime = ref('');
@@ -1843,17 +1854,43 @@ const logout = () => {
       type: 'warning',
       center: true
     }
-  ).then(() => {
-    // 清除登录状态 - 确保清除正确的存储位置
+  ).then(async () => {
+    console.log('🚪 AdminHome - 开始执行退出登录流程');
+
+    try {
+      // 调用后端退出登录接口（如果需要的话）
+      // await adminApi.logout();
+      console.log('✅ AdminHome - 后端退出登录接口调用成功（暂时跳过）');
+    } catch (error) {
+      console.warn('⚠️ AdminHome - 后端退出登录接口调用失败:', error);
+    }
+
+    console.log('🧹 AdminHome - 开始清除本地存储数据');
+
+    // 清除所有管理员相关的存储数据
     sessionStorage.removeItem('adminToken');
     sessionStorage.removeItem('adminUsername');
+    sessionStorage.removeItem('adminInfo');
+    sessionStorage.removeItem('adminUser');
 
-    // 显示成功消息
+    // 清除可能的缓存数据
+    localStorage.removeItem('adminToken');
+    localStorage.removeItem('adminUsername');
+    localStorage.removeItem('adminInfo');
+    localStorage.removeItem('adminUser');
+
+    console.log('✅ AdminHome - 本地存储数据清除完成');
+    console.log('🔄 AdminHome - 准备跳转到登录页');
+
     ElMessage.success('已安全退出登录');
 
-    // 使用 nextTick 确保状态清除后再跳转
-    nextTick(() => {
-      router.push('/admin/login');
+    // 强制跳转到登录页，使用 replace 而不是 push
+    router.replace('/admin/login').then(() => {
+      console.log('✅ AdminHome - 成功跳转到登录页');
+    }).catch((error) => {
+      console.error('❌ AdminHome - 跳转到登录页失败:', error);
+      // 如果路由跳转失败，强制刷新页面
+      window.location.href = '/admin/login';
     });
   }).catch(() => {
     // 用户取消退出
@@ -1874,10 +1911,35 @@ const goToContent = () => {
   console.log('跳转到内容管理');
 };
 
+// 加载管理员信息
+const loadAdminInfo = () => {
+  const adminInfoStr = sessionStorage.getItem('adminInfo');
+
+  if (adminInfoStr) {
+    try {
+      const parsedAdminInfo = JSON.parse(adminInfoStr);
+      console.log('📋 AdminHome - 解析的管理员信息:', parsedAdminInfo);
+
+      adminInfo.value = {
+        nickname: parsedAdminInfo.nickname || '管理员',
+        phone: parsedAdminInfo.phone || '',
+        avatar: parsedAdminInfo.avatar || 'https://picsum.photos/id/237/200/200'
+      };
+
+      console.log('✅ AdminHome - 管理员信息加载成功:', adminInfo.value);
+    } catch (error) {
+      console.error('❌ AdminHome - 解析管理员信息失败:', error);
+    }
+  }
+};
+
 onMounted(() => {
   console.log("🏠 管理端首页开始加载");
   console.log("当前adminToken:", sessionStorage.getItem("adminToken"));
   console.log("当前adminInfo:", sessionStorage.getItem("adminInfo"));
+
+  // 加载管理员信息
+  loadAdminInfo();
 
   // 初始化系统状态
   updateSystemStatus();

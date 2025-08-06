@@ -14,6 +14,11 @@ import 'element-plus/dist/index.css';
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import { createPinia } from 'pinia';
+// 引入所有 IconPark 图标
+import * as IconPark from '@icon-park/vue-next';
+
+
+
 // 创建 Pinia 实例
 const pinia = createPinia();
 const app = createApp(App);
@@ -37,5 +42,9 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 app.config.errorHandler = (err, vm, info) => {
   console.error('Vue错误:', err, info);
 };
+// 全局注册所有图标（组件名与图标名一致，如 <Bill>、<Bookmark>）
+for (const iconName in IconPark) {
+  app.component(iconName, IconPark[iconName]);
+}
 // 挂载应用
 app.mount('#app');

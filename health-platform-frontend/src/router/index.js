@@ -90,10 +90,28 @@ const AdminRoutes = [
         component: () => import('@/adminComponents/AdminHome.vue')
       },
       {
+        path: 'article-manage',
+        name: 'ArticleManage',
+        meta: { title: '评论审核管理', requiresAuth: true },
+        component: () => import('@/adminComponents/article/ArticleManageCenter.vue')
+      },
+      {
+        path: 'article-hot',
+        name: 'HotArticles',
+        meta: { title: '评论审核管理', requiresAuth: true },
+        component: () => import('@/adminComponents/article/HotArticles.vue')
+      },
+      {
         path: 'comment-audit',
         name: 'CommentAudit',
         meta: { title: '评论审核管理', requiresAuth: true },
-        component: () => import('@/adminComponents/CommentAudit.vue')
+        component: () => import('@/adminComponents/article/CommentAudit.vue')
+      },
+      {
+        path: 'audit-history',
+        name: 'AuditHistory',
+        meta: { title: '审核历史记录', requiresAuth: true },
+        component: () => import('@/adminComponents/article/AuditHistory.vue')
       }
     ]
   },
@@ -137,6 +155,15 @@ router.beforeEach((to, from, next) => {
   const userIsAuthenticated = !!sessionStorage.getItem('userToken');
   const adminIsAuthenticated = !!sessionStorage.getItem('adminToken');
 
+  // 调试信息
+  if (isAdminRoute) {
+    console.log('🛡️ 管理端路由守卫检查');
+    console.log('目标路由:', to.path);
+    console.log('来源路由:', from.path);
+    console.log('管理员认证状态:', adminIsAuthenticated);
+    console.log('adminToken存在:', !!sessionStorage.getItem('adminToken'));
+  }
+
   // 3. 处理用户端路由（保持原有逻辑）
   if (isUserRoute) {
     const userRequiresAuth = to.matched.some(record => record.meta.requiresAuth);
@@ -157,16 +184,22 @@ router.beforeEach((to, from, next) => {
     const adminRequiresAuth = to.matched.some(record => record.meta.requiresAuth);
     const adminGuestOnly = to.matched.some(record => record.meta.guestOnly);
 
+    console.log('路由元信息:', { adminRequiresAuth, adminGuestOnly });
+
     // 管理端需要登录，但未登录 → 跳管理端登录页
     if (adminRequiresAuth && !adminIsAuthenticated) {
+      console.log('❌ 需要认证但未登录，跳转到登录页');
       next({ path: '/admin/login', query: { redirect: to.fullPath } });
       return;
     }
     // 管理端仅允许未登录访问（如登录/注册），但已登录 → 跳管理端首页
     if (adminGuestOnly && adminIsAuthenticated) {
+      console.log('❌ 仅允许未登录访问但已登录，跳转到首页');
       next('/admin/home');
       return;
     }
+
+    console.log('✅ 管理端路由守卫检查通过');
   }
 
   // 5. 设置页面标题

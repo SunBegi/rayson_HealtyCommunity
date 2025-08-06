@@ -29,4 +29,11 @@ public interface ArticleCommentRepository extends JpaRepository<ArticleComment, 
     @Transactional
     @Query("UPDATE ArticleComment c SET c.deleted = true WHERE c.id IN :ids")
     void markCommentsAsDeleted(@Param("ids") List<Long> ids);
+
+    // 根据文章ID查询评论
+    Page<ArticleComment> findByArticleId(Long articleId, Pageable pageable);
+
+
+    // 根据用户ID查询评论
+    Page<ArticleComment> findByUserId(Long userId, Pageable pageable);
 }

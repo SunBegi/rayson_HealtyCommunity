@@ -26,11 +26,10 @@ public class ArticleDTO {
     private String content;
     @Schema(description = "文章分类标签（如营养健康、疾病预防）")
     private List<String> tags;
-    private String mainTag;    // 主要分类
     private String coverImage; // 添加封面图字段
 
     // 互动数据
-    private Integer views;
+    private Integer viewCount;
     private Integer likeCount;
     private Integer commentCount;
     private Integer collection;

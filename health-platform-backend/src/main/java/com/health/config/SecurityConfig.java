@@ -63,6 +63,8 @@ public class SecurityConfig {
                                 "/api/auth/**",         // 认证相关
                                 "/api/admin/operation/**",      // 管理员认证相关（登录、注册等）
                                 "/api/HealthScience/**",
+                                "/api/admin/audit/**",            //审核评论相关
+                                "/api/admin/audit/pending-human", //审核评论
                                 "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
                                 "/manager/home",        // 管理首页
                                 "/api/article/**",      // 文章查询类接口

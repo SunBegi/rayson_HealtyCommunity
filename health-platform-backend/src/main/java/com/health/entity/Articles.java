@@ -32,6 +32,8 @@ public class Articles {
     @Column(name = "cover_image")
     private String coverImage;
 
+
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JsonBackReference
     @JoinColumn(name = "author_id", nullable = false)
@@ -51,8 +53,6 @@ public class Articles {
     )
     private Set<Tags> tags = new HashSet<>();
 
-    @Column(name = "main_tag")
-    private String mainTag;
 
     @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JsonManagedReference
@@ -61,7 +61,8 @@ public class Articles {
     private Integer likeCount = 0;
     private Integer commentCount = 0;
     private Integer collection = 0;
-
+    @Column(name = "view_count")
+    private Integer viewCount =0;
     @Override
     public String toString() {
         return "Articles{" +
@@ -71,10 +72,10 @@ public class Articles {
                 ", coverImage='" + coverImage + '\'' +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
-                ", mainTag='" + mainTag + '\'' +
                 ", likeCount=" + likeCount +
                 ", commentCount=" + commentCount +
                 ", collection=" + collection +
+                ", viewCount=" + viewCount +
                 '}';
     }
 }

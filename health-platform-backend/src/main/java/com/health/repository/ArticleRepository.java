@@ -1,5 +1,6 @@
 package com.health.repository;
 
+import com.health.dto.ArticleDTO;
 import com.health.dto.ArticleWithAuthorDTO;
 import com.health.entity.Articles;
 import jakarta.persistence.criteria.Predicate;
@@ -14,6 +15,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,10 +34,8 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
             "LEFT JOIN FETCH a.tags " +
             "LEFT JOIN FETCH a.media " +
             "LEFT JOIN FETCH a.author " +
-            "WHERE (:mainTag IS NULL OR a.mainTag = :mainTag) " +
-            "AND (:authorId IS NULL OR a.author.id = :authorId)")
+            "WHERE (:authorId IS NULL OR a.author.id = :authorId)")
     Page<Articles> findArticlesFull(
-            @Param("mainTag") String mainTag,
             @Param("authorId") Long authorId,
             Pageable pageable
     );
@@ -84,6 +84,41 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
             "LEFT JOIN FETCH a.author "
            )
     Page<Articles> findAdminArticlesFull(Pageable pageable); //获取文章
+
+
+    @Query("SELECT a FROM Articles a " +
+            "LEFT JOIN FETCH a.tags " +
+            "LEFT JOIN FETCH a.media " +
+            "LEFT JOIN FETCH a.author " +
+            "WHERE (:startTime IS NULL OR a.createdAt >= :startTime) " +
+            "AND (:endTime IS NULL OR a.createdAt <= :endTime)")
+    Page<Articles> findAdminArticlesFullByDateRange(
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime,
+            Pageable pageable
+    );
     @Query("select t from Tags t ")
     Page<Articles> findArticlesTag(Pageable pageable); // 获取文章分类
+
+    // 修复：获取所有文章（用于文章管理页面）
+    @Query("SELECT a FROM Articles a " +
+            "LEFT JOIN FETCH a.tags " +
+            "LEFT JOIN FETCH a.media " +
+            "LEFT JOIN FETCH a.author ")
+    Page<Articles> findAllArticlesForManagement(Pageable pageable);
+
+    // 新增：根据标签筛选文章
+    @Query("SELECT DISTINCT a FROM Articles a " +
+            "LEFT JOIN FETCH a.tags t " +
+            "LEFT JOIN FETCH a.media " +
+            "LEFT JOIN FETCH a.author " +
+            "WHERE (:tagName IS NULL OR t.name = :tagName)")
+    Page<Articles> findArticlesByTag(@Param("tagName") String tagName, Pageable pageable);
+    // 在 ArticleRepository 中替换原 getArticlesById 方法
+    @Query("SELECT DISTINCT a FROM Articles a " +
+            "LEFT JOIN FETCH a.tags t " +  // 加载文章标签
+            "LEFT JOIN FETCH a.media m " +  // 加载文章媒体
+            "LEFT JOIN FETCH a.author u " +  // 加载文章作者
+            "WHERE a.id = :articleId")  // 按文章ID筛选
+    Optional<Articles> findArticleWithDetailsById(@Param("articleId") Long articleId);
 }

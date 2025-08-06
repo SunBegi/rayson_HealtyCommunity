@@ -41,4 +41,6 @@ public class AuditLog {
     // 审核详情（存储 AI 响应、人工操作记录等 JSON 数据）
     @Column(name = "audit_details", columnDefinition = "TEXT")
     private String auditDetails;
+
+
 }

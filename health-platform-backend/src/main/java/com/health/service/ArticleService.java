@@ -27,6 +27,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -128,6 +129,124 @@ public class ArticleService {
     // 统一回滚方法
     private void rollbackRedisCount(RedisKeys keyEnum, Long resourceId, boolean wasAdd) {
         updateRedisCount(keyEnum, resourceId, !wasAdd); // 回滚操作
+    }
+
+
+     /**
+     * 清理Redis缓存
+     */
+    public void clearRedisCache(Long articleId) {
+        String commentCountKey = String.format(RedisKeys.ARTICLE_COMMENT_COUNT.getKeyPattern(), articleId);
+        String likeCountKey = String.format(RedisKeys.ARTICLE_LIKE_COUNT.getKeyPattern(), articleId);
+        String collectCountKey = String.format(RedisKeys.ARTICLE_COLLECT_COUNT.getKeyPattern(), articleId);
+        redisTemplate.delete(likeCountKey);
+        redisTemplate.delete(collectCountKey);
+        redisTemplate.delete(commentCountKey);
+        log.info("已清理文章{}的Redis缓存", articleId);
+    }
+    
+    /**
+     * 同步文章评论计数（从数据库重新计算）
+     */
+    @Transactional
+    public void syncArticleCommentCount(Long articleId) {
+        Articles article = articleRepository.findById(articleId)
+                .orElseThrow(() -> new RuntimeException("文章不存在"));
+        
+        // 从数据库重新计算评论数量
+        int actualCommentCount = commentRepository.countByArticleId(articleId);
+        
+        // 更新文章表的评论计数
+        article.setCommentCount(actualCommentCount);
+        articleRepository.save(article);
+        
+        log.info("已同步文章{}的评论计数: {}", articleId, actualCommentCount);
+    }
+    
+    /**
+     * 删除评论并更新文章计数
+     */
+    @Transactional
+    public void deleteCommentAndUpdateCount(Long commentId) {
+        ArticleComment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("评论不存在"));
+        
+        Long articleId = comment.getArticle().getId();
+        Articles article = comment.getArticle();
+        
+        // 删除评论
+        commentRepository.delete(comment);
+        
+        // 如果是根评论，减少文章评论计数
+        if (comment.getParentComment() == null) {
+            article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
+            articleRepository.save(article);
+            log.info("文章{}评论计数减少1，当前计数: {}", articleId, article.getCommentCount());
+        }
+        
+        // 清理Redis缓存
+        clearRedisCache(articleId);
+    }
+    
+    /**
+     * 批量同步所有文章的评论计数
+     */
+    @Transactional
+    public void syncAllArticleCommentCounts() {
+        List<Articles> articles = articleRepository.findAll();
+        int updatedCount = 0;
+        
+        for (Articles article : articles) {
+            try {
+                int actualCommentCount = commentRepository.countByArticleId(article.getId());
+                if (article.getCommentCount() != actualCommentCount) {
+                    article.setCommentCount(actualCommentCount);
+                    articleRepository.save(article);
+                    updatedCount++;
+                    log.info("同步文章{}评论计数: {} -> {}", article.getId(), article.getCommentCount(), actualCommentCount);
+                }
+            } catch (Exception e) {
+                log.error("同步文章{}评论计数失败: {}", article.getId(), e.getMessage());
+            }
+        }
+        
+        log.info("批量同步完成，更新了{}篇文章的评论计数", updatedCount);
+    }
+    
+    /**
+     * 定期同步Redis和数据库数据（定时任务）
+     */
+    @Scheduled(cron = "0 0 2 * * ?") // 每天凌晨2点执行
+    public void scheduledSyncData() {
+        log.info("开始执行定期数据同步任务");
+        try {
+            // 同步所有文章的评论计数
+            syncAllArticleCommentCounts();
+            
+            // 清理过期的Redis缓存
+            cleanupExpiredRedisCache();
+            
+            log.info("定期数据同步任务执行完成");
+        } catch (Exception e) {
+            log.error("定期数据同步任务执行失败: {}", e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 清理过期的Redis缓存
+     */
+    private void cleanupExpiredRedisCache() {
+        try {
+            // 清理过期的操作记录
+            String pattern = String.format(RedisKeys.PROCESSED_OPERATIONS.getKeyPattern(), "*");
+            Set<String> keys = redisTemplate.keys(pattern);
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+                log.info("清理了{}个过期的操作记录", keys.size());
+            }
+        } catch (Exception e) {
+            log.error("清理Redis缓存失败: {}", e.getMessage());
+        }
     }
 
     /**
@@ -233,19 +352,17 @@ public class ArticleService {
      * 获取所有文章排序
      * @param page
      * @param size
-     * @param mainTag
      * @param sort
      * @param authorId
      * @param currentUsername
      * @return
      */
     public Page<ArticleDTO> getFilteredArticles(
-            int page, int size,
-            String mainTag, String sort,
+            int page, int size, String sort,
             Long authorId, String currentUsername) {
 
         Pageable pageable = PageRequest.of(page - 1, size, parseSort(sort));
-        Page<Articles> articlesPage = articleRepository.findArticlesFull(mainTag, authorId, pageable);
+        Page<Articles> articlesPage = articleRepository.findArticlesFull( authorId, pageable);
 
         return articlesPage.map(article -> {
             ArticleDTO dto = convertToDTO(article, article.getId(),article.getAuthor().getId());
@@ -274,14 +391,42 @@ public class ArticleService {
     public PageResult<ArticleDTO> getAdminFilteredArticles(
             int pageNum, int pageSize,
             String sortField,
-            String sortDirection) {
-            // 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
+            String sortDirection,
+            String period) {
+
         Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
-        Page<Articles> articlesPage =articleRepository.findAdminArticlesFull(pageable);
+
+        Page<Articles> articlesPage;
+
+        if (period != null && !period.equals("all")) {
+            // 根据时间筛选
+            LocalDateTime endTime = LocalDateTime.now();
+            LocalDateTime startTime;
+
+            switch (period) {
+                case "week":
+                    startTime = endTime.minusWeeks(1);
+                    break;
+                case "month":
+                    startTime = endTime.minusMonths(1);
+                    break;
+                default:
+                    startTime = null;
+            }
+
+            if (startTime != null) {
+                articlesPage = articleRepository.findAdminArticlesFullByDateRange(startTime, endTime, pageable);
+            } else {
+                articlesPage = articleRepository.findAdminArticlesFull(pageable);
+            }
+        } else {
+            articlesPage = articleRepository.findAdminArticlesFull(pageable);
+        }
+
         return PageUtils.toPageResult(articlesPage.map(article -> {
-            return convertToDTO(article, article.getId(),article.getAuthor().getId());
-        }),pageNum );
+            return convertToDTO(article, article.getId(), article.getAuthor().getId());
+        }), pageNum);
     }
 
     private Sort parseSort(String sort) {
@@ -347,7 +492,6 @@ public class ArticleService {
         Articles article = new Articles();
         article.setTitle(articleDTO.getTitle());
         article.setContent(articleDTO.getContent());
-        article.setMainTag(articleDTO.getMainTag());
         article.setCoverImage(articleDTO.getCoverImage());
         article.setAuthor(author);
         article.setCreatedAt(LocalDateTime.now());
@@ -466,6 +610,8 @@ public class ArticleService {
         likeRepository.save(like);
         // 更新文章点赞数
         article.setLikeCount(article.getLikeCount() + 1);
+        // 增加浏览量
+        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
         log.info("成功插入点赞记录：{}", like);
     }
@@ -506,6 +652,8 @@ public class ArticleService {
 
             // 更新文章点赞数
             article.setLikeCount(article.getLikeCount() - 1);
+            // 增加浏览量
+            article.setViewCount(article.getViewCount() + 1);
             articleRepository.save(article);
             log.info("成功更新文章点赞数，新点赞数: {}", article.getLikeCount());
 
@@ -547,9 +695,17 @@ public class ArticleService {
         // 保存评论（状态为"待审核"）
         comment = commentRepository.save(comment);
 
+        // 更新文章评论计数（只统计根评论，不统计回复）
+        if (parentId == null || parentId == 0) {
+            article.setCommentCount(article.getCommentCount() + 1);
+            articleRepository.save(article);
+            log.info("文章{}评论计数增加1，当前计数: {}", articleId, article.getCommentCount());
+        }
+
         // 异步审核评论
         auditService.autoAuditComment(comment);
-
+        // 增加浏览量
+        article.setViewCount(article.getViewCount() + 1);
         return comment;
     }
 
@@ -581,6 +737,7 @@ public class ArticleService {
 
         // 更新被关注者的粉丝数（原有逻辑）
         following.setFollowerCount(following.getFollowerCount() + 1);
+
         userRepository.save(following);
     }
 
@@ -631,6 +788,8 @@ public class ArticleService {
 
         // 更新文章收藏数
         article.setCollection(article.getCollection() + 1);
+        // 增加浏览量
+        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
     }
 
@@ -649,6 +808,8 @@ public class ArticleService {
 
         // 更新文章收藏数
         article.setCollection(article.getCollection() - 1);
+        // 增加浏览量
+        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
     }
 
@@ -700,7 +861,6 @@ public class ArticleService {
         dto.setId(articleId);
         dto.setTitle(article.getTitle());
         dto.setContent(article.getContent());
-        dto.setMainTag(article.getMainTag());
         dto.setCoverImage(article.getCoverImage());
         dto.setCreatedAt(article.getCreatedAt());
         dto.setUpdatedAt(article.getUpdatedAt());
@@ -729,6 +889,7 @@ public class ArticleService {
         dto.setCommentCount(article.getCommentCount());
         dto.setFollowCount(article.getAuthor().getFollowerCount());
         dto.setCollection(article.getCollection());
+        dto.setViewCount(article.getViewCount());
         // 设置当前用户的互动状态
         if (article.getAuthor().getNickname() != null) {
             User currentUser = userRepository.findByNickname(article.getAuthor().getNickname())
@@ -793,26 +954,126 @@ public class ArticleService {
 
   /******************* 管理端业务*******************/
     /**
-     * 文章分类
-     * @param pageNum
-     * @param pageSize
-     * @param sortField
-     * @param sortDirection
-     * @return
+     * 获取文章列表（用于文章管理页面）
+     * @param pageNum 页码
+     * @param pageSize 页大小
+     * @param sortField 排序字段
+     * @param sortDirection 排序方向
+     * @return 文章分页结果
      */
-    public PageResult<ArticleDTO> getAllArticlesTag(
+    public PageResult<ArticleDTO> getAllArticlesForManagement(
             int pageNum, int pageSize,
             String sortField, String sortDirection) {
-        // 修复：使用PageRequest.of静态方法创建Pageable，兼容所有Spring Data版本
+
         Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
-        Page<Articles> articlesPage =articleRepository.findArticlesTag(pageable);
+
+        // 使用正确的方法获取所有文章
+        Page<Articles> articlesPage = articleRepository.findAllArticlesForManagement(pageable);
+
         return PageUtils.toPageResult(articlesPage.map(article -> {
-            return convertToDTO(article, article.getId(),article.getAuthor().getId());
-        }),pageNum );
+            return convertToDTO(article, article.getId(), article.getAuthor().getId());
+        }), pageNum);
+    }
+
+    /**
+     * 根据标签筛选文章
+     * @param pageNum 页码
+     * @param pageSize 页大小
+     * @param sortField 排序字段
+     * @param sortDirection 排序方向
+     * @param tagName 标签名称（可选）
+     * @return 文章分页结果
+     */
+    public PageResult<ArticleDTO> getArticlesByTag(
+            int pageNum, int pageSize,
+            String sortField, String sortDirection,
+            String tagName) {
+
+        Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
+        Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
+
+        Page<Articles> articlesPage = articleRepository.findArticlesByTag(tagName, pageable);
+
+        return PageUtils.toPageResult(articlesPage.map(article -> {
+            return convertToDTO(article, article.getId(), article.getAuthor().getId());
+        }), pageNum);
+    }
+
+    /**
+     * 获取所有标签及其文章数量
+     * @return 标签列表
+     */
+    public List<TagDTO> getAllTagsWithCount() {
+        List<Object[]> results = tagRepository.findTagsWithArticleCount();
+
+        return results.stream().map(result -> {
+            TagDTO dto = new TagDTO();
+            dto.setName((String) result[0]);
+            dto.setArticleCount(((Number) result[1]).intValue());
+            return dto;
+        }).collect(Collectors.toList());
     }
 
 
 
+    // 方法返回布尔值标识是否更新成功
+    @Transactional
+    public boolean updateTags(Long tagId, String tagName) {
+        // 1. 查询标签是否存在
+        return tagRepository.findById(tagId)
+                .map(tag -> {
+                    // 2. 判断名称是否有变化
+                    if (tag.getName().equals(tagName)) {
+                        return false; // 名称未变化，无需更新
+                    }
+                    // 3. 执行更新操作
+                    tag.setName(tagName);
+                    tagRepository.save(tag);
+                    return true; // 更新成功
+                })
+                .orElse(false); // 标签不存在，返回更新失败
+    }
 
+    @Transactional
+    public boolean addTag(String tagName) {
+        // 1. 检查标签是否已存在
+        Optional<Tags> existingTag = tagRepository.findByName(tagName);
+        if (existingTag.isPresent()) {
+            return false; // 标签已存在，返回添加失败
+        }
+
+        // 2. 创建新标签并保存
+        Tags newTag = new Tags();
+        newTag.setName(tagName);
+        // 如需其他字段（如创建时间）可在此设置
+        // newTag.setCreateTime(LocalDateTime.now());
+
+        tagRepository.save(newTag);
+        return true; // 添加成功
+    }
+    @Transactional
+    public boolean deleteTag (Long tagId) {
+            // 1. 先判断标签是否存在
+        if (tagRepository.existsById (tagId)) {
+            // 2. 存在则执行删除
+            tagRepository.deleteById (tagId);
+            return true; // 删除成功
+        }
+            // 3. 不存在返回失败
+        return false;
+    }
+
+    /**
+     * 获取当前文章id的内容
+     * @param articleId
+     * @return
+     */
+    public ArticleDTO getArticlesById(Long articleId) {
+        // 从仓库获取文章实体（带关联数据），不存在则抛异常
+        Articles article = articleRepository.findArticleWithDetailsById(articleId)
+                .orElseThrow(() -> new RuntimeException("文章不存在"));
+        // 调用已有的转换方法，将实体转为 DTO
+        return convertToDTO(article, article.getId(), article.getAuthor().getId());
+    }
 }

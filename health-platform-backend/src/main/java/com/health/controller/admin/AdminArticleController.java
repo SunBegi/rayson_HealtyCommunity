@@ -4,16 +4,12 @@ import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.dto.ArticleCreateDTO;
 import com.health.dto.ArticleDTO;
-import com.health.dto.CommentRequest;
+import com.health.dto.TagDTO;
 import com.health.entity.Articles;
 import com.health.entity.User;
-import com.health.repository.CollectionRepository;
-import com.health.repository.FollowRepository;
-import com.health.repository.LikeRepository;
-import com.health.repository.UserRepository;
+import com.health.repository.*;
 import com.health.service.ArticleService;
 import com.health.service.CommentService;
-import com.health.service.NotificationService;
 import com.health.utils.ArticleConverter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,10 +19,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -65,32 +63,33 @@ public class AdminArticleController {
     @Autowired
     private FollowRepository followRepository;
     @Autowired
+    private ArticleRepository articleRepository;
+    @Autowired
     private CommentService commentService;
-    /**
+/*    *//**
      * 获取文章资源
      * @param page 页码，默认值为 1
      * @param size 每页数量，默认值为 10
      * @return 分页的文章 DTO 列表
-     */
+     *//*
     @Operation(summary = "获取文章列表", description = "根据分页、标签、排序、作者等条件获取文章列表")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "成功获取文章列表",
                     content = @Content(schema = @Schema(implementation = Page.class)))
     })
     @GetMapping("/getAllArticles")
-    public ResponseEntity<PageResult<ArticleDTO>> getAllArticles(
+    public ResponseEntity<Result<PageResult<ArticleDTO>>> getAllArticles(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortField,
-            @RequestParam(defaultValue = "desc") String sortDirection
+            @RequestParam(defaultValue = "desc") String sortDirection,
+            @RequestParam(required = false) String period  // 新增时间筛选参数
     ) {
-
         PageResult<ArticleDTO> articles = articleService.getAdminFilteredArticles(
-                page, size,sortField,sortDirection
+                page, size, sortField, sortDirection, period
         );
-
-        return ResponseEntity.ok(articles);
-    }
+        return ResponseEntity.ok(Result.success(articles));
+    }*/
 
     /**
      * 新增文章
@@ -210,27 +209,121 @@ public class AdminArticleController {
         return ResponseEntity.ok(dtos);
     }
 
-
-    @Operation(summary = "获取文章分类列表", description = "根据分页、标签、排序、作者等条件获取文章列表")
+    @Operation(summary = "获取文章详情", description = "根据文章 ID 获取该文章的详细信息")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "成功获取文章列表",
-                    content = @Content(schema = @Schema(implementation = Page.class)))
+            @ApiResponse(responseCode = "200", description = "成功获取文章详情",
+                    content = @Content(schema = @Schema(implementation = ArticleDTO.class))),
+            @ApiResponse(responseCode = "404", description = "文章不存在", content = @Content)
     })
-    @GetMapping("/getAllArticlesTag")
-    public ResponseEntity<PageResult<ArticleDTO>> getAllArticlesTag(
+    @GetMapping("/{articleId}")
+    public ResponseEntity<Result<ArticleDTO>> getArticleById(@PathVariable Long articleId) {
+        try {
+            // 调用服务层获取 DTO（服务层会处理文章不存在的情况）
+            ArticleDTO article = articleService.getArticlesById(articleId);
+            return ResponseEntity.ok(Result.success(article));
+        } catch (RuntimeException e) {
+            // 捕获服务层抛出的“文章不存在”异常，返回 404
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    /**
+     * 获取文章列表（用于文章管理页面）
+     */
+    @Operation(summary = "获取文章列表", description = "获取所有文章列表，支持分页和排序")
+    @GetMapping("/getAllArticles")
+    public ResponseEntity<Result<PageResult<ArticleDTO>>> getAllArticles(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortField,
-            @RequestParam(defaultValue = "desc") String sortDirection
+            @RequestParam(defaultValue = "desc") String sortDirection,
+            @RequestParam(required = false) String tagName // 可选的标签筛选
     ) {
-        PageResult<ArticleDTO> articles = articleService.getAllArticlesTag(
-                page, size,sortField,sortDirection
-        );
+        PageResult<ArticleDTO> articles;
 
-        return ResponseEntity.ok(articles);
+        if (tagName != null && !tagName.trim().isEmpty()) {
+            // 根据标签筛选文章
+            articles = articleService.getArticlesByTag(page, size, sortField, sortDirection, tagName);
+        } else {
+            // 获取所有文章
+            articles = articleService.getAllArticlesForManagement(page, size, sortField, sortDirection);
+        }
+
+        return ResponseEntity.ok(Result.success(articles));
+    }
+
+    /**
+     * 获取所有标签
+     */
+    @Operation(summary = "获取标签列表", description = "获取所有标签及其文章数量")
+    @GetMapping("/getAllTags")
+    public ResponseEntity<Result<List<TagDTO>>> getAllTags() {
+        List<TagDTO> tags = articleService.getAllTagsWithCount();
+        return ResponseEntity.ok(Result.success(tags));
     }
 
 
+
+
+    /**
+     * 清理Redis缓存（测试用）
+     */
+    @Operation(summary = "清理Redis缓存（测试用）", description = "清理Redis缓存（测试用）")
+    @PostMapping("/clearCache/{articleId}")
+    public ResponseEntity<Result> clearCache(@PathVariable Long articleId) {
+        try {
+            articleService.clearRedisCache(articleId);
+            return ResponseEntity.ok(Result.success("缓存清理成功"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("缓存清理失败: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * 同步文章评论计数（测试用）
+     */
+    @Operation(summary = "同步文章评论计数（测试用）", description = "同步文章评论计数（测试用）")
+    @PostMapping("/syncCommentCount/{articleId}")
+    public ResponseEntity<Result> syncCommentCount(@PathVariable Long articleId) {
+        try {
+            articleService.syncArticleCommentCount(articleId);
+            return ResponseEntity.ok(Result.success("评论计数同步成功"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("评论计数同步失败: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * 删除评论（测试用）
+     */
+    @Operation(summary = "删除评论（测试用）", description = "删除评论（测试用）")
+    @DeleteMapping("/deleteComment/{commentId}")
+    public ResponseEntity<Result> deleteComment(@PathVariable Long commentId) {
+        try {
+            articleService.deleteCommentAndUpdateCount(commentId);
+            return ResponseEntity.ok(Result.success("评论删除成功"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("评论删除失败: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * 批量同步所有文章评论计数（测试用）
+     */
+    @Operation(summary = "批量同步所有文章评论计数（测试用）", description = "批量同步所有文章评论计数（测试用）")
+    @PostMapping("/syncAllCommentCounts")
+    public ResponseEntity<Result> syncAllCommentCounts() {
+        try {
+            articleService.syncAllArticleCommentCounts();
+            return ResponseEntity.ok(Result.success("批量同步成功"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("批量同步失败: " + e.getMessage()));
+        }
+    }
 
     /**
      * 数据转换 将一个复杂的 Articles 实体对象转换为一个轻量的 ArticleDTO 对象
@@ -239,5 +332,44 @@ public class AdminArticleController {
      */
     private ArticleDTO convertToDTO(Articles article) {
         return ArticleConverter.toDTO(article);
+    }
+
+    @Operation(summary = "添加标签", description = "新增标签（名称不可重复）")
+    @PostMapping("/add")
+    public ResponseEntity<Result> addTag(
+            @RequestParam @NotBlank(message = "标签名称不能为空")
+            @Size(min = 1, max = 20, message = "标签名称长度必须在1-20之间") String tagName) {
+
+        boolean isSuccess = articleService.addTag(tagName);
+        if (isSuccess) {
+            return ResponseEntity.ok(Result.success("标签添加成功"));
+        } else {
+            return ResponseEntity.ok(Result.error("标签已存在，添加失败"));
+        }
+    }
+    @Operation(summary = "修改标签", description = "根据标签ID修改标签名称")
+    @PutMapping("/update")
+    public ResponseEntity<Result> updateTags(
+            @RequestParam @NotNull(message = "标签ID不能为空") Long tagId,
+            @RequestParam @NotNull(message = "标签名称不能为空") String tagName) {
+
+        boolean isUpdated = articleService.updateTags(tagId, tagName);
+        if (isUpdated) {
+            return ResponseEntity.ok(Result.success("标签修改成功"));
+        } else {
+            return ResponseEntity.ok(Result.error("标签修改失败，标签不存在或未发生变更"));
+        }
+    }
+    @Operation (summary = "删除标签", description = "根据标签 ID 删除标签")
+    @DeleteMapping ("/{tagId}") // 使用 DELETE 方法 + 路径参数，符合 RESTful 规范
+    public ResponseEntity<Result> deleteTag (
+            @PathVariable @NotNull (message = "标签 ID 不能为空") Long tagId) {
+
+        boolean isDeleted = articleService.deleteTag (tagId);
+        if (isDeleted) {
+            return ResponseEntity.ok (Result.success ("标签删除成功"));
+        } else {
+            return ResponseEntity.badRequest ().body (Result.error ("标签不存在或删除失败"));
+        }
     }
 }
