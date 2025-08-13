@@ -3,6 +3,7 @@ package com.health;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -15,6 +16,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication(scanBasePackages = "com.health")
 @ComponentScan(basePackages = {"com.health", "com.health.mq"}) // 添加com.health.mq包扫描
 @EnableScheduling
+@EnableAspectJAutoProxy // 启用AOP功能
 public class HealthApplication {
     public static void main(String[] args) {
      /*   // 生成密钥

@@ -3,9 +3,12 @@ package com.health.service.AiModel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.health.common.Result;
+
+import com.health.service.Admin.AdminAiConfigService;
 import okhttp3.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +23,9 @@ import java.util.concurrent.TimeUnit;
 public class AliYunAiService {
 
     private static final Logger log = LoggerFactory.getLogger(AliYunAiService.class);
-    private static final String SYSTEM_PROMPT = "你是一名**注册营养师（RD）兼运动科学指导师**，专注于**合理膳食规划、运动健康科普及减脂管理**。\n" +
+
+    // 默认配置（当数据库配置不可用时使用）
+    private static final String DEFAULT_SYSTEM_PROMPT = "你是一名**注册营养师（RD）兼运动科学指导师**，专注于**合理膳食规划、运动健康科普及减脂管理**。\n" +
             "职责范围：\n" +
             "1. **膳食营养**：解析食材营养成分、设计减脂/健康膳食方案、纠正饮食误区；\n" +
             "2. **运动科学**：拆解健身动作要点、定制运动计划（含家庭/健身房场景）、科普运动损伤预防；\n" +
@@ -35,6 +40,9 @@ public class AliYunAiService {
     private final OkHttpClient client;
     private final ObjectMapper objectMapper;
     private final String apiKey;
+
+    @Autowired
+    private AdminAiConfigService adminAiConfigService;
 
     public AliYunAiService(@Value("${langchain4j.community.dashscope.api-key}") String apiKey) {
         this.apiKey = apiKey;
@@ -51,18 +59,26 @@ public class AliYunAiService {
     public Result<String> chat(String userMessage) {
         log.info("开始处理用户对话请求，问题：{}", userMessage);
         try {
+            // 获取动态配置
+            String systemPrompt = getSystemPrompt();
+            String modelName = getModelName();
+            int maxTokens = getMaxTokens();
+            double temperature = getTemperature();
+
+            log.debug("使用配置 - 模型: {}, 最大字数: {}, 创造性: {}", modelName, maxTokens, temperature);
+
             // ================ 修复1：正确的请求体结构 ================
             Map<String, Object> requestBodyMap = new HashMap<>();
-            requestBodyMap.put("model", "qwen-plus");
+            requestBodyMap.put("model", modelName);
 
             // 构建input部分
             Map<String, Object> inputMap = new HashMap<>();
             List<Map<String, String>> messages = new ArrayList<>();
 
-            // 系统提示
+            // 系统提示（使用动态配置）
             Map<String, String> systemMsg = new HashMap<>();
             systemMsg.put("role", "system");
-            systemMsg.put("content", SYSTEM_PROMPT);
+            systemMsg.put("content", systemPrompt);
             messages.add(systemMsg);
 
             // 用户消息
@@ -74,11 +90,11 @@ public class AliYunAiService {
             inputMap.put("messages", messages);
             requestBodyMap.put("input", inputMap);  // 关键修复：放在input下
 
-            // 构建parameters部分
+            // 构建parameters部分（使用动态配置）
             Map<String, Object> parametersMap = new HashMap<>();
             parametersMap.put("stream", false);
-            parametersMap.put("temperature", 0.7);
-            parametersMap.put("max_tokens", 700);
+            parametersMap.put("temperature", temperature);
+            parametersMap.put("max_tokens", maxTokens);
             parametersMap.put("result_format", "message"); // 推荐添加
             requestBodyMap.put("parameters", parametersMap);
 
@@ -186,6 +202,68 @@ public class AliYunAiService {
         private boolean isTimeout(IOException e) {
             String msg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
             return msg.contains("timeout") || msg.contains("timed out");
+        }
+    }
+
+    /**
+     * 获取系统提示（优先从数据库配置获取）
+     */
+    private String getSystemPrompt() {
+        try {
+            return adminAiConfigService.getConfigValue(
+                AdminAiConfigService.SYSTEM_PROMPT_KEY,
+                DEFAULT_SYSTEM_PROMPT
+            );
+        } catch (Exception e) {
+            log.warn("获取系统提示配置失败，使用默认配置: {}", e.getMessage());
+            return DEFAULT_SYSTEM_PROMPT;
+        }
+    }
+
+    /**
+     * 获取模型名称
+     */
+    private String getModelName() {
+        try {
+            return adminAiConfigService.getConfigValue(
+                AdminAiConfigService.MODEL_NAME_KEY,
+                "qwen-plus"
+            );
+        } catch (Exception e) {
+            log.warn("获取模型名称配置失败，使用默认配置: {}", e.getMessage());
+            return "qwen-plus";
+        }
+    }
+
+    /**
+     * 获取最大字数
+     */
+    private int getMaxTokens() {
+        try {
+            String maxTokensStr = adminAiConfigService.getConfigValue(
+                AdminAiConfigService.MAX_TOKENS_KEY,
+                "700"
+            );
+            return Integer.parseInt(maxTokensStr);
+        } catch (Exception e) {
+            log.warn("获取最大字数配置失败，使用默认配置: {}", e.getMessage());
+            return 700;
+        }
+    }
+
+    /**
+     * 获取创造性参数
+     */
+    private double getTemperature() {
+        try {
+            String temperatureStr = adminAiConfigService.getConfigValue(
+                AdminAiConfigService.TEMPERATURE_KEY,
+                "0.7"
+            );
+            return Double.parseDouble(temperatureStr);
+        } catch (Exception e) {
+            log.warn("获取创造性参数配置失败，使用默认配置: {}", e.getMessage());
+            return 0.7;
         }
     }
 }

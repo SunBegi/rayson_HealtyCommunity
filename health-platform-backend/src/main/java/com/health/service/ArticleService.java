@@ -574,6 +574,37 @@ public class ArticleService {
         }
         return articleRepository.findByAuthorId(authorId);
     }
+
+    /**
+     * 分页获取指定作者的文章
+     * @param authorId 作者ID
+     * @param page 页码
+     * @param size 每页大小
+     * @param sortField 排序字段
+     * @param sortDirection 排序方向
+     * @return 分页结果
+     */
+    public PageResult<ArticleDTO> getArticlesByAuthorId(Long authorId, int page, int size, String sortField, String sortDirection) {
+        // 验证作者是否存在
+        if (!userRepository.existsById(authorId)) {
+            throw new BusinessException("作者ID不存在: " + authorId);
+        }
+
+        // 构建排序
+        Sort.Direction direction = "desc".equalsIgnoreCase(sortDirection)
+            ? Sort.Direction.DESC : Sort.Direction.ASC;
+        Sort sort = Sort.by(direction, sortField);
+
+        Pageable pageable = PageRequest.of(page - 1, size, sort);
+        Page<Articles> articlePage = articleRepository.findByAuthorId(authorId, pageable);
+
+        // 转换为DTO
+        List<ArticleDTO> articleDTOs = articlePage.getContent().stream()
+            .map(article -> convertToDTO(article, article.getId(), article.getAuthor().getId()))
+            .collect(Collectors.toList());
+
+        return PageUtils.toPageResult(articleDTOs, articlePage.getTotalElements(), page, size);
+    }
     /**
      * 新增，仅返回实体
      * @param id 文章ID
@@ -1005,14 +1036,54 @@ public class ArticleService {
      * @return 标签列表
      */
     public List<TagDTO> getAllTagsWithCount() {
-        List<Object[]> results = tagRepository.findTagsWithArticleCount();
-
-        return results.stream().map(result -> {
-            TagDTO dto = new TagDTO();
-            dto.setName((String) result[0]);
-            dto.setArticleCount(((Number) result[1]).intValue());
-            return dto;
-        }).collect(Collectors.toList());
+        try {
+            // 尝试使用复杂查询获取标签及其文章数量
+            List<Object[]> results = tagRepository.findTagsWithArticleCount();
+            
+            // 添加调试日志
+            log.info("TagRepository.findTagsWithArticleCount() 返回结果: {}", results);
+            
+            if (results != null && !results.isEmpty()) {
+                List<TagDTO> dtos = results.stream().map(result -> {
+                    TagDTO dto = new TagDTO();
+                    
+                    // 添加调试日志
+                    log.info("处理结果数组: {}, 类型: {}", result, 
+                            result != null ? Arrays.toString(Arrays.stream(result).map(Object::getClass).toArray()) : "null");
+                    
+                    dto.setId((Long) result[0]);  // 设置ID
+                    dto.setName((String) result[1]);  // 名称现在是第二个元素
+                    dto.setArticleCount(((Number) result[2]).intValue());  // 文章数量现在是第三个元素
+                    
+                    // 添加调试日志
+                    log.info("创建的TagDTO: id={}, name={}, articleCount={}", dto.getId(), dto.getName(), dto.getArticleCount());
+                    
+                    return dto;
+                }).collect(Collectors.toList());
+                
+                log.info("最终返回的TagDTO列表: {}", dtos);
+                return dtos;
+            }
+        } catch (Exception e) {
+            log.warn("复杂查询失败，使用简单查询: {}", e.getMessage());
+        }
+        
+        // 如果复杂查询失败，使用简单查询
+        try {
+            List<Tags> tags = tagRepository.findAllTagsOrderByName();
+            log.info("使用简单查询获取标签: {}", tags);
+            
+            return tags.stream().map(tag -> {
+                TagDTO dto = new TagDTO();
+                dto.setId(tag.getId());
+                dto.setName(tag.getName());
+                dto.setArticleCount(0); // 暂时设为0，后续可以优化
+                return dto;
+            }).collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("简单查询也失败: {}", e.getMessage());
+            return new ArrayList<>();
+        }
     }
 
 
@@ -1021,18 +1092,28 @@ public class ArticleService {
     @Transactional
     public boolean updateTags(Long tagId, String tagName) {
         // 1. 查询标签是否存在
-        return tagRepository.findById(tagId)
-                .map(tag -> {
-                    // 2. 判断名称是否有变化
-                    if (tag.getName().equals(tagName)) {
-                        return false; // 名称未变化，无需更新
-                    }
-                    // 3. 执行更新操作
-                    tag.setName(tagName);
-                    tagRepository.save(tag);
-                    return true; // 更新成功
-                })
-                .orElse(false); // 标签不存在，返回更新失败
+        Optional<Tags> tagOpt = tagRepository.findById(tagId);
+        if (tagOpt.isEmpty()) {
+            return false; // 标签不存在
+        }
+        
+        Tags tag = tagOpt.get();
+        
+        // 2. 判断名称是否有变化
+        if (tag.getName().equals(tagName)) {
+            return false; // 名称未变化，无需更新
+        }
+        
+        // 3. 检查新名称是否与其他标签重复
+        Optional<Tags> existingTag = tagRepository.findByName(tagName);
+        if (existingTag.isPresent() && !existingTag.get().getId().equals(tagId)) {
+            return false; // 新名称与其他标签重复
+        }
+        
+        // 4. 执行更新操作
+        tag.setName(tagName);
+        tagRepository.save(tag);
+        return true; // 更新成功
     }
 
     @Transactional
@@ -1061,6 +1142,43 @@ public class ArticleService {
             return true; // 删除成功
         }
             // 3. 不存在返回失败
+        return false;
+    }
+    
+    /**
+     * 检查标签是否存在
+     * @param tagId 标签ID
+     * @return 是否存在
+     */
+    public boolean tagExists(Long tagId) {
+        return tagRepository.existsById(tagId);
+    }
+    
+    /**
+     * 获取标签名称
+     * @param tagId 标签ID
+     * @return 标签名称，不存在返回null
+     */
+    public String getTagName(Long tagId) {
+        return tagRepository.findById(tagId)
+                .map(Tags::getName)
+                .orElse(null);
+    }
+    
+    /**
+     * 检查标签名称是否已存在（排除指定ID）
+     * @param tagName 标签名称
+     * @param excludeTagId 要排除的标签ID，为null时不排除任何ID
+     * @return 是否存在
+     */
+    public boolean tagNameExists(String tagName, Long excludeTagId) {
+        Optional<Tags> existingTag = tagRepository.findByName(tagName);
+        if (existingTag.isPresent()) {
+            if (excludeTagId == null) {
+                return true; // 不排除任何ID，只要存在就返回true
+            }
+            return !existingTag.get().getId().equals(excludeTagId);
+        }
         return false;
     }
 

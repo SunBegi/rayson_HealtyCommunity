@@ -33,4 +33,39 @@ public interface HotQuestionRepository extends CrudRepository<HotQuestion, Long>
     @Transactional
     @Query(value = "UPDATE hot_question SET count = count + 1, last_asked = CURRENT_TIMESTAMP WHERE id = :id", nativeQuery = true)
     void incrementCount(@Param("id") Long id);
+
+    // 统计总问题数
+    @Query("SELECT COUNT(h) FROM HotQuestion h")
+    Long countTotalQuestions();
+
+    // 统计今日新增问题数
+    @Query(value = "SELECT COUNT(*) FROM hot_question WHERE DATE(last_asked) = CURDATE()", nativeQuery = true)
+    Long countTodayQuestions();
+
+    // 获取平均问题热度
+    @Query("SELECT AVG(h.count) FROM HotQuestion h")
+    Double getAverageQuestionCount();
+
+    // 获取最热门问题的热度
+    @Query("SELECT MAX(h.count) FROM HotQuestion h")
+    Integer getMaxQuestionCount();
+
+    // 获取问题热度分布统计
+    @Query(value = "SELECT " +
+           "CASE " +
+           "  WHEN count >= 100 THEN '高热度(>=100)' " +
+           "  WHEN count >= 50 THEN '中热度(50-99)' " +
+           "  WHEN count >= 10 THEN '低热度(10-49)' " +
+           "  ELSE '冷门(<10)' " +
+           "END as heat_level, " +
+           "COUNT(*) as question_count " +
+           "FROM hot_question " +
+           "GROUP BY " +
+           "CASE " +
+           "  WHEN count >= 100 THEN '高热度(>=100)' " +
+           "  WHEN count >= 50 THEN '中热度(50-99)' " +
+           "  WHEN count >= 10 THEN '低热度(10-49)' " +
+           "  ELSE '冷门(<10)' " +
+           "END", nativeQuery = true)
+    List<Object[]> getQuestionHeatDistribution();
 }

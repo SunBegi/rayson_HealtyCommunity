@@ -147,7 +147,8 @@ public class FaceController {
                 user.getAvatar(),
                 user.getPhone(),
                 user.getFollowingCount(),
-                user.getFollowerCount()
+                user.getFollowerCount(),
+                user.getCreatedAt()
         );
     }
 } 

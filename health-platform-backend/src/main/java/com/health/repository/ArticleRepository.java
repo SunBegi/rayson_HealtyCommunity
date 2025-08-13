@@ -49,6 +49,12 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
             "WHERE a.author.id = :authorId " +
             "ORDER BY a.createdAt DESC")
     List<Articles> findByAuthorId(@Param("authorId") Long authorId );
+
+    /**
+     * 分页查询指定作者的文章
+     */
+    @Query("SELECT a FROM Articles a WHERE a.author.id = :authorId")
+    Page<Articles> findByAuthorId(@Param("authorId") Long authorId, Pageable pageable);
     // 使用 JPQL 查询直接投影所需字段
     @Query("SELECT new com.health.dto.ArticleWithAuthorDTO(a.id, a.title, a.author.id, a.author.nickname) " +
             "FROM Articles a " +

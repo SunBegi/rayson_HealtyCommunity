@@ -61,7 +61,7 @@ public class SecurityConfig {
                                 "/webjars/**",            // 前端依赖
 
                                 "/api/auth/**",         // 认证相关
-                                "/api/admin/operation/**",      // 管理员认证相关（登录、注册等）
+                                "/api/admin/**",         // 管理员认证相关（登录、注册等）
                                 "/api/HealthScience/**",
                                 "/api/admin/audit/**",            //审核评论相关
                                 "/api/admin/audit/pending-human", //审核评论

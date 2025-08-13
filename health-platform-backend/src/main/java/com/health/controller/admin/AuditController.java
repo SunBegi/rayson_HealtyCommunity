@@ -1,6 +1,7 @@
 package com.health.controller.admin;
 
 import com.baidu.aip.contentcensor.AipContentCensor;
+import com.health.annotation.AdminOperationLog;
 import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.dto.audit.ArticleCommentAuditDTO;
@@ -42,6 +43,12 @@ public class AuditController {
      */
     @Operation(summary = "人工审核评论", description = "根据评论ID对评论进行人工审核，设置审核状态、原因和审核人ID")
     @PostMapping("/comments/{commentId}/manual")
+    @AdminOperationLog(
+        actionType = "AUDIT",
+        actionDetail = "人工审核评论, ID: #{#commentId}, 状态: #{#status}, 原因: #{#reason}",
+        targetType = "COMMENT",
+        targetIdParam = "commentId"
+    )
     public ResponseEntity<Result<AuditLog>> manualAuditComment(
             @PathVariable Long commentId,
             @RequestParam CommentAuditStatus status,
@@ -146,6 +153,12 @@ public class AuditController {
      */
     @Operation(summary = "清理Redis缓存", description = "根据文章ID清理该文章在Redis中的缓存，主要用于测试环境")
     @PostMapping("/clearCache/{articleId}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "清理文章缓存, 文章ID: #{#articleId}",
+        targetType = "ARTICLE",
+        targetIdParam = "articleId"
+    )
     public ResponseEntity<Result> clearCache(@PathVariable Long articleId) {
         try {
             articleService.clearRedisCache(articleId);

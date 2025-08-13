@@ -112,7 +112,44 @@ const AdminRoutes = [
         name: 'AuditHistory',
         meta: { title: '审核历史记录', requiresAuth: true },
         component: () => import('@/adminComponents/article/AuditHistory.vue')
-      }
+      },
+      {
+        path: 'admin-management',
+        name: 'AdminManagement',
+        meta: { title: '管理员管理', requiresAuth: true },
+        component: () => import('@/adminComponents/system/AdminManagement.vue')
+      },
+      {
+        path: 'system-settings',
+        name: 'SystemSettings',
+        meta: { title: '系统设置', requiresAuth: true },
+        component: () => import('@/adminComponents/system/SystemSettings.vue')
+      },
+      {
+        path: 'system-logs',
+        name: 'SystemLogs',
+        meta: { title: '系统设置', requiresAuth: true },
+        component: () => import('@/adminComponents/system/SystemLogs.vue')
+      },
+      {
+        path: 'ai-chatConfig',
+        name: 'AiChatConfig',
+        meta: { title: 'AI问答配置', requiresAuth: true },
+        component: () => import('@/adminComponents/ai/AiChatConfig.vue')
+      },
+      {
+        path: 'ai-hotQuestions',
+        name: 'HotQuestions',
+        meta: { title: '热门话题', requiresAuth: true },
+        component: () => import('@/adminComponents/ai/HotQuestions.vue')
+      },
+      {
+        path: 'user-management',
+        name: 'UserManagement',
+        meta: { title: '用户管理', requiresAuth: true },
+        component: () => import('@/adminComponents/user/UserManagement.vue')
+      },
+
     ]
   },
   {

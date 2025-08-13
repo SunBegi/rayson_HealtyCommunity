@@ -290,8 +290,6 @@ const handleLogin = async () => {
       password: form.value.password,
     };
 
-    console.log('管理员登录参数:', params);
-    console.log('登录接口URL: http://localhost:8080/api/admin/operation/login');
 
     // 使用管理端专用API
     const response = await adminApi.login(params);

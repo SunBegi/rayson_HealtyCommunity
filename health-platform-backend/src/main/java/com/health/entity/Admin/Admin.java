@@ -3,6 +3,9 @@ package com.health.entity.Admin;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+import java.util.Date;
+
 /**
  * @Author: 黄日盛
  * @ClassName: Admin
@@ -25,4 +28,8 @@ public class Admin {
 
     @Column(nullable = false, length = 100)
     private String password;
+
+    private Integer permission; // 0：只读，1：完全权限
+    private Boolean faceRegistered; // 是否注册人脸
+    private Date createdAt; // 创建时间
 }

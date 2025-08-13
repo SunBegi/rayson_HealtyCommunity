@@ -1,8 +1,9 @@
 package com.health.controller.admin;
 
+import com.health.annotation.AdminOperationLog;
+import com.health.common.Result;
 import com.health.controller.user.AuthController;
 import com.health.dto.LoginRequest;
-import com.health.dto.LoginResponseDTO;
 import com.health.dto.RegisterRequest;
 import com.health.dto.admin.AdminLoginResponseDTO;
 import com.health.entity.Admin.Admin;
@@ -10,6 +11,7 @@ import com.health.exception.BusinessException;
 import com.health.service.Admin.AdminService;
 import com.health.utils.JwtUtil;
 import io.micrometer.common.util.StringUtils;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -19,10 +21,12 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -35,8 +39,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Tag(name = "管理员接口", description = "管理员相关操作")
 @RestController
-@RequestMapping("/api/admin/operation")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
+@RequestMapping("/api/admin")
 public class AdminController {
 
     @Autowired
@@ -47,6 +50,9 @@ public class AdminController {
 
     @Autowired
     private RedisTemplate<String, String> redisTemplate; // 注入 RedisTemplate
+    @Autowired
+
+    private PasswordEncoder passwordEncoder; // 密码加密工具
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class); // 修改了日志类引用
 
@@ -55,6 +61,12 @@ public class AdminController {
 
     // 用户注册
     @PostMapping("/register")
+    @AdminOperationLog(
+        actionType = "CREATE",
+        actionDetail = "管理员注册, 手机号: #{#request.phone}",
+        targetType = "ADMIN",
+        recordAfter = true
+    )
     public ResponseEntity<?> register(@RequestBody @Valid RegisterRequest request) {
         log.info("收到注册请求，手机号：{}，密码：{}", request.getPhone(), request.getPassword()); // 详细日志
         try {
@@ -109,10 +121,6 @@ public class AdminController {
         }
     }
 
-
-
-
-
     @PostMapping("/logout")
     public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authHeader,
                                     @RequestParam(value = "isLogout", required = false, defaultValue = "false") boolean isLogout) {
@@ -158,6 +166,130 @@ public class AdminController {
         } catch (Exception e) {
             log.error("退出时发生异常：", e);
             return ResponseEntity.internalServerError().body(Map.of("code", 500, "message", "服务器错误"));
+        }
+    }
+
+    @Operation(summary = "获取管理员列表", description = "获取管理员列表")
+    @GetMapping("/list")
+    public Result<List<Admin>> getAdminList() {
+        List<Admin> admins = adminService.findAll();
+        return Result.success(admins);
+    }
+
+    @Operation(summary = "添加管理员", description = "添加管理员，默认密码为hrs123（自动加密）")
+    @PostMapping("/add")
+    @AdminOperationLog(
+        actionType = "CREATE",
+        actionDetail = "添加管理员: #{#nickname} (手机号: #{#phone})",
+        targetType = "ADMIN",
+        recordAfter = true
+    )
+    public Result<Admin> addAdmin(
+            @RequestParam String nickname,
+            @RequestParam String phone,
+            @RequestParam(required = false) String avatar,
+            @RequestHeader("Authorization") String authHeader) {
+
+        // 1. 权限校验：仅超级管理员（id=1）可操作
+        validateSuperAdmin(authHeader);
+
+        // 2. 调用服务层添加管理员
+        Admin newAdmin = adminService.addAdmin(nickname, phone, avatar, passwordEncoder);
+        return Result.success(newAdmin);
+    }
+
+    @Operation(summary = "更新管理员信息", description = "更新管理员的昵称、手机号、头像")
+    @PutMapping("/update/{id}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "更新管理员信息: #{#nickname} (ID: #{#id})",
+        targetType = "ADMIN",
+        targetIdParam = "id",
+        recordBefore = true,
+        recordAfter = true
+    )
+    public Result<Admin> updateAdmin(
+            @PathVariable Long id,
+            @RequestParam String nickname,
+            @RequestParam String phone,
+            @RequestParam(required = false) String avatar,
+            @RequestHeader("Authorization") String authHeader) {
+
+        // 1. 权限校验
+        validateSuperAdmin(authHeader);
+
+        // 2. 调用服务层更新
+        Admin updatedAdmin = adminService.updateAdmin(id, nickname, phone, avatar);
+        return Result.success(updatedAdmin);
+    }
+
+    @Operation(summary = "删除管理员", description = "根据ID删除管理员，超级管理员（ID=1）不可删除")
+    @DeleteMapping("/delete/{id}")
+    @AdminOperationLog(
+        actionType = "DELETE",
+        actionDetail = "删除管理员 (ID: #{#id})",
+        targetType = "ADMIN",
+        targetIdParam = "id",
+        recordBefore = true
+    )
+    public Result<Void> deleteAdmin(
+            @PathVariable Long id,
+            @RequestHeader("Authorization") String authHeader) {
+
+        // 1. 权限校验
+        validateSuperAdmin(authHeader);
+
+        // 2. 调用服务层删除
+        adminService.deleteAdmin(id);
+        return Result.success();
+    }
+
+    @Operation(summary = "更新管理员权限", description = "更新权限等级（0：只读，1：完全权限）")
+    @PutMapping("/permission/{id}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "更新管理员权限, ID: #{#id}, 权限等级: #{#permission}",
+        targetType = "ADMIN",
+        targetIdParam = "id",
+        recordBefore = true,
+        recordAfter = true
+    )
+    public Result<Admin> updatePermission(
+            @PathVariable Long id,
+            @RequestParam Integer permission,
+            @RequestHeader("Authorization") String authHeader) {
+
+        // 1. 权限校验
+        validateSuperAdmin(authHeader);
+
+        // 2. 调用服务层更新权限
+        Admin updatedAdmin = adminService.updatePermission(id, permission);
+        return Result.success(updatedAdmin);
+    }
+
+    /**
+     * 校验当前登录用户是否为超级管理员（id=1）
+     */
+    private void validateSuperAdmin(String authHeader) {
+        // 1. 验证token格式
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            throw new BusinessException("未授权访问：缺少有效token");
+        }
+        String token = authHeader.substring(7);
+
+        // 2. 验证token有效性
+        if (!jwtUtil.validateToken(token)) {
+            throw new BusinessException("未授权访问：无效的token");
+        }
+
+        // 3. 获取当前登录管理员信息
+        String currentPhone = jwtUtil.getUsernameFromToken(token);
+        Admin currentAdmin = adminService.findByPhone(currentPhone)
+                .orElseThrow(() -> new BusinessException("当前管理员不存在"));
+
+        // 4. 校验是否为超级管理员
+        if (currentAdmin.getId() != 1) {
+            throw new BusinessException("权限不足：仅超级管理员可执行此操作");
         }
     }
 }

@@ -142,6 +142,30 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    // 发送用户密码被修改通知
+    public void sendAdminUpdateUserPasswordNotification( Long userId) { // 添加 parentId 参数
+        try {
+            Map<String, Object> stateUpdate = new HashMap<>();
+            stateUpdate.put("type", "ResetPassword");
+            stateUpdate.put("userId", userId);
+            stateUpdate.put("eventType", "管理员重置用户密码");
+            stateUpdate.put("timestamp", System.currentTimeMillis());
+
+            String messageJson = objectMapper.writeValueAsString(stateUpdate);
+            // 获取刚刚保存的通知，并发送给文章作者
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                // 直接使用传入的通知实体（不再查询数据库）
+                sendMessage(session, "notification", messageJson);
+            }
+        } catch (Exception e) {
+            log.error("Error sending comment notification: {}", e.getMessage(), e);
+        }
+    }
+
     // 发送关注通知
     public void sendFollowNotification(Long followerId, Long followingId, Notification notification) {
         try {

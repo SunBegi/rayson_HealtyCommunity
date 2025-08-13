@@ -1,11 +1,13 @@
 package com.health.controller.admin;
 
+import com.health.annotation.AdminOperationLog;
 import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.dto.ArticleCreateDTO;
 import com.health.dto.ArticleDTO;
 import com.health.dto.TagDTO;
 import com.health.entity.Articles;
+import com.health.entity.Tags;
 import com.health.entity.User;
 import com.health.repository.*;
 import com.health.service.ArticleService;
@@ -38,6 +40,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.HashMap;
+import java.util.ArrayList;
 
 /**
  * @Author: 黄日盛
@@ -66,6 +70,8 @@ public class AdminArticleController {
     private ArticleRepository articleRepository;
     @Autowired
     private CommentService commentService;
+    @Autowired
+    private TagRepository tagRepository;
 /*    *//**
      * 获取文章资源
      * @param page 页码，默认值为 1
@@ -104,6 +110,12 @@ public class AdminArticleController {
             @ApiResponse(responseCode = "400", description = "请求参数无效", content = @Content)
     })
     @PostMapping("createArticle")
+    @AdminOperationLog(
+        actionType = "CREATE",
+        actionDetail = "管理员创建文章, 标题: #{#articleDTO.title}",
+        targetType = "ARTICLE",
+        recordAfter = true
+    )
     public ResponseEntity<Result> createArticle(
             @Parameter(description = "文章创建请求体", required = true) @Valid @RequestBody ArticleCreateDTO articleDTO,
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
@@ -131,6 +143,13 @@ public class AdminArticleController {
                     content = @Content(schema = @Schema(implementation = Map.class)))
     })
     @DeleteMapping("/deleteArticle/{authorId}/{articleId}")
+    @AdminOperationLog(
+        actionType = "DELETE",
+        actionDetail = "管理员删除文章, 作者ID: #{#authorId}, 文章ID: #{#articleId}",
+        targetType = "ARTICLE",
+        targetIdParam = "articleId",
+        recordBefore = true
+    )
     public ResponseEntity<?> deleteArticle(@PathVariable Long authorId,
                                            @PathVariable Long articleId){
 
@@ -150,6 +169,14 @@ public class AdminArticleController {
                     content = @Content(schema = @Schema(implementation = Map.class)))
     })
     @PutMapping("/updateArticle/{articleId}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "管理员修改文章, ID: #{#articleId}, 标题: #{#articleDTO.title}",
+        targetType = "ARTICLE",
+        targetIdParam = "articleId",
+        recordBefore = true,
+        recordAfter = true
+    )
     public ResponseEntity<?> updateArticle(@PathVariable Long articleId, @RequestBody ArticleCreateDTO articleDTO) {
         try {
             ArticleDTO updatedArticle = articleService.updateArticle(articleDTO, articleId);
@@ -253,6 +280,46 @@ public class AdminArticleController {
     }
 
     /**
+     * 测试标签查询 - 调试用
+     */
+    @Operation(summary = "测试标签查询", description = "测试标签查询功能")
+    @GetMapping("/testTags")
+    public ResponseEntity<Result> testTags() {
+        try {
+            // 直接获取所有标签
+            List<Tags> allTags = tagRepository.findAll();
+            
+            // 测试复杂查询
+            List<Object[]> complexResults = tagRepository.findTagsWithArticleCount();
+            
+            Map<String, Object> result = new HashMap<>();
+            result.put("allTags", allTags);
+            result.put("complexResults", complexResults);
+            result.put("complexResultsSize", complexResults != null ? complexResults.size() : 0);
+            
+            if (complexResults != null && !complexResults.isEmpty()) {
+                List<Map<String, Object>> parsedResults = new ArrayList<>();
+                for (Object[] result1 : complexResults) {
+                    Map<String, Object> parsed = new HashMap<>();
+                    parsed.put("id", result1[0]);
+                    parsed.put("name", result1[1]);
+                    parsed.put("articleCount", result1[2]);
+                    parsed.put("idType", result1[0] != null ? result1[0].getClass().getName() : "null");
+                    parsed.put("nameType", result1[1] != null ? result1[1].getClass().getName() : "null");
+                    parsed.put("countType", result1[2] != null ? result1[2].getClass().getName() : "null");
+                    parsedResults.add(parsed);
+                }
+                result.put("parsedResults", parsedResults);
+            }
+            
+            return ResponseEntity.ok(Result.success(result));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("测试失败: " + e.getMessage()));
+        }
+    }
+
+    /**
      * 获取所有标签
      */
     @Operation(summary = "获取标签列表", description = "获取所有标签及其文章数量")
@@ -270,6 +337,12 @@ public class AdminArticleController {
      */
     @Operation(summary = "清理Redis缓存（测试用）", description = "清理Redis缓存（测试用）")
     @PostMapping("/clearCache/{articleId}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "管理员清理文章缓存, 文章ID: #{#articleId}",
+        targetType = "ARTICLE",
+        targetIdParam = "articleId"
+    )
     public ResponseEntity<Result> clearCache(@PathVariable Long articleId) {
         try {
             articleService.clearRedisCache(articleId);
@@ -285,6 +358,12 @@ public class AdminArticleController {
      */
     @Operation(summary = "同步文章评论计数（测试用）", description = "同步文章评论计数（测试用）")
     @PostMapping("/syncCommentCount/{articleId}")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "同步文章评论计数, 文章ID: #{#articleId}",
+        targetType = "ARTICLE",
+        targetIdParam = "articleId"
+    )
     public ResponseEntity<Result> syncCommentCount(@PathVariable Long articleId) {
         try {
             articleService.syncArticleCommentCount(articleId);
@@ -300,6 +379,13 @@ public class AdminArticleController {
      */
     @Operation(summary = "删除评论（测试用）", description = "删除评论（测试用）")
     @DeleteMapping("/deleteComment/{commentId}")
+    @AdminOperationLog(
+        actionType = "DELETE",
+        actionDetail = "删除评论, 评论ID: #{#commentId}",
+        targetType = "COMMENT",
+        targetIdParam = "commentId",
+        recordBefore = true
+    )
     public ResponseEntity<Result> deleteComment(@PathVariable Long commentId) {
         try {
             articleService.deleteCommentAndUpdateCount(commentId);
@@ -315,6 +401,11 @@ public class AdminArticleController {
      */
     @Operation(summary = "批量同步所有文章评论计数（测试用）", description = "批量同步所有文章评论计数（测试用）")
     @PostMapping("/syncAllCommentCounts")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "批量同步所有文章评论计数",
+        targetType = "ARTICLE"
+    )
     public ResponseEntity<Result> syncAllCommentCounts() {
         try {
             articleService.syncAllArticleCommentCounts();
@@ -336,40 +427,98 @@ public class AdminArticleController {
 
     @Operation(summary = "添加标签", description = "新增标签（名称不可重复）")
     @PostMapping("/add")
+    @AdminOperationLog(
+        actionType = "CREATE",
+        actionDetail = "添加文章标签: #{#tagName}",
+        targetType = "TAG"
+    )
     public ResponseEntity<Result> addTag(
             @RequestParam @NotBlank(message = "标签名称不能为空")
             @Size(min = 1, max = 20, message = "标签名称长度必须在1-20之间") String tagName) {
 
-        boolean isSuccess = articleService.addTag(tagName);
-        if (isSuccess) {
-            return ResponseEntity.ok(Result.success("标签添加成功"));
-        } else {
-            return ResponseEntity.ok(Result.error("标签已存在，添加失败"));
+        try {
+            // 检查标签名称是否已存在
+            if (articleService.tagNameExists(tagName, null)) {
+                return ResponseEntity.ok(Result.error("标签名称已存在，请使用其他名称"));
+            }
+            
+            boolean isSuccess = articleService.addTag(tagName);
+            if (isSuccess) {
+                return ResponseEntity.ok(Result.success("标签添加成功"));
+            } else {
+                return ResponseEntity.ok(Result.error("标签添加失败"));
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("标签添加失败: " + e.getMessage()));
         }
     }
     @Operation(summary = "修改标签", description = "根据标签ID修改标签名称")
     @PutMapping("/update")
+    @AdminOperationLog(
+        actionType = "UPDATE",
+        actionDetail = "修改文章标签, ID: #{#tagId}, 新名称: #{#tagName}",
+        targetType = "TAG",
+        targetIdParam = "tagId"
+    )
     public ResponseEntity<Result> updateTags(
             @RequestParam @NotNull(message = "标签ID不能为空") Long tagId,
             @RequestParam @NotNull(message = "标签名称不能为空") String tagName) {
 
-        boolean isUpdated = articleService.updateTags(tagId, tagName);
-        if (isUpdated) {
-            return ResponseEntity.ok(Result.success("标签修改成功"));
-        } else {
-            return ResponseEntity.ok(Result.error("标签修改失败，标签不存在或未发生变更"));
+        try {
+            // 先检查标签是否存在
+            if (!articleService.tagExists(tagId)) {
+                return ResponseEntity.ok(Result.error("标签不存在"));
+            }
+            
+            // 检查新名称是否与原名称相同
+            String currentName = articleService.getTagName(tagId);
+            if (currentName != null && currentName.equals(tagName)) {
+                return ResponseEntity.ok(Result.error("标签名称未发生变化"));
+            }
+            
+            // 检查新名称是否与其他标签重复
+            if (articleService.tagNameExists(tagName, tagId)) {
+                return ResponseEntity.ok(Result.error("标签名称已存在，请使用其他名称"));
+            }
+            
+            boolean isUpdated = articleService.updateTags(tagId, tagName);
+            if (isUpdated) {
+                return ResponseEntity.ok(Result.success("标签修改成功"));
+            } else {
+                return ResponseEntity.ok(Result.error("标签修改失败"));
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("标签修改失败: " + e.getMessage()));
         }
     }
     @Operation (summary = "删除标签", description = "根据标签 ID 删除标签")
     @DeleteMapping ("/{tagId}") // 使用 DELETE 方法 + 路径参数，符合 RESTful 规范
+    @AdminOperationLog(
+        actionType = "DELETE",
+        actionDetail = "删除文章标签, ID: #{#tagId}",
+        targetType = "TAG",
+        targetIdParam = "tagId"
+    )
     public ResponseEntity<Result> deleteTag (
             @PathVariable @NotNull (message = "标签 ID 不能为空") Long tagId) {
 
-        boolean isDeleted = articleService.deleteTag (tagId);
-        if (isDeleted) {
-            return ResponseEntity.ok (Result.success ("标签删除成功"));
-        } else {
-            return ResponseEntity.badRequest ().body (Result.error ("标签不存在或删除失败"));
+        try {
+            // 先检查标签是否存在
+            if (!articleService.tagExists(tagId)) {
+                return ResponseEntity.ok(Result.error("标签不存在"));
+            }
+            
+            boolean isDeleted = articleService.deleteTag (tagId);
+            if (isDeleted) {
+                return ResponseEntity.ok (Result.success ("标签删除成功"));
+            } else {
+                return ResponseEntity.ok (Result.error ("标签删除失败"));
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("标签删除失败: " + e.getMessage()));
         }
     }
 }

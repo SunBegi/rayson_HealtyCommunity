@@ -142,7 +142,8 @@ public class AuthController {
                 user.getAvatar(),
                 user.getPhone(),
                 user.getFollowingCount(),
-                user.getFollowerCount()
+                user.getFollowerCount(),
+                user.getCreatedAt()
         );
     }
     // 验证码校验方法

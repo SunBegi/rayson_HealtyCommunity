@@ -133,7 +133,7 @@
                 <div class="menu-indicator"></div>
               </div>
             </template>
-            <el-menu-item index="/admin/user/info" class="sub-menu-item">
+            <el-menu-item index="/admin/user-management" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><UserFilled /></el-icon>
                 <span>用户基本信息</span>
@@ -172,36 +172,36 @@
                 <div class="menu-indicator"></div>
               </div>
             </template>
-            <el-menu-item index="/admin/system/settings" class="sub-menu-item">
+            <el-menu-item index="/admin/system-settings" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Setting /></el-icon>
                 <span>系统设置</span>
               </div>
             </el-menu-item>
-            <el-menu-item index="/admin/system/users" class="sub-menu-item">
+            <el-menu-item index="/admin/admin-management" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><User /></el-icon>
                 <span>管理员管理</span>
               </div>
             </el-menu-item>
-            <el-menu-item index="/admin/system/roles" class="sub-menu-item">
+<!--            <el-menu-item index="/admin/system/roles" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Key /></el-icon>
                 <span>角色权限</span>
               </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/system/logs" class="sub-menu-item">
+            </el-menu-item>-->
+            <el-menu-item index="/admin/system-logs" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Document /></el-icon>
                 <span>操作日志</span>
               </div>
             </el-menu-item>
-            <el-menu-item index="/admin/system/updates" class="sub-menu-item">
+<!--            <el-menu-item index="/admin/system/updates" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Refresh /></el-icon>
                 <span>系统更新</span>
               </div>
-            </el-menu-item>
+            </el-menu-item>-->
           </el-sub-menu>
 
           <!-- AI助手 -->
@@ -213,24 +213,18 @@
                 <div class="menu-indicator"></div>
               </div>
             </template>
-            <el-menu-item index="/admin/ai/hotTopics" class="sub-menu-item">
+            <el-menu-item index="/admin/ai-hotQuestions" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon>
                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M44 8H4V38H19L24 43L29 38H44V8Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15L20 32" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M28 15L27 32" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M33 20L16 20" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M32 27L15 27" stroke="#333" stroke-width="4" stroke-linecap="round"/></svg>
                 </el-icon>
-                <span>话题统计</span>
+                <span>热门问题管理</span>
               </div>
             </el-menu-item>
-            <el-menu-item index="/admin/ai/keywords" class="sub-menu-item">
+            <el-menu-item index="/admin/ai-chatConfig" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Tickets /></el-icon>
-                <span>关键词管理</span>
-              </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/ai/responses" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <el-icon><ChatLineRound /></el-icon>
-                <span>回复模板</span>
+                <span>AI问答配置</span>
               </div>
             </el-menu-item>
           </el-sub-menu>

@@ -1,8 +1,11 @@
 package com.health.repository;
 import com.health.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 /**
@@ -33,5 +36,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     User searchUserPasswordByPhone(String keyword);
 
     List<User> findByNicknameContaining(String auditor);
+
+    // 统计有文章的用户数量（活跃用户）
+    @Query("SELECT COUNT(DISTINCT u) FROM User u WHERE EXISTS (SELECT 1 FROM Articles a WHERE a.author = u)")
+    Long countActiveUsers();
+
+    // 统计今日新增用户数
+    @Query("SELECT COUNT(u) FROM User u WHERE u.createdAt BETWEEN :startTime AND :endTime")
+    Long countUsersByCreatedAtBetween(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
 }
 

@@ -17,7 +17,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * @Author: 黄日盛
@@ -86,5 +88,100 @@ public class AdminService {
 
     public Admin searchUserPasswordByPhone(String keyword) {
         return adminRepository.searchUserPasswordByPhone(keyword);
+    }
+
+    /**
+     * 添加管理员（默认密码hrs123并加密）
+     */
+    public Admin addAdmin(String nickname, String phone, String avatar, PasswordEncoder passwordEncoder) {
+        // 校验手机号是否已存在
+        if (adminRepository.existsByPhone(phone)) {
+            throw new BusinessException("手机号已被注册");
+        }
+
+        // 构建管理员对象
+        Admin admin = new Admin();
+        admin.setNickname(nickname);
+        admin.setPhone(phone);
+        admin.setAvatar(avatar);
+        admin.setPermission(0); // 默认只读权限
+        admin.setFaceRegistered(false); // 初始未注册人脸
+        admin.setCreatedAt(new Date());
+
+        // 设置默认密码并加密（hrs123）
+        String encodedPassword = passwordEncoder.encode("hrs123");
+        admin.setPassword(encodedPassword);
+
+        return adminRepository.save(admin);
+    }
+
+    /**
+     * 更新管理员信息
+     */
+    public Admin updateAdmin(Long id, String nickname, String phone, String avatar) {
+        // 校验管理员是否存在
+        Admin admin = adminRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("管理员不存在"));
+
+        // 校验手机号是否被其他管理员占用
+        if (!admin.getPhone().equals(phone) && adminRepository.existsByPhone(phone)) {
+            throw new BusinessException("手机号已被使用");
+        }
+
+        // 更新字段
+        admin.setNickname(nickname);
+        admin.setPhone(phone);
+        admin.setAvatar(avatar);
+        return adminRepository.save(admin);
+    }
+
+    /**
+     * 删除管理员（禁止删除超级管理员）
+     */
+    public void deleteAdmin(Long id) {
+        // 禁止删除超级管理员
+        if (id == 1) {
+            throw new BusinessException("无法删除超级管理员");
+        }
+
+        // 校验管理员是否存在
+        if (!adminRepository.existsById(id)) {
+            throw new BusinessException("管理员不存在");
+        }
+
+        adminRepository.deleteById(id);
+    }
+
+    /**
+     * 更新管理员权限
+     */
+    public Admin updatePermission(Long id, Integer permission) {
+        // 校验权限值合法性
+        if (permission != 0 && permission != 1) {
+            throw new BusinessException("权限值只能是0（只读）或1（完全权限）");
+        }
+
+        // 禁止修改超级管理员权限
+        if (id == 1) {
+            throw new BusinessException("无法修改超级管理员权限");
+        }
+
+        // 校验管理员是否存在
+        Admin admin = adminRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("管理员不存在"));
+
+        admin.setPermission(permission);
+        return adminRepository.save(admin);
+    }
+
+    /**
+     * 根据手机号查询管理员
+     */
+    public Optional<Admin> findByPhone(String phone) {
+        return adminRepository.findByPhone(phone);
+    }
+
+    public List<Admin> findAll() {
+        return adminRepository.findAll();
     }
 }

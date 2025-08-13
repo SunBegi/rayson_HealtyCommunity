@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -90,4 +91,6 @@ public class User {
                 ", Role='" + Role + '\'' +
                 '}';
     }
+    @Column(name = "created_at" )
+    private LocalDateTime createdAt;
 }

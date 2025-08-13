@@ -465,7 +465,8 @@ public class AuditServiceImpl implements AuditService {
                 comment.getUser().getAvatar(),
                 comment.getUser().getPhone(),
                 comment.getUser().getFollowingCount(),
-                comment.getUser().getFollowerCount()
+                comment.getUser().getFollowerCount(),
+                comment.getUser().getCreatedAt()
         ));
         dto.setArticle(new ArticleSimpleDTO(
                 comment.getArticle().getId(),

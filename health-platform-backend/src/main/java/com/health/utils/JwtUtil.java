@@ -60,7 +60,9 @@ public class JwtUtil {
     public String getUsernameFromToken(String token) {
         return getClaimFromToken(token, Claims::getSubject);
     }
-
+    public String getPhoneFromToken(String token) {
+        return getClaimFromToken(token,  claims -> claims.get("phone", String.class));
+    }
     public String getNicknameFromToken(String token) {
         return getClaimFromToken(token, claims -> claims.get("nickname", String.class));
     }

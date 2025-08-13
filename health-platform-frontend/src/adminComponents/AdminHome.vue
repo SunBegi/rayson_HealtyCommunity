@@ -105,44 +105,30 @@
           </div>
         </div>
 
-        <!-- 管理员菜单小按钮 - 一行6个 -->
+        <!-- 管理员菜单小按钮 - 一行4个 -->
         <div class="admin-menu-compact">
-          <!-- 分类标题 -->
-          <div class="menu-titles-row">
-            <div class="menu-title-group">
-              <h4 class="menu-section-title">账户管理</h4>
-            </div>
-            <div class="menu-title-group">
-              <h4 class="menu-section-title">系统功能</h4>
-            </div>
-          </div>
-
           <!-- 按钮行 -->
           <div class="menu-buttons-row">
-            <!-- 账户管理按钮 -->
-            <button class="menu-btn-small profile-compact" @click="viewProfile" title="个人资料">
-              <i class="fas fa-user"></i>
-              <span>个人资料</span>
-            </button>
-            <button class="menu-btn-small settings-compact" @click="accountSettings" title="账户设置">
-              <i class="fas fa-cog"></i>
-              <span>账户设置</span>
-            </button>
-            <button class="menu-btn-small security-compact" @click="securitySettings" title="安全设置">
-              <i class="fas fa-shield-alt"></i>
-              <span>安全设置</span>
+            <!-- 账号管理 -->
+            <button class="menu-btn-small admin-management" @click="goToAdminManagement" title="账号管理">
+              <i class="fas fa-users-cog"></i>
+              <span>账号管理</span>
             </button>
 
-            <!-- 系统功能按钮 -->
-            <button class="menu-btn-small preferences-compact" @click="systemPreferences" title="偏好设置">
-              <i class="fas fa-sliders-h"></i>
-              <span>偏好设置</span>
+            <!-- 系统设置 -->
+            <button class="menu-btn-small system-settings" @click="goToSystemSettings" title="系统设置">
+              <i class="fas fa-cog"></i>
+              <span>系统设置</span>
             </button>
-            <button class="menu-btn-small help-compact" @click="helpCenter" title="帮助中心">
+
+            <!-- 帮助中心 -->
+            <button class="menu-btn-small help-center" @click="goToHelpCenter" title="帮助中心">
               <i class="fas fa-question-circle"></i>
               <span>帮助中心</span>
             </button>
-            <button class="menu-btn-small logout-compact" @click="logout" title="退出登录">
+
+            <!-- 退出登录 -->
+            <button class="menu-btn-small logout-btn" @click="logout" title="退出登录">
               <i class="fas fa-sign-out-alt"></i>
               <span>退出登录</span>
             </button>
@@ -1592,6 +1578,20 @@ const openNotifications = () => {
   notificationCount.value = 0;
 };
 
+// 新增的按钮方法
+const goToAdminManagement = () => {
+  router.push('/admin/admin-management');
+};
+
+const goToSystemSettings = () => {
+  router.push('/admin/system-settings');
+};
+
+const goToHelpCenter = () => {
+  router.push('/admin/help-center');
+};
+
+
 // 滚动动画设置
 const setupScrollAnimations = () => {
   gsap.registerPlugin(ScrollTrigger);
@@ -1858,11 +1858,13 @@ const logout = () => {
     console.log('🚪 AdminHome - 开始执行退出登录流程');
 
     try {
-      // 调用后端退出登录接口（如果需要的话）
-      // await adminApi.logout();
-      console.log('✅ AdminHome - 后端退出登录接口调用成功（暂时跳过）');
+      // 调用后端退出登录接口
+      const { adminAxios } = await import('@/utils/request');
+      await adminAxios.post('/api/admin/logout?isLogout=true');
+      console.log('✅ AdminHome - 后端退出登录接口调用成功');
     } catch (error) {
       console.warn('⚠️ AdminHome - 后端退出登录接口调用失败:', error);
+      // 即使后端接口调用失败，也继续执行本地清理
     }
 
     console.log('🧹 AdminHome - 开始清除本地存储数据');
@@ -2644,11 +2646,11 @@ onBeforeUnmount(() => {
 
 /* 欢迎卡片样式 - 高级浅绿主题 */
 .welcome-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f7fee7 50%, #f0fdf4 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 50%, #ecfdf5 100%);
   border-radius: 24px;
   padding: 28px;
-  box-shadow: 0 12px 40px rgba(34, 197, 94, 0.06), 0 4px 16px rgba(22, 163, 74, 0.04);
-  border: 2px solid #d9f99d;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  border: 2px solid #e2e8f0;
   position: relative;
   overflow: hidden;
 }
@@ -2667,8 +2669,8 @@ onBeforeUnmount(() => {
   height: 120px;
   border-radius: 50%;
   overflow: hidden;
-  border: 4px solid #bbf7d0;
-  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.15);
+  border: 4px solid #e2e8f0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
 }
 
 .welcome-avatar img {
@@ -2686,11 +2688,11 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: -8px;
   border-radius: 50%;
-  background: linear-gradient(45deg, #16a34a, #22c55e, #4ade80, #16a34a);
+  background: linear-gradient(45deg, #64748b, #94a3b8, #cbd5e1, #64748b);
   background-size: 400% 400%;
   animation: avatar-glow 3s ease-in-out infinite;
   z-index: -1;
-  opacity: 0.3;
+  opacity: 0.2;
 }
 
 .welcome-text {
@@ -2705,18 +2707,17 @@ onBeforeUnmount(() => {
   display: block;
   font-size: 36px;
   font-weight: 800;
-  background: linear-gradient(135deg, #14532d 0%, #15803d 50%, #16a34a 100%);
+  background: linear-gradient(135deg, #1e293b 0%, #475569 50%, #64748b 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
   margin-bottom: 8px;
-  animation: title-glow 3s ease-in-out infinite;
 }
 
 .title-sub {
   display: block;
   font-size: 18px;
-  color: #4ade80;
+  color: #64748b;
   font-weight: 500;
   font-style: italic;
   opacity: 0.8;
@@ -2730,7 +2731,7 @@ onBeforeUnmount(() => {
 .subtitle-zh {
   display: block;
   font-size: 16px;
-  color: #15803d;
+  color: #475569;
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -2738,7 +2739,7 @@ onBeforeUnmount(() => {
 .subtitle-en {
   display: block;
   font-size: 14px;
-  color: #22c55e;
+  color: #64748b;
   font-weight: 400;
   font-style: italic;
 }
@@ -2901,8 +2902,8 @@ onBeforeUnmount(() => {
 
 .menu-buttons-row {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
 }
 
 .menu-btn-small {
@@ -2947,72 +2948,50 @@ onBeforeUnmount(() => {
   line-height: 1.2;
 }
 
-/* 账户管理和系统功能按钮样式 */
+/* 管理按钮样式 - 协调色彩 */
 
-.menu-btn-small.profile-compact {
-  background: linear-gradient(135deg, #06b6d4 0%, #67e8f9 100%);
+.menu-btn-small.admin-management {
+  background: linear-gradient(135deg, #475569 0%, #64748b 100%);
   color: white;
-  box-shadow: 0 2px 8px rgba(6, 182, 212, 0.2);
+  box-shadow: 0 2px 8px rgba(71, 85, 105, 0.2);
 }
 
-.menu-btn-small.profile-compact:hover {
+.menu-btn-small.admin-management:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+  box-shadow: 0 4px 12px rgba(71, 85, 105, 0.3);
 }
 
-.menu-btn-small.settings-compact {
+.menu-btn-small.system-settings {
   background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%);
   color: white;
   box-shadow: 0 2px 8px rgba(100, 116, 139, 0.2);
 }
 
-.menu-btn-small.settings-compact:hover {
+.menu-btn-small.system-settings:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(100, 116, 139, 0.3);
 }
 
-.menu-btn-small.security-compact {
-  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+.menu-btn-small.help-center {
+  background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
   color: white;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 2px 8px rgba(107, 114, 128, 0.2);
 }
 
-.menu-btn-small.security-compact:hover {
+.menu-btn-small.help-center:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 4px 12px rgba(107, 114, 128, 0.3);
 }
 
-.menu-btn-small.preferences-compact {
-  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+.menu-btn-small.logout-btn {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
   color: white;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.2);
 }
 
-.menu-btn-small.preferences-compact:hover {
+.menu-btn-small.logout-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.menu-btn-small.help-compact {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.2);
-}
-
-.menu-btn-small.help-compact:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
-}
-
-.menu-btn-small.logout-compact {
-  background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
-}
-
-.menu-btn-small.logout-compact:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
 }
 
 /* 动画关键帧 */
