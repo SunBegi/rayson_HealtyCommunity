@@ -1,13 +1,15 @@
 import axios from 'axios'
-import {ElMessage} from "element-plus";
+import { ElMessage } from 'element-plus'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-
+// 确保baseURL在生产环境中是空字符串
+const articleBaseURL = getApiBaseURL();
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api', // 根据你的后端地址配置
-    timeout: 5000,
-    headers: {
-        'Content-Type': 'application/json'
-    }
+  baseURL: articleBaseURL || '/api', // 确保是字符串
+  timeout: 5000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
 })
 
 
@@ -68,10 +70,11 @@ export const getArticles = async (params = {}) => {
             params: {
                 page: params.page || 1,
                 size: params.size || 10,
-                tag: params.tag,
+                tagName: params.tagName, // 使用tagName而不是tag
                 sort: params.sort || 'newest'
             }
         };
+
         // 如果用户已登录，则添加 Authorization 头
         const token = sessionStorage.getItem('token');
         if (token) {
@@ -79,19 +82,50 @@ export const getArticles = async (params = {}) => {
                 Authorization: `Bearer ${token}`
             };
         }
-        console.info("拿到的用户信息：" , token)
-        const response = await api.get('/article/getAllArticles', config);
-        return response.data;
+
+        console.info("获取文章参数:", config.params);
+
+        // 根据是否有标签筛选选择不同的API端点
+        let endpoint = '/article/getAllArticles';
+        if (params.tagName) {
+            // 如果有标签筛选，使用管理端的API（支持标签筛选）
+            endpoint = '/admin/article/getAllArticles';
+        }
+
+        const response = await api.get(endpoint, config);
+
+        // 统一返回格式
+        if (response.data.data) {
+            // 管理端API返回格式（嵌套data）
+            return {
+                content: response.data.data.list || response.data.data.records || [],
+                totalElements: response.data.data.total || 0,
+                totalPages: response.data.data.pages || 0
+            };
+        } else if (response.data.content) {
+            // 管理端API返回格式（直接包含content）
+            return {
+                content: response.data.content || [],
+                totalElements: response.data.totalElements || 0,
+                totalPages: response.data.totalPages || 0
+            };
+        } else {
+            // 用户端API返回格式
+            return response.data;
+        }
     } catch (error) {
-        console.error('获取文章失败:', error)
-        throw error
+        console.error('获取文章失败:', error);
+        throw error;
     }
 }
 
 export const getAuthorArticles = async (authorId,timestamp = {}) => {
     try {
+        // 携带 Token，后端才能识别当前用户，计算 isFollowed
+        const token = sessionStorage.getItem('token');
         const response = await api.get(`/article/getAuthorArticles/${authorId}`, {
-            params: { t: timestamp } // 添加时间戳参数
+            params: { t: timestamp },
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
         return response.data
     } catch (error) {
@@ -129,6 +163,18 @@ export const articleApi = {
     getCommentsByArticleId: async (articleId) =>{
         const response = await api.get(`/article/getCommentsByArticleId/${articleId}`)
         return response.data
+    },
+    getArticleById: async (articleId) => {
+        // 改为调用用户端受保护接口，携带Token，以拿到 isFollowed 等状态
+        const token = sessionStorage.getItem('token');
+        const response = await api.get(`/article/detail/${articleId}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        return response.data;
+    },
+    followAuthor: async (followingId) => {
+        const response = await api.post(`/article/toggleFollow/${followingId}`); // 拦截器自动处理Token
+        return response.data;
     }
 }
 

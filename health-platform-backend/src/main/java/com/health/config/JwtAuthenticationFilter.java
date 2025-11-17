@@ -41,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-    // 定义需要放行的路径列表
+    // 定义需要放行的路径列表（注意：这个列表主要用于日志记录，实际权限控制由SecurityConfig决定）
     private static final List<String> PUBLIC_PATHS = Arrays.asList(
             "/api/auth/",         // 认证相关接口
             "/manager/home",      // 管理首页
@@ -56,19 +56,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/webjars/",          // WebJars资源
             "/doc.html",          // Knife4j文档
             "/ws/notification",   // 新增：放行 WebSocket 路径
-            "/error"      ,        // 错误页面
+            "/error",             // 错误页面
             "/favicon.ico",
-            "/api/HealthScience/",
-            "/api/HealthScience/getAllKnowledgeCards" ,// 明确放行知识卡片接口
-            "/api/food/" ,// 明确放行知识卡片接口
-            "/api/food/clarifaiAnalyze", // 明确放行知识卡片接口,
-            "/api/food/generate-meal-plan", // 明确放行知识卡片接口,
-            "/api/food/recognize", // 明确放行知识卡片接口,
-            "/api/ai/hotQuestions" ,
+            "/api/HealthScience/", // 健康科普所有接口
+            "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
+            "/api/HealthScience/getAllKnowledgeVideos", // 明确放行视频接口
+            "/api/HealthScience/getAllCategories", // 明确放行分类接口
+            "/api/food/",         // 食物分析接口
+            "/api/food/clarifaiAnalyze",
+            "/api/food/generate-meal-plan",
+            "/api/food/recognize",
+            "/api/ai/hotQuestions",
             "/api/ai/chat",
             "/api/face/login",
             "/api/face/register"
-
             );
 
     /**

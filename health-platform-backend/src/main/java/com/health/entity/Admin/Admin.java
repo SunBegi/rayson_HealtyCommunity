@@ -3,7 +3,6 @@ package com.health.entity.Admin;
 import jakarta.persistence.*;
 import lombok.Data;
 
-import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
@@ -25,6 +24,8 @@ public class Admin {
     private String avatar;   // 管理员头像
     @Column(nullable = false, unique = true, length = 11)
     private String phone;
+
+    private String email;    // 管理员邮箱
 
     @Column(nullable = false, length = 100)
     private String password;

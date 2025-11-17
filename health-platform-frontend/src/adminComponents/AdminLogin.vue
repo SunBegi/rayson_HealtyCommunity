@@ -83,6 +83,7 @@
                   class="tech-input"
                   @focus="handleInputFocus('username')"
                   @blur="handleInputBlur('username')"
+                  @keyup.enter="handleLogin"
               />
               <div class="input-glow"></div>
             </div>
@@ -116,6 +117,12 @@
               <div class="btn-glow"></div>
             </button>
           </el-form-item>
+          <div class="forgot-password-link-wrapper">
+            <el-link @click="showForgotPasswordDialog" class="forgot-password-link">
+              <i class="fas fa-key"></i>
+              忘记密码？
+            </el-link>
+          </div>
         </el-form>
       </div>
 
@@ -170,20 +177,98 @@
         </div>
       </div>
 
-      <!-- 底部链接 -->
-      <div class="login-footer">
+      <!-- 底部链接 - 只在密码登录时显示 -->
+      <div class="login-footer" v-if="loginMethod === 'password'">
         <div class="footer-links">
           <router-link to="/admin/register" class="tech-link">
             <i class="fas fa-user-plus"></i>
             <span>注册账号</span>
           </router-link>
-          <button class="tech-link" @click="showFaceRegisterDialog" v-if="loginMethod === 'password'">
+          <button class="tech-link" @click="showFaceRegisterDialog">
             <i class="fas fa-user-cog"></i>
             <span>人脸注册</span>
           </button>
         </div>
       </div>
     </div>
+
+    <!-- 忘记密码对话框 -->
+    <el-dialog
+        v-model="forgotPasswordVisible"
+        title="忘记密码"
+        width="500px"
+        :close-on-click-modal="false"
+        class="forgot-password-dialog"
+    >
+      <div class="forgot-password-content">
+        <div class="forgot-password-tips">
+          <i class="fas fa-shield-alt"></i>
+          <p>通过邮箱验证码重置密码</p>
+        </div>
+        <el-form :model="forgotPasswordForm" :rules="forgotPasswordRules" ref="forgotPasswordFormRef" label-width="100px">
+          <el-form-item label="邮箱地址" prop="email">
+            <el-input
+              v-model="forgotPasswordForm.email"
+              placeholder="请输入已绑定的邮箱地址"
+            >
+              <template #prefix>
+                <el-icon><Message /></el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="验证码" prop="code">
+            <div style="display: flex; gap: 10px;">
+              <el-input
+                v-model="forgotPasswordForm.code"
+                placeholder="请输入邮箱验证码"
+                maxlength="6"
+                style="flex: 1;"
+              >
+                <template #prefix>
+                  <el-icon><Key /></el-icon>
+                </template>
+              </el-input>
+              <el-button
+                type="primary"
+                @click="sendForgotPasswordCode"
+                :disabled="forgotPasswordCodeCountdown > 0 || !forgotPasswordForm.email"
+              >
+                {{ forgotPasswordCodeCountdown > 0 ? `${forgotPasswordCodeCountdown}秒` : '获取验证码' }}
+              </el-button>
+            </div>
+          </el-form-item>
+          <el-form-item label="新密码" prop="newPassword">
+            <el-input
+              v-model="forgotPasswordForm.newPassword"
+              type="password"
+              placeholder="请输入新密码（至少6位）"
+              show-password
+            >
+              <template #prefix>
+                <el-icon><Lock /></el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="确认密码" prop="confirmPassword">
+            <el-input
+              v-model="forgotPasswordForm.confirmPassword"
+              type="password"
+              placeholder="请再次输入新密码"
+              show-password
+              @keyup.enter="handleForgotPassword"
+            >
+              <template #prefix>
+                <el-icon><Lock /></el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <el-button @click="closeForgotPasswordDialog">取消</el-button>
+        <el-button type="primary" @click="handleForgotPassword" :loading="forgotPasswordLoading">重置密码</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 人脸注册对话框 -->
     <el-dialog
@@ -224,7 +309,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
-import { User, Lock } from '@element-plus/icons-vue';
+import { User, Lock, Message, Key } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import gsap from 'gsap';
 import axios from "@/utils/axios.js";
@@ -252,8 +337,82 @@ const scanStatus = ref('ready'); // 'ready' | 'scanning' | 'success' | 'error'
 const stream = ref(null);
 const faceRegisterVisible = ref(false);
 
+// 忘记密码相关
+const forgotPasswordVisible = ref(false);
+const forgotPasswordForm = ref({
+  email: '',
+  code: '',
+  newPassword: '',
+  confirmPassword: ''
+});
+const forgotPasswordRules = {
+  email: [
+    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, message: '密码长度至少为6位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== forgotPasswordForm.value.newPassword) {
+          callback(new Error('两次输入的密码不一致'));
+        } else {
+          callback();
+        }
+      },
+      trigger: 'blur'
+    }
+  ]
+};
+const forgotPasswordFormRef = ref(null);
+const forgotPasswordCodeCountdown = ref(0);
+const forgotPasswordCodeTimer = ref(null);
+const forgotPasswordLoading = ref(false);
+
+// 检查管理员是否已注册人脸
+const checkAdminFaceRegistrationStatus = async (phone) => {
+  try {
+    if (!phone) {
+      return false;
+    }
+
+    const response = await axios.get('/api/face/isFace', {
+      params: { phone: phone }
+    });
+
+    console.log('管理员人脸注册状态查询结果：', response);
+    return response.code === '200';
+  } catch (error) {
+    console.error('检查管理员人脸注册状态失败:', error);
+    return false;
+  }
+};
+
 // 切换登录方式
-const switchLoginMethod = (method) => {
+const switchLoginMethod = async (method) => {
+  if (method === 'face') {
+    // 检查是否输入了手机号（管理员登录的username字段实际上是手机号）
+    if (!form.value.username) {
+      ElMessage.warning('请先输入手机号');
+      return;
+    }
+
+    // 检查该手机号是否已注册人脸
+    const hasFace = await checkAdminFaceRegistrationStatus(form.value.username);
+    if (!hasFace) {
+      ElMessage.warning('该管理员账号尚未注册人脸，请先使用账号密码登录后进行人脸注册');
+      return;
+    }
+  }
+
   loginMethod.value = method;
   if (method === 'face' && !isCameraReady.value) {
     activateCamera();
@@ -365,6 +524,18 @@ const activateCamera = async () => {
 const startFaceLogin = async () => {
   if (!isCameraReady.value || isScanning.value) return;
 
+  // 再次确认手机号已注册人脸（管理员登录的username字段实际上是手机号）
+  if (!form.value.username) {
+    ElMessage.warning('请先输入手机号');
+    return;
+  }
+
+  const hasFace = await checkAdminFaceRegistrationStatus(form.value.username);
+  if (!hasFace) {
+    ElMessage.error('该管理员账号尚未注册人脸，无法使用人脸识别登录');
+    return;
+  }
+
   isScanning.value = true;
   scanStatus.value = 'scanning';
 
@@ -384,15 +555,17 @@ const startFaceLogin = async () => {
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const imageData = canvas.toDataURL('image/jpeg');
 
-    // 调用后端人脸识别接口
-    const response = await axios.post('/api/face/login', {
+    // 调用后端管理员人脸识别接口
+    const response = await axios.post('/api/admin/auth/faceLogin', {
       image: imageData
     });
 
-    if (response.data.code === '200') {
+    // 检查响应结构
+    if (response.data && response.code === '200') {
       scanStatus.value = 'success';
-      sessionStorage.setItem('adminToken', response.data.data.token);
-      sessionStorage.setItem('adminUsername', response.data.data.user.username);
+      const responseData = response.data.data || response.data;
+      sessionStorage.setItem('adminToken', responseData.token);
+      sessionStorage.setItem('adminInfo', JSON.stringify(responseData.admin || responseData));
 
       ElMessage.success('人脸识别登录成功');
 
@@ -401,12 +574,22 @@ const startFaceLogin = async () => {
         router.push('/admin/home');
       }, 1000);
     } else {
-      throw new Error(response.data.message || '人脸识别失败');
+      const errorMsg = response.data?.message || response.data?.error || '人脸识别失败';
+      throw new Error(errorMsg);
     }
   } catch (error) {
     console.error('人脸识别失败:', error);
     scanStatus.value = 'error';
-    ElMessage.error('人脸识别失败，请重试');
+    
+    // 显示更详细的错误信息
+    let errorMessage = '人脸识别失败，请重试';
+    if (error.response && error.response.data) {
+      errorMessage = error.response.data.message || error.response.data.error || errorMessage;
+    } else if (error.message) {
+      errorMessage = error.message;
+    }
+    
+    ElMessage.error(errorMessage);
 
     // 3秒后重置状态
     setTimeout(() => {
@@ -442,6 +625,105 @@ const showFaceRegisterDialog = () => {
 const switchToPasswordLogin = () => {
   faceRegisterVisible.value = false;
   loginMethod.value = 'password';
+};
+
+// 显示忘记密码对话框
+const showForgotPasswordDialog = () => {
+  forgotPasswordVisible.value = true;
+  forgotPasswordForm.value = {
+    email: '',
+    code: '',
+    newPassword: '',
+    confirmPassword: ''
+  };
+};
+
+// 关闭忘记密码对话框
+const closeForgotPasswordDialog = () => {
+  forgotPasswordVisible.value = false;
+  forgotPasswordForm.value = {
+    email: '',
+    code: '',
+    newPassword: '',
+    confirmPassword: ''
+  };
+  if (forgotPasswordCodeTimer.value) {
+    clearInterval(forgotPasswordCodeTimer.value);
+    forgotPasswordCodeTimer.value = null;
+  }
+  forgotPasswordCodeCountdown.value = 0;
+};
+
+// 发送忘记密码验证码
+const sendForgotPasswordCode = async () => {
+  if (!forgotPasswordForm.value.email) {
+    ElMessage.warning('请输入邮箱地址');
+    return;
+  }
+
+  const emailRegex = /^[A-Za-z0-9+_.-]+@(.+)$/;
+  if (!emailRegex.test(forgotPasswordForm.value.email)) {
+    ElMessage.error('请输入正确的邮箱格式');
+    return;
+  }
+
+  try {
+    const response = await axios.post('/api/admin/auth/sendEmailCode', {
+      email: forgotPasswordForm.value.email
+    });
+
+    if (response.code === '200' || (response.data && response.data.code === '200')) {
+      ElMessage.success('验证码已发送到您的邮箱，请查收');
+      // 开始倒计时
+      forgotPasswordCodeCountdown.value = 120;
+      forgotPasswordCodeTimer.value = setInterval(() => {
+        forgotPasswordCodeCountdown.value--;
+        if (forgotPasswordCodeCountdown.value <= 0) {
+          clearInterval(forgotPasswordCodeTimer.value);
+          forgotPasswordCodeTimer.value = null;
+        }
+      }, 1000);
+    } else {
+      ElMessage.error(response.message || response.data?.message || '发送验证码失败');
+    }
+  } catch (error) {
+    console.error('发送邮箱验证码失败:', error);
+    ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试');
+  }
+};
+
+// 处理忘记密码（通过邮箱验证重置）
+const handleForgotPassword = async () => {
+  if (!forgotPasswordFormRef.value) return;
+
+  try {
+    await forgotPasswordFormRef.value.validate();
+    forgotPasswordLoading.value = true;
+
+    const response = await axios.post('/api/admin/auth/resetPasswordByEmail', {
+      email: forgotPasswordForm.value.email,
+      code: forgotPasswordForm.value.code,
+      newPassword: forgotPasswordForm.value.newPassword
+    }, {
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (response.code === '200' || (response.data && response.data.code === '200')) {
+      ElMessage.success(response.message || response.data?.message || '密码重置成功');
+      closeForgotPasswordDialog();
+      // 延迟一下，让用户看到成功提示
+      setTimeout(() => {
+        ElMessage.info('请使用新密码登录');
+      }, 1000);
+    } else {
+      ElMessage.error(response.message || response.data?.message || '密码重置失败');
+    }
+  } catch (error) {
+    console.error('通过邮箱重置密码失败:', error);
+    ElMessage.error(error.response?.data?.message || '密码重置失败，请稍后重试');
+  } finally {
+    forgotPasswordLoading.value = false;
+  }
 };
 
 // 页面加载动画
@@ -482,6 +764,9 @@ onMounted(() => {
 onUnmounted(() => {
   if (stream.value) {
     stream.value.getTracks().forEach(track => track.stop());
+  }
+  if (forgotPasswordCodeTimer.value) {
+    clearInterval(forgotPasswordCodeTimer.value);
   }
 });
 </script>
@@ -570,7 +855,8 @@ onUnmounted(() => {
 
 .login-card {
   width: 400px;
-  height: 520px;
+  min-height: 520px;
+  max-height: 600px;
   background: linear-gradient(135deg,
     rgba(255, 255, 255, 0.95),
     rgba(240, 248, 255, 0.95));
@@ -586,8 +872,9 @@ onUnmounted(() => {
   backdrop-filter: blur(15px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   animation: card-glow 3s ease-in-out infinite alternate;
+  overflow: hidden;
 }
 
 /* 超炫科技头部设计 */
@@ -874,13 +1161,41 @@ onUnmounted(() => {
 
 .login-footer {
   text-align: center;
-  margin-top: 2px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 102, 204, 0.1);
+}
+
+.forgot-password-link-wrapper {
+  text-align: right;
+  margin-top: 10px;
+}
+
+.forgot-password-link {
+  color: #3b82f6;
+  text-decoration: none;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.3s ease;
+}
+
+.forgot-password-link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.forgot-password-link i {
+  font-size: 12px;
 }
 
 .footer-links {
   display: flex;
   justify-content: center;
-  gap: 20px;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
 }
 
 .tech-link {
@@ -1070,19 +1385,26 @@ onUnmounted(() => {
 
 /* 人脸识别样式 */
 .face-login {
-  margin-bottom: 20px;
+  margin-bottom: 15px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .face-scanner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 15px;
+  width: 100%;
+  max-width: 320px;
 }
 
 .scanner-frame {
   position: relative;
-  width: 280px;
+  width: 100%;
+  max-width: 280px;
   height: 210px;
   border: 2px solid rgba(59, 130, 246, 0.3);
   border-radius: 16px;
@@ -1164,58 +1486,74 @@ onUnmounted(() => {
 
 .scan-status {
   position: absolute;
-  bottom: 10px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
-  color: #1e293b;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 6px 12px;
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  z-index: 10;
 }
 
 .status-icon {
-  font-size: 24px;
-  margin-bottom: 5px;
+  font-size: 20px;
+  margin-bottom: 4px;
 }
 
 .status-icon.ready {
-  color: #3b82f6;
+  color: #60a5fa;
 }
 
 .status-icon.scanning {
-  color: #f59e0b;
+  color: #fbbf24;
 }
 
 .status-icon.success {
-  color: #16a34a;
+  color: #34d399;
 }
 
 .status-icon.error {
-  color: #ef4444;
+  color: #f87171;
 }
 
 .status-text {
-  font-size: 12px;
+  font-size: 11px;
   margin: 0;
   font-family: 'Inter', sans-serif;
+  color: #ffffff;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
 }
 
 .face-controls {
   display: flex;
-  gap: 15px;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 280px;
+  flex-wrap: wrap;
 }
 
 .face-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
   background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
   border: 1px solid #3b82f6;
   border-radius: 8px;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
   box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+  min-width: 120px;
+  white-space: nowrap;
 }
 
 .face-btn:disabled {
@@ -1246,9 +1584,10 @@ onUnmounted(() => {
   border: none;
   cursor: pointer;
   transition: all 0.3s ease;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-radius: 6px;
   border: 1px solid rgba(59, 130, 246, 0.2);
+  white-space: nowrap;
 }
 
 .tech-link:hover {

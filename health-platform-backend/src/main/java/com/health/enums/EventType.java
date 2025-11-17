@@ -12,6 +12,7 @@ public enum EventType {
     FOLLOW("关注", true),
     COLLECT("收藏", true),
     ARTICLE_PUBLISH("文章发布", true),
+    DIRECT_MESSAGE("私信", true),
 
     // 反向操作（不触发通知）
     UNLIKE("取消点赞", false),

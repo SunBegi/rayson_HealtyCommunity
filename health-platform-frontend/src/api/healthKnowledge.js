@@ -1,14 +1,18 @@
-import axios from 'axios';
-import { ElMessage } from 'element-plus';
+import axios from 'axios'
+import { ElMessage } from 'element-plus'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-// 创建API实例（注意：后端接口前缀为'/api/HealthScience'）
+// 创建API实例（后端接口前缀为'/api/HealthScience'）
+// 注意：getApiBaseURL() 已经返回 '/api' 或 'http://localhost:8080/api'
+// 所以这里直接拼接 '/HealthScience' 即可
+const healthKnowledgeBaseURL = getApiBaseURL();
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api/HealthScience', // 匹配后端接口路径
-    timeout: 5000,
-    headers: {
-        'Content-Type': 'application/json'
-    }
-});
+  baseURL: `${healthKnowledgeBaseURL}/HealthScience`,
+  timeout: 5000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
 
 // 响应拦截器（统一处理错误）
 api.interceptors.response.use(
@@ -41,19 +45,27 @@ export const getCategories = async () => {
 };
 
 // 知识卡片接口（对应后端 /getAllKnowledgeCards）
-export const getKnowledgeCards = async (categoryId = 1, page = 1, pageSize = 10) => {
+export const getKnowledgeCards = async (categoryId = 1, page = 1, pageSize = 6, searchKeyword = null) => {
     try {
-        const response = await api.get('/getAllKnowledgeCards', {
-            params: {
-                categoryId,
-                page,
-                pageSize
-            }
-        });
+        const params = { 
+            categoryId,  // 明确传递categoryId=1获取所有数据
+            page, 
+            pageSize 
+        };
+        
+        // 如果有搜索关键词，添加到参数中
+        if (searchKeyword && searchKeyword.trim()) {
+            params.searchKeyword = searchKeyword.trim();
+        }
+        
+        console.log("API请求参数:", params);
+        const response = await api.get('/getAllKnowledgeCards', { params });
         // 检查响应数据结构，确保正确获取数据列表
         if (response.data.success && response.data.code === '200') {
             console.info("API返回的知识卡片数据:", response.data.data.list);
-            return response.data.data.list;
+            console.info("API返回的数据总数:", response.data.data.total);
+            // 返回完整的分页响应，包括list、total、pageNum、pageSize等
+            return response.data.data;
         } else {
             throw new Error('接口返回数据异常');
         }
@@ -64,16 +76,32 @@ export const getKnowledgeCards = async (categoryId = 1, page = 1, pageSize = 10)
 };
 
 // 视频推荐接口（对应后端 /getAllKnowledgeVideos）
-export const getRecommendedVideos = async (categoryId = 1, page = 1, pageSize = 10) => {
+export const getRecommendedVideos = async (categoryId = 1, page = 1, pageSize = 10, searchKeyword = null) => {
     try {
-        const response = await api.get('/getAllKnowledgeVideos', {
-            params: {
-                categoryId, // 传递分类ID（如果视频接口需要分类参数）
-                page,
-                pageSize
-            }
-        });
-        return response.data.data; // 假设后端返回的data包含视频列表
+        const params = {
+            categoryId, // 传递分类ID（如果视频接口需要分类参数）
+            page,
+            pageSize
+        };
+        
+        // 如果有搜索关键词，添加到参数中
+        if (searchKeyword && searchKeyword.trim()) {
+            params.searchKeyword = searchKeyword.trim();
+        }
+        
+        console.log('请求视频数据，参数:', params);
+        const response = await api.get('/getAllKnowledgeVideos', { params });
+        console.log('视频API响应:', response);
+        console.log('视频数据:', response.data);
+        
+        // 检查响应结构
+        if (response.data && response.data.success && response.data.code === '200') {
+            console.log('视频列表数据:', response.data.data);
+            return response.data.data; // 返回分页数据
+        } else {
+            console.error('视频API返回数据格式异常:', response.data);
+            throw new Error('接口返回数据异常');
+        }
     } catch (error) {
         console.error('获取推荐视频失败:', error);
         throw error;
@@ -97,10 +125,32 @@ export const analyzeFood = async (imageFile) => {
         throw error;
     }
 };
+
+// 更新视频时长接口
+export const updateVideoDuration = async (videoId, duration) => {
+    try {
+        console.log('更新视频时长，ID:', videoId, '时长:', duration);
+        const response = await api.put(`/updateVideoDuration/${videoId}`, null, {
+            params: { duration }
+        });
+        
+        if (response.data && response.data.success && response.data.code === '200') {
+            console.log('视频时长更新成功:', response.data.data);
+            return response.data.data;
+        } else {
+            throw new Error(response.data?.message || '更新视频时长失败');
+        }
+    } catch (error) {
+        console.error('更新视频时长失败:', error);
+        throw error;
+    }
+};
+
 // 导出服务对象
 export const healthService = {
     getCategories,
     getKnowledgeCards,
     getRecommendedVideos,
-    analyzeFood
+    analyzeFood,
+    updateVideoDuration
 };

@@ -586,4 +586,42 @@ public class AuditHistoryServiceImpl implements AuditHistoryService {
         }
         cell.setCellStyle(style);
     }
+
+    /**
+     * 删除单个审核记录
+     */
+    @Override
+    @Transactional
+    public void deleteAuditLog(Long id) {
+        if (!auditLogRepository.existsById(id)) {
+            throw new RuntimeException("审核记录不存在，ID: " + id);
+        }
+        auditLogRepository.deleteById(id);
+    }
+
+    /**
+     * 批量删除审核记录
+     */
+    @Override
+    @Transactional
+    public void deleteAuditLogs(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new RuntimeException("删除ID列表不能为空");
+        }
+        
+        // 检查所有ID是否存在
+        List<Long> existingIds = auditLogRepository.findAllById(ids)
+                .stream()
+                .map(AuditLog::getId)
+                .collect(Collectors.toList());
+        
+        if (existingIds.size() != ids.size()) {
+            List<Long> notFoundIds = ids.stream()
+                    .filter(id -> !existingIds.contains(id))
+                    .collect(Collectors.toList());
+            throw new RuntimeException("部分审核记录不存在，ID: " + notFoundIds);
+        }
+        
+        auditLogRepository.deleteAllById(ids);
+    }
 }

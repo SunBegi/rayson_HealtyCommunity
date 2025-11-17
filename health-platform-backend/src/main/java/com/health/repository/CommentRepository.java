@@ -54,10 +54,41 @@ public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
     @Query("SELECT COUNT(c) FROM ArticleComment c WHERE c.auditStatus = :status")
     Long countByAuditStatus(@Param("status") CommentAuditStatus status);
 
+    // 统计指定状态在指定时间范围（基于updatedAt）内的数量
+    @Query("SELECT COUNT(c) FROM ArticleComment c WHERE c.auditStatus = :status AND c.updatedAt BETWEEN :start AND :end")
+    Long countByAuditStatusAndUpdatedAtBetween(@Param("status") CommentAuditStatus status,
+                                               @Param("start") java.time.LocalDateTime start,
+                                               @Param("end") java.time.LocalDateTime end);
+
     @Query("SELECT c FROM ArticleComment c WHERE " +
             "(:auditStatus IS NULL OR c.auditStatus = :auditStatus) AND " +
-            "c.auditStatus IN ('PENDING_HUMAN', 'FAILED', 'REJECTED') " +
+            "c.auditStatus IN ('PENDING', 'PENDING_HUMAN', 'FAILED') " +
             "ORDER BY c.createdAt DESC")
     Page<ArticleComment> findPendingCommentsWithFilter(@Param("auditStatus") CommentAuditStatus auditStatus,
                                                        Pageable pageable);
+
+    /**
+     * 按审核状态查询评论（通用方法，支持任意状态，包括FAILED）
+     * 当auditStatus不为NULL时，查询指定状态的评论
+     * 当auditStatus为NULL时，查询所有可操作状态的评论（PENDING_HUMAN, FAILED, REJECTED）
+     */
+    @Query("SELECT c FROM ArticleComment c " +
+            "LEFT JOIN FETCH c.user " +
+            "LEFT JOIN FETCH c.article " +
+            "WHERE c.deleted = false " +
+            "AND ((:auditStatus IS NULL AND c.auditStatus IN ('PENDING', 'PENDING_HUMAN', 'FAILED')) " +
+            "     OR (:auditStatus IS NOT NULL AND c.auditStatus = :auditStatus)) " +
+            "ORDER BY c.createdAt DESC")
+    Page<ArticleComment> findCommentsByAuditStatus(@Param("auditStatus") CommentAuditStatus auditStatus,
+                                                   Pageable pageable);
+
+    /**
+     * 查询已拒绝评论（包含逻辑删除的记录）
+     */
+    @Query("SELECT c FROM ArticleComment c " +
+            "LEFT JOIN FETCH c.user " +
+            "LEFT JOIN FETCH c.article " +
+            "WHERE c.auditStatus = 'REJECTED' " +
+            "ORDER BY c.createdAt DESC")
+    Page<ArticleComment> findRejectedIncludeDeleted(Pageable pageable);
 }

@@ -175,6 +175,47 @@ public class AuditServiceImpl implements AuditService {
                 pageable.getPageSize()
         );
     }
+
+    /**
+     * 按审核状态查询评论（通用方法，支持任意状态包括FAILED）
+     */
+    @Override
+    public PageResult<ArticleCommentAuditDTO> getCommentsByAuditStatus(Pageable pageable, String auditStatus) {
+        CommentAuditStatus statusEnum = null;
+        if (auditStatus != null && !auditStatus.trim().isEmpty()) {
+            try {
+                statusEnum = CommentAuditStatus.valueOf(auditStatus);
+            } catch (IllegalArgumentException e) {
+                log.warn("无效的审核状态: {}", auditStatus);
+                // 如果状态无效，返回空结果
+                return PageUtils.toPageResult(
+                        new java.util.ArrayList<>(),
+                        0L,
+                        pageable.getPageNumber(),
+                        pageable.getPageSize()
+                );
+            }
+        }
+
+        // 使用新的通用查询方法；REJECTED 需要包含被逻辑删除的记录
+        Page<ArticleComment> page;
+        if (statusEnum == CommentAuditStatus.REJECTED) {
+            page = commentRepository.findRejectedIncludeDeleted(pageable);
+        } else {
+            page = commentRepository.findCommentsByAuditStatus(statusEnum, pageable);
+        }
+
+        List<ArticleCommentAuditDTO> dtoList = page.getContent().stream()
+                .map(this::toAuditDTO)
+                .collect(Collectors.toList());
+
+        return PageUtils.toPageResult(
+                dtoList,
+                page.getTotalElements(),
+                pageable.getPageNumber(),
+                pageable.getPageSize()
+        );
+    }
     
     /**
      * 查询审核日志
@@ -305,7 +346,8 @@ public class AuditServiceImpl implements AuditService {
      * 检查评论状态是否允许人工审核
      */
     private boolean isManualAuditableStatus(CommentAuditStatus status) {
-        return status == CommentAuditStatus.PENDING_HUMAN ||
+        return status == CommentAuditStatus.PENDING ||
+                status == CommentAuditStatus.PENDING_HUMAN ||
                 status == CommentAuditStatus.FAILED ||
                 status == CommentAuditStatus.REJECTED; // 允许重新审核已拒绝的评论
     }
@@ -397,34 +439,72 @@ public class AuditServiceImpl implements AuditService {
             LocalDateTime startOfDay = today.atStartOfDay();
             LocalDateTime endOfDay = today.atTime(23, 59, 59);
 
-            // 1. AI审核中的数量（如果有这个状态）
-            statistics.setAiProcessing(commentRepository.countByAuditStatus(CommentAuditStatus.PENDING));
+            // 1. AI审核中的数量：按你的新规则，统一交由人工处理，AI处理中固定为0
+            statistics.setAiProcessing(0L);
 
+            // 2. 待人工审核数量：合并 PENDING 与 PENDING_HUMAN 两种状态
+            long pendingAuto = commentRepository.countByAuditStatus(CommentAuditStatus.PENDING);
+            long pendingHuman = commentRepository.countByAuditStatus(CommentAuditStatus.PENDING_HUMAN);
+            statistics.setPendingHuman(pendingAuto + pendingHuman);
 
-            // 2. 待人工审核数量
-            statistics.setPendingHuman(
-                    commentRepository.countByAuditStatus(CommentAuditStatus.PENDING_HUMAN)
-            );
+            // 3/4. 今日通过/拒绝数量：优先按评论updatedAt统计，避免时区/日志缺失导致不准确
+            Long approvedToday = commentRepository.countByAuditStatusAndUpdatedAtBetween(
+                    CommentAuditStatus.APPROVED, startOfDay, endOfDay);
+            Long rejectedToday = commentRepository.countByAuditStatusAndUpdatedAtBetween(
+                    CommentAuditStatus.REJECTED, startOfDay, endOfDay);
+            statistics.setApprovedToday(approvedToday == null ? 0L : approvedToday);
+            statistics.setRejectedToday(rejectedToday == null ? 0L : rejectedToday);
 
-            // 3. 今日通过数量 - 从审核日志表查询
-            statistics.setApprovedToday(
-                    auditLogRepository.countByStatusAndAuditTimeBetween(
-                            CommentAuditStatus.APPROVED, startOfDay, endOfDay)
-            );
+            // 5. 计算总体审核通过率（基于评论的当前状态，而不是审核日志）
+            Long totalApproved = commentRepository.countByAuditStatus(CommentAuditStatus.APPROVED);
+            Long totalRejected = commentRepository.countByAuditStatus(CommentAuditStatus.REJECTED);
+            Long totalPending = commentRepository.countByAuditStatus(CommentAuditStatus.PENDING);
+            Long totalPendingHuman = commentRepository.countByAuditStatus(CommentAuditStatus.PENDING_HUMAN);
+            Long totalFailed = commentRepository.countByAuditStatus(CommentAuditStatus.FAILED);
+            Long totalAudited = totalApproved + totalRejected + totalFailed;
 
-            // 4. 今日拒绝数量 - 从审核日志表查询
-            statistics.setRejectedToday(
-                    auditLogRepository.countByStatusAndAuditTimeBetween(
-                            CommentAuditStatus.REJECTED, startOfDay, endOfDay)
-            );
+            // 查询所有评论的总数进行对比
+            Long totalComments = commentRepository.count();
 
-            // 5. 计算衍生数据
+            log.info("=== 审核状态统计详情 ===");
+            log.info("评论总数: {}", totalComments);
+            log.info("APPROVED(已通过): {}", totalApproved);
+            log.info("REJECTED(已拒绝): {}", totalRejected);
+            log.info("PENDING(待审核): {}", totalPending);
+            log.info("PENDING_HUMAN(待人工审核): {}", totalPendingHuman);
+            log.info("FAILED(审核失败): {}", totalFailed);
+            log.info("总审核数(通过+拒绝): {}", totalAudited);
+            log.info("状态分布验证: {} + {} + {} + {} + {} = {}",
+                    totalApproved, totalRejected, totalPending, totalPendingHuman, totalFailed,
+                    totalApproved + totalRejected + totalPending + totalPendingHuman + totalFailed);
+
+            // 设置总体统计数据
+            statistics.setTotalApproved(totalApproved);
+            statistics.setTotalRejected(totalRejected);
+            statistics.setTotalFailed(totalFailed);
+            statistics.setTotalAudited(totalAudited);
+
+            // 计算总体审核通过率
+            if (totalAudited > 0) {
+                double overallApprovalRate = (double) totalApproved / totalAudited * 100;
+                statistics.setApprovalRate(Math.round(overallApprovalRate * 100.0) / 100.0);
+                log.info("计算通过率(总体): {} / {} * 100 = {}%", totalApproved, totalAudited, statistics.getApprovalRate());
+            } else {
+                // 如果没有审核记录，默认通过率为100%（因为大部分都能通过）
+                statistics.setApprovalRate(100.0);
+                log.info("没有审核记录，设置默认通过率: 100%");
+            }
+
+            // 6. 计算今日审核数据
             statistics.calculateTotalAudited();
-            statistics.calculateApprovalRate();
+
+            log.info("审核统计数据: 总通过={}, 总拒绝={}, 总体通过率={}%",
+                    totalApproved, totalRejected, statistics.getApprovalRate());
 
         } catch (Exception e) {
             log.error("获取审核统计失败", e);
-            // 返回默认值
+            // 返回默认值，审核通过率默认为100%
+            statistics.setApprovalRate(100.0);
         }
 
         return statistics;

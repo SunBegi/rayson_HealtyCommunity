@@ -3,6 +3,7 @@ package com.health.controller.user;
 import com.health.common.Result;
 import com.health.entity.Notification;
 import com.health.service.NotificationService;
+import com.health.service.DirectMessageService;
 import com.health.utils.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +15,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationController {
     private final NotificationService notificationService;
+    private final DirectMessageService directMessageService;
     private final JwtUtil jwtUtil;
 
     @GetMapping
@@ -39,6 +41,31 @@ public class NotificationController {
             return Result.success();
         } catch (Exception e) {
             return Result.error("标记通知为已读失败");
+        }
+    }
+
+    @PostMapping("/markAllRead")
+    public Result<Void> markAllRead(@RequestHeader("Authorization") String token) {
+        try {
+            String nickname = jwtUtil.getNicknameFromToken(token.replace("Bearer ", ""));
+            notificationService.markAllAsReadByReceiver(nickname);
+            // 同步：将消息中心的未读也全部标记为已读
+            Long userId = jwtUtil.getUserFromToken(token.replace("Bearer ", "")).getId();
+            directMessageService.markAllAsRead(userId);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("全部已读失败");
+        }
+    }
+
+    @DeleteMapping("/clear")
+    public Result<Void> clearAll(@RequestHeader("Authorization") String token) {
+        try {
+            String nickname = jwtUtil.getNicknameFromToken(token.replace("Bearer ", ""));
+            notificationService.clearAllByReceiver(nickname);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("清空通知失败");
         }
     }
 } 

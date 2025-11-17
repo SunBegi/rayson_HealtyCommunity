@@ -103,7 +103,7 @@ import ArticleList from '@/components/ArticleList.vue';
 import defaultAvatar from '@/assets/default-avatar.jpg';
 import fm from '@/assets/article_2.png';
 import { ElMessage } from 'element-plus'
-import axios from "axios";
+import axios from '@/utils/axios.js';
 import { watch } from 'vue' // 新增 watch
 
 import { emitter } from "@/utils/eventBus.js";

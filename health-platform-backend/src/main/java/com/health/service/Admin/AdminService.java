@@ -62,7 +62,10 @@ public class AdminService {
             admin.setNickname(request.getNickname());
 
             // 默认注册时用户的属性
-            admin.setAvatar("http://localhost:8080/upload/article_2.png");
+            admin.setAvatar("/files/article_2.png");
+            admin.setPermission(0); // 默认只读权限
+            admin.setFaceRegistered(false); // 初始未注册人脸
+            admin.setCreatedAt(new Date()); // 设置创建时间
 
 
             // 3. 保存用户
@@ -181,7 +184,36 @@ public class AdminService {
         return adminRepository.findByPhone(phone);
     }
 
+    /**
+     * 根据邮箱查询管理员
+     */
+    public Optional<Admin> findByEmail(String email) {
+        return adminRepository.findByEmail(email);
+    }
+
     public List<Admin> findAll() {
         return adminRepository.findAll();
+    }
+
+    /**
+     * 更新人脸注册状态
+     */
+    @Transactional
+    public Admin updateFaceRegistered(Long id, Boolean faceRegistered) {
+        Admin admin = adminRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("管理员不存在"));
+        admin.setFaceRegistered(faceRegistered);
+        return adminRepository.save(admin);
+    }
+
+    /**
+     * 更新密码
+     */
+    @Transactional
+    public Admin updatePassword(Long id, String newPassword) {
+        Admin admin = adminRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("管理员不存在"));
+        admin.setPassword(passwordEncoder.encode(newPassword));
+        return adminRepository.save(admin);
     }
 }

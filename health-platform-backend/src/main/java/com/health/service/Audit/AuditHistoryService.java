@@ -5,6 +5,7 @@ import com.health.dto.audit.AuditHistoryDTO;
 import com.health.dto.audit.AuditStatisticsDTO;
 import org.springframework.data.domain.Pageable;
 import java.io.OutputStream;
+import java.util.List;
 
 public interface AuditHistoryService {
 
@@ -44,4 +45,16 @@ public interface AuditHistoryService {
             String timeRange,
             String auditor,
             OutputStream outputStream);
+
+    /**
+     * 删除单个审核记录
+     * @param id 审核记录ID
+     */
+    void deleteAuditLog(Long id);
+
+    /**
+     * 批量删除审核记录
+     * @param ids 审核记录ID列表
+     */
+    void deleteAuditLogs(List<Long> ids);
 }

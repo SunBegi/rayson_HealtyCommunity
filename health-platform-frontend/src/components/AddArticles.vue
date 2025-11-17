@@ -62,17 +62,25 @@
               playsinline
               class="media-preview"
           ></video>
-          <div class="upload-overlay" v-if="item.uploadProgress < 100">
+          <div class="upload-overlay" v-if="!item.serverUrl">
+            <!-- 上传进度条（仅在上传时显示） -->
             <el-progress
+                v-if="item.uploadProgress > 0 && item.uploadProgress < 100 && !item.uploadError"
                 class="upload-progress"
                 :percentage="item.uploadProgress"
-                :status="item.uploadError ? 'exception' : ''"
-                :stroke-width="16"
+                :stroke-width="8"
                 text-inside
             />
+            
+            <!-- 状态图标和文字 -->
             <div class="upload-status">
               <el-icon v-if="item.uploadError" class="error-icon"><Close /></el-icon>
-              <span v-else>{{ item.uploadProgress }}%</span>
+              <el-icon v-else-if="item.uploadProgress > 0 && item.uploadProgress < 100" class="loading-icon"><Loading /></el-icon>
+              <el-icon v-else class="waiting-icon"><Clock /></el-icon>
+            </div>
+            <div class="upload-text">
+              {{ item.uploadError ? '上传失败' : 
+                 item.uploadProgress > 0 && item.uploadProgress < 100 ? '上传中...' : '等待上传...' }}
             </div>
           </div>
         </div>
@@ -192,10 +200,10 @@
 
 <script setup>
 import { ref, nextTick, computed, watch } from 'vue'
-import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection } from '@element-plus/icons-vue'
+import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection, Loading, Clock } from '@element-plus/icons-vue'
 import EmojiPicker from './EmojiPicker.vue'
 import { ElMessage } from "element-plus";
-import axios from "axios";
+import axios from '@/utils/axios.js';
 import { emitter } from "@/utils/eventBus.js";
 
 const form = ref({
@@ -293,7 +301,11 @@ const uploadFile = async (localFile) => {
     xhr.upload.addEventListener('progress', (e) => {
       if (e.lengthComputable) {
         const progress = Math.round((e.loaded / e.total) * 100)
-        localFile.uploadProgress = progress
+        // 找到对应的文件并更新进度
+        const fileIndex = localFiles.value.findIndex(f => f.id === localFile.id)
+        if (fileIndex !== -1) {
+          localFiles.value[fileIndex].uploadProgress = progress
+        }
       }
     })
 
@@ -315,15 +327,22 @@ const uploadFile = async (localFile) => {
           }
 
           // 标记上传完成
-          localFile.uploadProgress = 100
+          const fileIndex = localFiles.value.findIndex(f => f.id === localFile.id)
+          if (fileIndex !== -1) {
+            localFiles.value[fileIndex].uploadProgress = 100
+          }
+          
           resolve({
             ...localFile,
             serverUrl: response.url
           })
         } catch (err) {
           console.error('文件上传失败:', err)
-          localFile.uploadError = true
-          localFile.uploadProgress = 100
+          const fileIndex = localFiles.value.findIndex(f => f.id === localFile.id)
+          if (fileIndex !== -1) {
+            localFiles.value[fileIndex].uploadError = true
+            localFiles.value[fileIndex].uploadProgress = 100
+          }
           reject(err)
         }
       }
@@ -331,6 +350,11 @@ const uploadFile = async (localFile) => {
 
     // 错误处理
     xhr.onerror = () => {
+      const fileIndex = localFiles.value.findIndex(f => f.id === localFile.id)
+      if (fileIndex !== -1) {
+        localFiles.value[fileIndex].uploadError = true
+        localFiles.value[fileIndex].uploadProgress = 100
+      }
       reject(new Error('网络错误，请检查连接'))
     }
 
@@ -356,30 +380,93 @@ const submit = async () => {
     return
   }
 
-  if (!form.value.title.trim()) {
+  // 标题验证
+  const title = form.value.title.trim()
+  if (!title) {
     showTitleError.value = true
     ElMessage.warning('请输入文章标题')
     return
   }
+  if (title.length < 5) {
+    showTitleError.value = true
+    ElMessage.warning('标题至少需要5个字符')
+    return
+  }
+  if (title.length > 100) {
+    showTitleError.value = true
+    ElMessage.warning('标题不能超过100个字符')
+    return
+  }
 
-  if (!form.value.content.trim() && localFiles.value.length === 0) {
+  // 内容验证
+  const content = form.value.content.trim()
+  if (!content && localFiles.value.length === 0) {
     ElMessage.warning('请输入内容或添加媒体文件')
+    return
+  }
+  if (content && content.length < 10) {
+    ElMessage.warning('内容至少需要10个字符')
+    return
+  }
+  if (content && content.length > 5000) {
+    ElMessage.warning('内容不能超过5000个字符')
+    return
+  }
+
+  // 检查是否包含敏感词或垃圾内容
+  const sensitiveWords = ['垃圾', '广告', '刷单', '代购', '微商'];
+  const hasSensitiveContent = sensitiveWords.some(word =>
+    title.includes(word) || content.includes(word)
+  );
+  if (hasSensitiveContent) {
+    ElMessage.warning('内容包含不当信息，请修改后重试')
+    return
+  }
+
+  // 检查是否为纯数字或特殊字符
+  if (/^[\d\s\W]+$/.test(title) || /^[\d\s\W]+$/.test(content)) {
+    ElMessage.warning('请输入有意义的内容')
     return
   }
 
   loading.value = true
 
   try {
-    // 文件上传处理（允许上传失败时继续提交）
+    // 文件上传处理（在提交时才开始上传）
     let successfulUploads = []
     if (localFiles.value.length > 0) {
-      const uploadResults = await Promise.allSettled(
-          localFiles.value.map(file => uploadFile(file))
-      )
+      ElMessage.info('开始上传文件...')
+      
+      // 显示上传进度
+      const uploadPromises = localFiles.value.map(async (file) => {
+        // 标记为正在上传
+        const fileIndex = localFiles.value.findIndex(f => f.id === file.id)
+        if (fileIndex !== -1) {
+          localFiles.value[fileIndex].uploadProgress = 1 // 开始上传
+        }
+        
+        try {
+          const result = await uploadFile(file)
+          return result
+        } catch (error) {
+          // 标记上传失败
+          if (fileIndex !== -1) {
+            localFiles.value[fileIndex].uploadError = true
+          }
+          throw error
+        }
+      })
+      
+      const uploadResults = await Promise.allSettled(uploadPromises)
 
       successfulUploads = uploadResults
           .filter(result => result.status === 'fulfilled')
           .map(result => result.value)
+          
+      const failedCount = uploadResults.length - successfulUploads.length
+      if (failedCount > 0) {
+        ElMessage.warning(`${failedCount} 个文件上传失败，将使用成功上传的文件`)
+      }
     }
 
     // 创建文章逻辑
@@ -465,39 +552,106 @@ const resetForm = () => {
 }
 
 const handleImageSelect = (file) => {
-  if (localFiles.value.length >= 9) {
-    ElMessage.warning('最多只能上传9个文件')
+  if (!file.raw) {
+    ElMessage.error('文件选择失败')
     return false
   }
 
+  // 检查文件数量限制
+  if (localFiles.value.length >= 9) {
+    ElMessage.warning('最多只能上传9张图片')
+    return false
+  }
+
+  // 文件大小检查 (5MB限制)
+  if (file.raw.size > 5 * 1024 * 1024) {
+    ElMessage.error('图片大小不能超过5MB')
+    return false
+  }
+
+  // 文件类型检查
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+  if (!allowedTypes.includes(file.raw.type)) {
+    ElMessage.error('只支持 JPG、PNG、GIF、WebP 格式的图片')
+    return false
+  }
+
+  // 检查图片尺寸
+  const img = new Image()
+  img.onload = function() {
+    if (this.width > 4000 || this.height > 4000) {
+      ElMessage.warning('图片尺寸过大，建议使用4000x4000以下的图片')
+    }
+  }
+  img.src = URL.createObjectURL(file.raw)
+
   // 生成预览URL
   const preview = URL.createObjectURL(file.raw)
-  localFiles.value.push({
-    id: Math.random().toString(36).substr(2, 9),
+  const fileId = Math.random().toString(36).substr(2, 9)
+  
+  const newFile = {
+    id: fileId,
     file: file.raw,
     preview,
     type: 'image',
     uploadProgress: 0,
-    uploadError: false
-  })
+    uploadError: false,
+    name: file.raw.name,
+    size: file.raw.size,
+    serverUrl: null // 初始时没有服务器URL
+  }
+  
+  localFiles.value.push(newFile)
+
+  ElMessage.success('图片添加成功，点击发布时开始上传')
+  return true
 }
 
 const handleVideoSelect = (file) => {
+  if (!file.raw) {
+    ElMessage.error('文件选择失败')
+    return false
+  }
+
+  // 检查文件数量限制
   if (localFiles.value.length >= 9) {
-    ElMessage.warning('最多只能上传9个文件')
+    ElMessage.warning('最多只能上传9个视频')
+    return false
+  }
+
+  // 文件大小检查 (50MB限制)
+  if (file.raw.size > 50 * 1024 * 1024) {
+    ElMessage.error('视频大小不能超过50MB')
+    return false
+  }
+
+  // 文件类型检查
+  const allowedTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/wmv', 'video/webm'];
+  if (!allowedTypes.includes(file.raw.type)) {
+    ElMessage.error('只支持 MP4、AVI、MOV、WMV、WebM 格式的视频')
     return false
   }
 
   // 生成预览URL
   const preview = URL.createObjectURL(file.raw)
-  localFiles.value.push({
-    id: Math.random().toString(36).substr(2, 9),
+  const fileId = Math.random().toString(36).substr(2, 9)
+  
+  const newFile = {
+    id: fileId,
     file: file.raw,
     preview,
     type: 'video',
     uploadProgress: 0,
-    uploadError: false
-  })
+    uploadError: false,
+    name: file.raw.name,
+    size: file.raw.size,
+    serverUrl: null // 初始时没有服务器URL
+  }
+  
+  localFiles.value.push(newFile)
+
+  ElMessage.success('视频添加成功，点击发布时开始上传')
+  return true
 }
 </script>
 
@@ -593,8 +747,8 @@ const handleVideoSelect = (file) => {
 
   .media-item {
     position: relative;
-    width: calc(33.333% - 6px);
-    aspect-ratio: 1;
+    width: 120px;
+    height: 120px;
     border-radius: 8px;
     overflow: hidden;
     transition: all 0.3s ease;
@@ -622,6 +776,10 @@ const handleVideoSelect = (file) => {
       height: 100%;
       object-fit: cover;
       border-radius: 8px;
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+      image-rendering: optimize-contrast;
+      -ms-interpolation-mode: nearest-neighbor;
     }
 
     .upload-overlay {
@@ -630,26 +788,69 @@ const handleVideoSelect = (file) => {
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgb(0, 0, 0);
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(3px);
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       border-radius: 8px;
+      transition: all 0.3s ease;
+      padding: 12px;
 
       .upload-progress {
-        width: 80%;
-        margin-bottom: 8px;
+        width: 85%;
+        margin-bottom: 10px;
+        
+        :deep(.el-progress-bar__outer) {
+          background-color: rgba(255, 255, 255, 0.25);
+          border-radius: 8px;
+          height: 8px;
+        }
+        
+        :deep(.el-progress-bar__inner) {
+          background: linear-gradient(135deg, #87d068 0%, #52c41a 100%);
+          border-radius: 8px;
+        }
+        
+        :deep(.el-progress__text) {
+          color: white;
+          font-weight: 600;
+          font-size: 11px;
+        }
       }
 
       .upload-status {
         color: white;
         font-size: 14px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
 
         .error-icon {
           color: var(--el-color-error);
           font-size: 20px;
         }
+        
+        .loading-icon {
+          color: #87d068;
+          font-size: 18px;
+          animation: spin 1s linear infinite;
+        }
+        
+        .waiting-icon {
+          color: #87d068;
+          font-size: 18px;
+        }
+      }
+      
+      .upload-text {
+        color: rgba(255, 255, 255, 0.95);
+        font-size: 11px;
+        text-align: center;
+        font-weight: 500;
       }
     }
   }
@@ -661,10 +862,11 @@ const handleVideoSelect = (file) => {
     background: rgba(0, 0, 0, 0.6);
     color: white;
     border-radius: 50%;
-    padding: 4px;
+    padding: 6px;
     cursor: pointer;
     opacity: 0;
     transition: opacity 0.2s ease;
+    font-size: 14px;
 
     &:hover {
       background: var(--el-color-error);
@@ -754,6 +956,15 @@ const handleVideoSelect = (file) => {
   }
   100% {
     box-shadow: 0 0 0 0 rgba(var(--el-color-primary-rgb), 0);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

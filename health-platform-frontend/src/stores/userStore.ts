@@ -44,5 +44,16 @@ export const useUserStore = defineStore('user', {
                 sessionStorage.setItem('userInfo', JSON.stringify(this.userInfo));
             }
         },
+        setUserInfo(userInfo: UserState['userInfo']) {
+            this.userInfo = userInfo;
+            sessionStorage.setItem('userInfo', JSON.stringify(userInfo));
+        },
+        clearUserInfo() {
+            this.token = null;
+            this.userInfo = null;
+            sessionStorage.removeItem('token');
+            sessionStorage.removeItem('userInfo');
+            localStorage.removeItem('user');
+        },
     },
 });

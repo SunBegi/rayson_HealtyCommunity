@@ -139,9 +139,8 @@ public class FileUploadController {
         return fileName.substring(fileName.lastIndexOf("."));
     }
 
-    // 构建文件访问URL
+    // 构建文件访问URL（使用相对路径，由前端处理）
     private String buildFileUrl(String fileName) {
-        return String.format("http://localhost:%d%s/files/%s",
-                serverPort, contextPath, fileName);
+        return String.format("/files/%s", fileName);
     }
 }

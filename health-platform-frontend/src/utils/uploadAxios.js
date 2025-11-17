@@ -2,9 +2,12 @@
 import axios from "axios";
 import { ElMessage } from "element-plus";
 import router from "@/router";
+import { getBackendBaseURL } from "@/utils/apiBase";
 
+// 确保baseURL在生产环境中是空字符串
+const uploadBaseURL = getBackendBaseURL();
 const uploadAxios = axios.create({
-    baseURL: "http://localhost:8080",
+    baseURL: uploadBaseURL || '', // 确保是空字符串而不是undefined
     timeout: 10000,
     // 不设置 Content-Type，让 axios 自动处理 multipart/form-data
 });

@@ -278,8 +278,22 @@ public class FoodAnalysisController {
         if (ex instanceof EdamamMealPlannerService.EdamamApiException) {
             EdamamMealPlannerService.EdamamApiException apiEx = (EdamamMealPlannerService.EdamamApiException) ex;
             log.error("Edamam API错误: 状态码={}, 响应={}", apiEx.getStatusCode(), apiEx.getResponseBody(), ex);
-            return Mono.just(ResponseEntity.status(apiEx.getStatusCode())
-                    .body(Result.error(String.valueOf(apiEx.getStatusCode()), apiEx.getMessage())));
+            
+            // 确保状态码是有效的HTTP状态码（100-599）
+            int statusCode = apiEx.getStatusCode();
+            if (statusCode < 100 || statusCode > 599) {
+                log.warn("无效的HTTP状态码: {}, 使用500代替", statusCode);
+                statusCode = 500;
+            }
+            
+            HttpStatus httpStatus = HttpStatus.resolve(statusCode);
+            if (httpStatus == null) {
+                log.warn("无法解析HTTP状态码: {}, 使用500代替", statusCode);
+                httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+            }
+            
+            return Mono.just(ResponseEntity.status(httpStatus)
+                    .body(Result.error(String.valueOf(statusCode), apiEx.getMessage())));
         } else {
             log.error("系统错误: {}", ex.getMessage(), ex);
             return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

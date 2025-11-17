@@ -51,7 +51,7 @@ public class User {
     private BigDecimal height;
     private BigDecimal weight;
     private BigDecimal bmi;
-    public String Role;
+
 
     public User() {
         super();
@@ -88,9 +88,14 @@ public class User {
                 ", height=" + height +
                 ", weight=" + weight +
                 ", bmi=" + bmi +
-                ", Role='" + Role + '\'' +
                 '}';
     }
     @Column(name = "created_at" )
     private LocalDateTime createdAt;
+
+    @Column(name = "is_face")
+    private Integer isFace;
+
+    @Column(name = "email", unique = true, length = 100)
+    private String email; // 用户邮箱
 }

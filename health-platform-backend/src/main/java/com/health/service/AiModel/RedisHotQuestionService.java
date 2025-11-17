@@ -5,24 +5,25 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 @Service
 public class RedisHotQuestionService {
     private static final String HOT_QUESTIONS_KEY = "hot:questions"; // Redis键名
-    private static final int CACHE_EXPIRE_TIME = 60 * 30; // 缓存30分钟
+    // 注意：不再设置过期时间，因为数据已实时写入数据库
+    // Redis 仅作为缓存和快速查询使用，数据持久化由数据库保证
 
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
 
     /**
      * 添加问题到Redis热点列表（使用Sorted Set按分数排序）
+     * 注意：数据已实时写入数据库，Redis仅用于快速查询和统计
      */
     public void addQuestion(String question) {
         // 使用Sorted Set，分数为访问次数（自动递增）
         redisTemplate.opsForZSet().incrementScore(HOT_QUESTIONS_KEY, question, 1);
-        // 设置过期时间（防止冷数据长期占用内存）
-        redisTemplate.expire(HOT_QUESTIONS_KEY, CACHE_EXPIRE_TIME, TimeUnit.SECONDS);
+        // 不再设置过期时间，因为数据已持久化到数据库
+        // 如果Redis数据丢失，可以从数据库重新加载
     }
 
     /**

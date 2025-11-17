@@ -1,144 +1,137 @@
 <template>
   <div class="admin-dashboard">
-    <!-- 系统状态和欢迎区域 -->
+    <!-- 欢迎区域 - 重新设计的卡片式布局 -->
     <section class="welcome-section">
-      <!-- 系统运行状态 -->
-      <div class="system-status-card">
-        <div class="status-header">
-          <div class="status-indicator">
-            <div class="pulse-dot"></div>
-            <span class="status-text">系统运行中</span>
-            <span class="status-text-en">System Running</span>
-          </div>
-          <div class="uptime-info">
-            <span class="uptime-label">运行时长</span>
-            <span class="uptime-value">{{ systemUptime }}</span>
-          </div>
-        </div>
-
-        <!-- 流式数据效果 -->
-        <div class="data-stream">
-          <div class="stream-line" v-for="n in 6" :key="n" :style="{ animationDelay: n * 0.3 + 's' }">
-            <div class="stream-dot"></div>
-          </div>
-        </div>
-
-        <!-- 系统性能指标 -->
-        <div class="performance-metrics">
-          <div class="perf-item">
-            <div class="perf-icon">💾</div>
-            <div class="perf-info">
-              <span class="perf-label">内存使用</span>
-              <div class="perf-bar">
-                <div class="perf-fill" :style="{ width: memoryUsage + '%' }"></div>
-              </div>
-              <span class="perf-value">{{ memoryUsage }}%</span>
+      <!-- 主欢迎卡片 -->
+      <div class="welcome-main-card">
+        <div class="welcome-card-header">
+          <div class="admin-avatar-container">
+            <div class="avatar-wrapper">
+              <img :src="adminInfo.avatar" :alt="adminInfo.nickname + '头像'" class="admin-avatar" />
+              <div class="avatar-status-dot"></div>
+              <div class="avatar-glow-ring"></div>
             </div>
           </div>
-
-          <div class="perf-item">
-            <div class="perf-icon">⚡</div>
-            <div class="perf-info">
-              <span class="perf-label">CPU使用</span>
-              <div class="perf-bar">
-                <div class="perf-fill cpu" :style="{ width: cpuUsage + '%' }"></div>
-              </div>
-              <span class="perf-value">{{ cpuUsage }}%</span>
-            </div>
-          </div>
-
-          <div class="perf-item">
-            <div class="perf-icon">🌐</div>
-            <div class="perf-info">
-              <span class="perf-label">网络状态</span>
-              <div class="network-status">
-                <div class="network-dot active"></div>
-                <span class="network-text">正常</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 欢迎信息卡片 -->
-      <div class="welcome-card">
-        <div class="welcome-content">
-          <div class="welcome-avatar">
-            <img :src="adminInfo.avatar" :alt="adminInfo.nickname + '头像'" />
-            <div class="avatar-glow"></div>
-          </div>
-
-          <div class="welcome-text">
-            <h1 class="welcome-title">
-              <span class="title-main">欢迎回来，{{ adminInfo.nickname }}</span>
-              <span class="title-sub">Welcome Back, {{ adminInfo.nickname }}</span>
+          <div class="welcome-info">
+            <h1 class="welcome-greeting">
+              <span class="greeting-text">欢迎回来，{{ adminInfo.nickname }}</span>
+              <span class="greeting-text-en">Welcome Back, {{ adminInfo.nickname }}</span>
             </h1>
-            <p class="welcome-subtitle">
-              <span class="subtitle-zh">健康科普平台管理中心</span>
-              <span class="subtitle-en">Health Education Platform Admin Center</span>
+            <p class="welcome-description">
+              <span class="desc-zh">智慧健康社区管理中心</span>
+              <span class="desc-en">Health Education Platform Admin Center</span>
             </p>
-            <div class="welcome-stats">
-              <div class="stat-item">
-                <span class="stat-number">{{ todayVisits }}</span>
-                <span class="stat-label">今日访问</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-number">{{ onlineUsers }}</span>
-                <span class="stat-label">在线用户</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-number">{{ newMessages }}</span>
-                <span class="stat-label">新消息</span>
+            <div class="current-time">
+              <i class="fas fa-clock"></i>
+              <span>{{ currentDateShort }}</span>
+            </div>
+          </div>
+          <!-- 前往用户端按钮 -->
+          <div class="user-portal-btn-container">
+            <button class="user-portal-btn" @click="goToUserPortal" title="前往用户端">
+              <i class="fas fa-external-link-alt"></i>
+              <span>用户端</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 动态统计信息 -->
+        <div class="dynamic-stats">
+          <div class="stats-header">
+            <h3 class="stats-title">
+              <i class="fas fa-chart-bar"></i>
+              今日数据概览
+            </h3>
+            <div class="stats-time">
+              <i class="fas fa-calendar-day"></i>
+              <span>{{ currentDateShort }}</span>
+              <div class="live-indicator">
+                <span class="live-dot"></span>
+                <span class="live-text">实时</span>
               </div>
             </div>
           </div>
+          <div class="stats-grid">
+            <div class="stat-item" v-for="(stat, index) in dynamicStats" :key="index">
+              <div class="stat-icon" :style="{ background: stat.color }">
+                <i :class="stat.icon"></i>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ stat.value }}</div>
+                <div class="stat-label">
+                  {{ stat.label }}
+                  <span class="today-badge" v-if="index < 2">今日</span>
+                </div>
+              </div>
+              <div class="stat-trend" :class="stat.trendClass">
+                <i :class="stat.trendIcon"></i>
+                <span>{{ stat.trend }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
-          <!-- 动态粒子背景 -->
-          <div class="particles-bg">
-            <div class="particle" v-for="n in 20" :key="n"
+        <!-- 装饰性背景元素 -->
+        <div class="card-decoration">
+          <div class="decoration-circle circle-1"></div>
+          <div class="decoration-circle circle-2"></div>
+          <div class="decoration-circle circle-3"></div>
+          <div class="floating-particles">
+            <div class="particle" v-for="n in 15" :key="n"
                  :style="{
                    left: Math.random() * 100 + '%',
-                   animationDelay: Math.random() * 3 + 's',
-                   animationDuration: (3 + Math.random() * 2) + 's'
+                   animationDelay: Math.random() * 5 + 's',
+                   animationDuration: (8 + Math.random() * 4) + 's'
                  }">
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- 管理员菜单小按钮 - 一行4个 -->
-        <div class="admin-menu-compact">
-          <!-- 按钮行 -->
-          <div class="menu-buttons-row">
-            <!-- 账号管理 -->
-            <button class="menu-btn-small admin-management" @click="goToAdminManagement" title="账号管理">
+      <!-- 功能按钮卡片 -->
+      <div class="function-buttons-card">
+        <div class="card-title">
+          <i class="fas fa-tools"></i>
+          <span>快捷功能</span>
+        </div>
+        <div class="buttons-grid">
+          <!-- 账号管理 -->
+          <button class="function-btn admin-management" @click="goToAdminManagement">
+            <div class="btn-icon">
               <i class="fas fa-users-cog"></i>
-              <span>账号管理</span>
-            </button>
+            </div>
+            <span class="btn-text">账号管理</span>
+          </button>
 
-            <!-- 系统设置 -->
-            <button class="menu-btn-small system-settings" @click="goToSystemSettings" title="系统设置">
+          <!-- 系统设置 -->
+          <button class="function-btn system-settings" @click="goToSystemSettings">
+            <div class="btn-icon">
               <i class="fas fa-cog"></i>
-              <span>系统设置</span>
-            </button>
+            </div>
+            <span class="btn-text">系统设置</span>
+          </button>
 
-            <!-- 帮助中心 -->
-            <button class="menu-btn-small help-center" @click="goToHelpCenter" title="帮助中心">
+          <!-- 帮助中心 -->
+          <button class="function-btn help-center" @click="goToHelpCenter">
+            <div class="btn-icon">
               <i class="fas fa-question-circle"></i>
-              <span>帮助中心</span>
-            </button>
+            </div>
+            <span class="btn-text">帮助中心</span>
+          </button>
 
-            <!-- 退出登录 -->
-            <button class="menu-btn-small logout-btn" @click="logout" title="退出登录">
+          <!-- 退出登录 -->
+          <button class="function-btn logout-btn" @click="logout">
+            <div class="btn-icon">
               <i class="fas fa-sign-out-alt"></i>
-              <span>退出登录</span>
-            </button>
-          </div>
+            </div>
+            <span class="btn-text">退出登录</span>
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- 核心收益展示区域 -->
-    <section class="revenue-showcase">
+    <!-- 核心收益展示区域 - 已隐藏 -->
+    <section class="revenue-showcase" v-if="false">
       <div class="revenue-header">
         <div class="revenue-title">
           <h2>💰 核心收益指标</h2>
@@ -283,148 +276,7 @@
       </div>
     </section>
 
-    <!-- 核心运营指标 - 全新高级设计 -->
-    <section class="core-metrics-enhanced" ref="coreMetrics">
-      <div class="section-header-enhanced">
-        <div class="header-content">
-          <div class="title-group">
-            <div class="title-icon">
-              <div class="icon-wrapper">
-                📊
-              </div>
-            </div>
-            <div class="title-text">
-              <h2 class="section-title-enhanced">核心运营指标</h2>
-              <p class="section-subtitle">Core Operating Metrics</p>
-            </div>
-          </div>
-          <div class="metric-period-enhanced">
-            <button
-                v-for="(period, idx) in timePeriods"
-                :key="idx"
-                class="period-btn-enhanced"
-                :class="{ 'period-active-enhanced': currentPeriod === period.value }"
-                @click="changePeriod(period.value)"
-            >
-              <span class="period-text">{{ period.label }}</span>
-              <div class="period-glow"></div>
-            </button>
-          </div>
-        </div>
-        <div class="header-decoration">
-          <div class="decoration-line"></div>
-          <div class="decoration-dots">
-            <div class="dot" v-for="n in 5" :key="n" :style="{ animationDelay: n * 0.2 + 's' }"></div>
-          </div>
-        </div>
-      </div>
 
-      <div class="metrics-row-compact">
-        <!-- 精简统计卡片 -->
-        <div
-            v-for="(metric, index) in enhancedMetrics"
-            :key="index"
-            class="metric-card-compact"
-            @mouseenter="handleMetricHover(index)"
-            @mouseleave="handleMetricLeave(index)"
-            :style="{ animationDelay: index * 0.1 + 's' }"
-        >
-          <!-- 图标 -->
-          <div class="metric-icon-compact">{{ metric.emoji }}</div>
-
-          <!-- 数值 -->
-          <div class="metric-value-compact">{{ metric.value }}</div>
-
-          <!-- 标签 -->
-          <div class="metric-label-compact">{{ metric.label }}</div>
-
-          <!-- 趋势 -->
-          <div class="metric-trend-compact" :class="metric.trendClass">
-            {{ metric.trendValue }}
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- 动态快捷操作栏 -->
-    <div class="quick-actions workflow-guide" ref="quickActions">
-
-      <!-- 主图表区域 -->
-      <div class="main-chart">
-        <div class="chart-tabs">
-          <button class="chart-tab" :class="{'active': activeTab === 'visits'}" @click="setActiveTab('visits')">
-            访问趋势
-          </button>
-          <button class="chart-tab" :class="{'active': activeTab === 'users'}" @click="setActiveTab('users')">
-            用户增长
-          </button>
-          <button class="chart-tab" :class="{'active': activeTab === 'score'}" @click="setActiveTab('score')">
-            健康评分
-          </button>
-        </div>
-
-        <div class="chart-container">
-          <canvas ref="mainChart" width="400" height="120"></canvas>
-        </div>
-      </div>
-    </div>
-    <!-- 数据可视化区域 - 紧凑布局 -->
-    <section class="data-visualization-compact" ref="dataVisualization">
-      <!-- 图表并排布局 -->
-      <div class="charts-row-compact">
-        <!-- 用户行为分析 - 紧凑版 -->
-        <div class="chart-container-compact">
-          <div class="chart-header-compact">
-            <div class="chart-title-group-compact">
-              <span class="chart-icon-compact">👥</span>
-              <h3 class="chart-title-compact">用户行为分析</h3>
-            </div>
-            <div class="chart-range-compact">
-              <button
-                  v-for="(range, idx) in timeRanges"
-                  :key="idx"
-                  class="range-btn-compact"
-                  :class="{ 'active-range-compact': currentRange === range.value }"
-                  @click="changeChartRange(range.value)"
-              >
-                {{ range.label }}
-              </button>
-            </div>
-          </div>
-          <div class="chart-content-compact">
-            <div id="user-chart" class="chart-area-compact"></div>
-          </div>
-        </div>
-
-        <!-- 健康数据统计 - 紧凑版 -->
-        <div class="chart-container-compact">
-          <div class="chart-header-compact">
-            <div class="chart-title-group-compact">
-              <span class="chart-icon-compact">💚</span>
-              <h3 class="chart-title-compact">健康数据统计</h3>
-            </div>
-            <div class="chart-filters-compact">
-              <select v-model="healthDataFilter" @change="updateHealthDataChart" class="filter-select-compact">
-                <option value="all">全部数据</option>
-                <option value="heart">心率数据</option>
-                <option value="bp">血压数据</option>
-                <option value="sleep">睡眠数据</option>
-              </select>
-            </div>
-          </div>
-          <div class="chart-content-compact">
-            <div id="health-chart" class="chart-area-compact"></div>
-            <div class="chart-stats-compact">
-              <div class="stat-item-compact" v-for="stat in healthStats" :key="stat.label">
-                <span class="stat-icon-compact">{{ stat.icon }}</span>
-                <span class="stat-value-compact">{{ stat.value }}</span>
-                <span class="stat-label-compact">{{ stat.label }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    </section>
 
     <!-- AI分析和关键指标并排区域 -->
     <section class="ai-and-metrics-row">
@@ -450,36 +302,24 @@
               <span class="insight-icon-compact">👤</span>
               <div class="insight-title-compact">
                 <h4>用户行为洞察</h4>
-                <span class="insight-score-compact">85%</span>
+                <span class="insight-score-compact">{{ aiInsights.userInsight.score || 0 }}%</span>
               </div>
             </div>
             <div class="insight-content-enhanced">
               <div class="insight-points-enhanced">
-                <div class="point-item-enhanced positive">
+                <div class="point-item-enhanced" :class="aiInsights.userInsight.score >= 50 ? 'positive' : 'warning'">
                   <span class="point-icon-enhanced">📈</span>
                   <div class="point-text-enhanced">
-                    <strong>用户活跃度提升12.5%</strong>
-                    <p>主要集中在健康科普内容阅读，晚间8-10点为活跃高峰</p>
-                  </div>
-                </div>
-                <div class="point-item-enhanced warning">
-                  <span class="point-icon-enhanced">⚠️</span>
-                  <div class="point-text-enhanced">
-                    <strong>用户留存待优化</strong>
-                    <p>新用户7日留存率为68%，建议加强新手引导流程</p>
-                  </div>
-                </div>
-                <div class="point-item-enhanced info">
-                  <span class="point-icon-enhanced">🎯</span>
-                  <div class="point-text-enhanced">
-                    <strong>用户参与度分析</strong>
-                    <p>评论互动率提升35%，用户对专业内容需求增长</p>
+                    <strong v-if="aiInsights.userInsight.title">{{ aiInsights.userInsight.title }}</strong>
+                    <strong v-else>数据分析中</strong>
+                    <p v-if="aiInsights.userInsight.description">{{ aiInsights.userInsight.description }}</p>
+                    <p v-else>正在分析用户行为数据...</p>
                   </div>
                 </div>
               </div>
-              <div class="insight-recommendation-enhanced">
+              <div class="insight-recommendation-enhanced" v-if="aiInsights.userInsight.recommendation">
                 <span class="rec-icon-enhanced">💡</span>
-                <p>建议推送个性化健康评估，优化移动端体验，提升用户参与度和留存率</p>
+                <p>{{ aiInsights.userInsight.recommendation }}</p>
               </div>
             </div>
           </div>
@@ -490,36 +330,24 @@
               <span class="insight-icon-compact">💚</span>
               <div class="insight-title-compact">
                 <h4>健康数据洞察</h4>
-                <span class="insight-score-compact">92%</span>
+                <span class="insight-score-compact">{{ aiInsights.healthInsight.score || 0 }}%</span>
               </div>
             </div>
             <div class="insight-content-enhanced">
               <div class="insight-points-enhanced">
-                <div class="point-item-enhanced positive">
+                <div class="point-item-enhanced" :class="aiInsights.healthInsight.score >= 80 ? 'positive' : 'warning'">
                   <span class="point-icon-enhanced">💪</span>
                   <div class="point-text-enhanced">
-                    <strong>数据质量优秀92%</strong>
-                    <p>数据准确性和及时性表现良好，用户主动上传率达85%</p>
-                  </div>
-                </div>
-                <div class="point-item-enhanced info">
-                  <span class="point-icon-enhanced">📊</span>
-                  <div class="point-text-enhanced">
-                    <strong>心率监测使用率78%</strong>
-                    <p>睡眠质量关注度上升23%，血压监测需求增长15%</p>
-                  </div>
-                </div>
-                <div class="point-item-enhanced warning">
-                  <span class="point-icon-enhanced">⚡</span>
-                  <div class="point-text-enhanced">
-                    <strong>数据同步优化空间</strong>
-                    <p>设备数据同步延迟平均2.3秒，建议优化同步机制</p>
+                    <strong v-if="aiInsights.healthInsight.title">{{ aiInsights.healthInsight.title }}</strong>
+                    <strong v-else>数据分析中</strong>
+                    <p v-if="aiInsights.healthInsight.description">{{ aiInsights.healthInsight.description }}</p>
+                    <p v-else>正在分析健康数据...</p>
                   </div>
                 </div>
               </div>
-              <div class="insight-recommendation-enhanced">
+              <div class="insight-recommendation-enhanced" v-if="aiInsights.healthInsight.recommendation">
                 <span class="rec-icon-enhanced">💡</span>
-                <p>建议推出睡眠健康专题内容，优化数据同步速度，增加运动激励机制</p>
+                <p>{{ aiInsights.healthInsight.recommendation }}</p>
               </div>
             </div>
           </div>
@@ -536,33 +364,41 @@
           <div class="indicator-card-compact">
             <div class="indicator-icon-compact">😊</div>
             <div class="indicator-info-compact">
-              <div class="indicator-value-compact">{{ businessMetrics.userSatisfaction }}%</div>
+              <div class="indicator-value-compact">{{ businessMetrics.userSatisfaction.toFixed(1) }}%</div>
               <div class="indicator-label-compact">用户满意度</div>
-              <div class="indicator-trend-compact trend-up">+2.3%</div>
+              <div class="indicator-trend-compact" :class="businessMetrics.userSatisfaction >= 80 ? 'trend-up' : 'trend-neutral'">
+                {{ businessMetrics.userSatisfaction >= 80 ? '良好' : '待优化' }}
+              </div>
             </div>
           </div>
           <div class="indicator-card-compact">
             <div class="indicator-icon-compact">📖</div>
             <div class="indicator-info-compact">
-              <div class="indicator-value-compact">{{ businessMetrics.articleViews | numberFormat }}</div>
+              <div class="indicator-value-compact">{{ formatNumber(businessMetrics.articleViews) }}</div>
               <div class="indicator-label-compact">文章日均浏览</div>
-              <div class="indicator-trend-compact trend-up">+8.7%</div>
+              <div class="indicator-trend-compact" :class="businessMetrics.articleViews > 0 ? 'trend-up' : 'trend-neutral'">
+                {{ businessMetrics.articleViews > 0 ? '正常' : '暂无' }}
+              </div>
             </div>
           </div>
           <div class="indicator-card-compact">
             <div class="indicator-icon-compact">🤖</div>
             <div class="indicator-info-compact">
-              <div class="indicator-value-compact">{{ businessMetrics.aiResponseRate }}%</div>
+              <div class="indicator-value-compact">{{ businessMetrics.aiResponseRate.toFixed(1) }}%</div>
               <div class="indicator-label-compact">AI响应率</div>
-              <div class="indicator-trend-compact trend-down">-1.5%</div>
+              <div class="indicator-trend-compact" :class="businessMetrics.aiResponseRate >= 80 ? 'trend-up' : 'trend-down'">
+                {{ businessMetrics.aiResponseRate >= 80 ? '正常' : '待优化' }}
+              </div>
             </div>
           </div>
           <div class="indicator-card-compact">
             <div class="indicator-icon-compact">📈</div>
             <div class="indicator-info-compact">
-              <div class="indicator-value-compact">{{ businessMetrics.newUserGrowth }}%</div>
+              <div class="indicator-value-compact">{{ businessMetrics.newUserGrowth.toFixed(1) }}%</div>
               <div class="indicator-label-compact">新用户增长率</div>
-              <div class="indicator-trend-compact trend-up">+12.5%</div>
+              <div class="indicator-trend-compact" :class="businessMetrics.newUserGrowth > 0 ? 'trend-up' : 'trend-down'">
+                {{ businessMetrics.newUserGrowth > 0 ? '+' : '' }}{{ businessMetrics.newUserGrowth.toFixed(1) }}%
+              </div>
             </div>
           </div>
         </div>
@@ -595,90 +431,233 @@
       </div>
     </section>
 
+    <!-- 内容科普贡献看板 -->
+    <section class="content-contribution-section">
+      <div class="content-contribution-header">
+        <div class="header-left">
+          <span class="section-icon">📚</span>
+          <h3 class="section-title">内容科普贡献看板</h3>
+        </div>
+        <div class="header-right">
+          <div class="update-time">
+            <i class="fas fa-clock"></i>
+            <span v-if="contentDashboard.lastUpdated">更新于: {{ formatUpdateTime(contentDashboard.lastUpdated) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 内容区域：趋势图和排行榜 -->
+      <div class="content-contribution-main">
+        <!-- 左侧：近7天发布趋势图 -->
+        <div class="trend-chart-container">
+          <div class="chart-header">
+            <h4 class="chart-title">近7天发布趋势</h4>
+          </div>
+          <div class="chart-content" v-loading="loadingContentDashboard">
+            <div id="content-trend-chart" style="width: 100%; height: 300px;" v-if="contentDashboard.trendData && contentDashboard.trendData.length > 0"></div>
+            <div v-else class="no-data-placeholder">
+              <i class="fas fa-chart-line"></i>
+              <p>暂无趋势数据</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：表现最佳Top N -->
+        <div class="top-content-container">
+          <div class="top-content-header">
+            <h4 class="top-title">表现最佳 Top 10</h4>
+            <div class="top-tabs">
+              <button 
+                class="tab-btn" 
+                :class="{ active: topContentTab === 'articles' }"
+                @click="topContentTab = 'articles'"
+              >
+                文章
+              </button>
+              <button 
+                class="tab-btn" 
+                :class="{ active: topContentTab === 'cards' }"
+                @click="topContentTab = 'cards'"
+              >
+                卡片
+              </button>
+            </div>
+          </div>
+          <div class="top-content-list" v-loading="loadingContentDashboard">
+            <div 
+              v-if="topContentTab === 'articles' && contentDashboard.topArticles && contentDashboard.topArticles.length > 0"
+              class="content-list"
+            >
+              <div 
+                v-for="(item, index) in contentDashboard.topArticles" 
+                :key="item.id"
+                class="top-content-item"
+              >
+                <div class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</div>
+                <div class="content-info">
+                  <div class="content-title" :title="item.title">{{ item.title || '未命名' }}</div>
+                  <div class="content-metrics">
+                    <span class="metric-item">
+                      <i class="fas fa-eye"></i>
+                      {{ item.views || 0 }} 阅读
+                    </span>
+                    <span class="metric-item">
+                      <i class="fas fa-heart"></i>
+                      {{ item.likes || 0 }} 点赞
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div 
+              v-else-if="topContentTab === 'cards' && contentDashboard.topCards && contentDashboard.topCards.length > 0"
+              class="content-list"
+            >
+              <div 
+                v-for="(item, index) in contentDashboard.topCards" 
+                :key="item.id"
+                class="top-content-item"
+              >
+                <div class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</div>
+                <div class="content-info">
+                  <div class="content-title" :title="item.title">{{ item.title || '未命名' }}</div>
+                  <div class="content-metrics">
+                    <span class="metric-item">
+                      <i class="fas fa-eye"></i>
+                      {{ item.views || 0 }} 阅读
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="no-data-placeholder">
+              <i class="fas fa-trophy"></i>
+              <p>暂无数据</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 系统动态与告警 -->
     <div class="system-status" ref="systemStatus">
       <div class="system-activities" ref="systemActivities">
         <div class="section-header">
-          <h3 class="section-title">系统动态</h3>
-          <button class="view-more" @click="toggleShowAllActivities">
-            {{ showAllActivities ? '收起' : '查看全部' }}
-            <i class="fas fa-chevron-down"></i>
-          </button>
+          <h3 class="section-title">
+            <i class="fas fa-history"></i>
+            系统动态
+          </h3>
+          <div class="header-actions">
+            <span class="activity-count">{{ systemLogs.length }} 条记录</span>
+            <button class="view-more" @click="toggleShowAllActivities">
+              {{ showAllActivities ? '收起' : '查看全部' }}
+              <i class="fas fa-chevron-down" :class="{ 'rotated': showAllActivities }"></i>
+            </button>
+          </div>
         </div>
-        <div class="activity-list">
+        <div class="activity-list" v-loading="loadingLogs">
           <div
-              v-for="(activity, index) in recentActivities"
-              :key="index"
+              v-for="(log, index) in displayedLogs"
+              :key="log.id || index"
               class="activity-item"
-              :class="{ 'activity-visible': index < 4 || showAllActivities, 'activity-enter': index < 4 }"
+              :class="{ 'activity-visible': index < 5 || showAllActivities, 'activity-enter': index < 5 }"
           >
-            <div class="activity-icon" :style="{ background: activity.bgColor }">
-              <i :class="activity.icon"></i>
+            <div class="activity-icon" :style="{ background: getLogIconBg(log.actionType) }">
+              <i :class="getLogIcon(log.actionType)"></i>
             </div>
             <div class="activity-content">
-              <div class="activity-title">{{ activity.title }}</div>
-              <div class="activity-desc">{{ activity.description }}</div>
-              <div class="activity-time">{{ activity.time }}</div>
+              <div class="activity-title">{{ getLogTitle(log) }}</div>
+              <div class="activity-desc">{{ log.description || getLogDescription(log) }}</div>
+              <div class="activity-time">{{ formatTime(log.createTime) }}</div>
             </div>
+            <div class="activity-status" :class="getLogStatusClass(log.actionType)">
+              {{ getLogStatusText(log.actionType) }}
+            </div>
+          </div>
+          <div v-if="systemLogs.length === 0 && !loadingLogs" class="empty-state">
+            <i class="fas fa-inbox"></i>
+            <p>暂无系统动态</p>
           </div>
         </div>
       </div>
 
       <div class="system-alerts" ref="systemAlerts">
         <div class="section-header">
-          <h3 class="section-title">告警中心</h3>
+          <h3 class="section-title">
+            <i class="fas fa-exclamation-triangle"></i>
+            告警中心
+          </h3>
           <div class="alert-stats">
-            <span class="alert-count">{{ warningAlerts.length }} 条警告</span>
+            <span class="alert-count warning">{{ warningAlerts.length }} 条警告</span>
             <span class="alert-count error">{{ errorAlerts.length }} 条错误</span>
           </div>
         </div>
-        <div class="alert-list">
+        <div class="alert-list" v-loading="loadingAlerts">
           <div
-              v-for="(alert, index) in warningAlerts"
-              :key="index"
-              class="alert-item alert-warning"
-              @click="handleAlertAction(index, 'warning')"
+              v-for="(alert, index) in displayedAlerts"
+              :key="alert.id || index"
+              class="alert-item"
+              :class="getAlertClass(alert)"
+              @click="handleAlertAction(alert, index)"
           >
             <div class="alert-icon">
-              <i :class="alert.icon"></i>
+              <i :class="getAlertIcon(alert)"></i>
             </div>
             <div class="alert-content">
-              <div class="alert-title">{{ alert.title }}</div>
-              <div class="alert-desc">{{ alert.description }}</div>
-              <div class="alert-time">{{ alert.time }}</div>
+              <div class="alert-title">{{ getAlertTitle(alert) }}</div>
+              <div class="alert-desc">{{ getAlertDescription(alert) }}</div>
+              <div class="alert-time">{{ formatTime(alert.auditTime || alert.createTime) }}</div>
             </div>
-            <button class="alert-action">处理</button>
+            <div class="alert-actions">
+              <button class="alert-action" @click.stop="viewAlertDetail(alert)">
+                <i class="fas fa-eye"></i>
+                查看
+              </button>
+              <button class="alert-action primary" @click.stop="handleAlert(alert)" v-if="alert.status === 'REJECTED'">
+                <i class="fas fa-tools"></i>
+                处理
+              </button>
+            </div>
           </div>
-          <div
-              v-for="(alert, index) in errorAlerts"
-              :key="index"
-              class="alert-item alert-error"
-              @click="handleAlertAction(index, 'error')"
-          >
-            <div class="alert-icon">
-              <i :class="alert.icon"></i>
-            </div>
-            <div class="alert-content">
-              <div class="alert-title">{{ alert.title }}</div>
-              <div class="alert-desc">{{ alert.description }}</div>
-              <div class="alert-time">{{ alert.time }}</div>
-            </div>
-            <button class="alert-action">处理</button>
+          <div v-if="allAlerts.length === 0 && !loadingAlerts" class="empty-state">
+            <i class="fas fa-shield-check"></i>
+            <p>系统运行正常，暂无告警</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 浮动通知按钮 -->
-    <div class="notification-badge" @click="openNotifications">
-      <i class="fas fa-bell"></i>
-      <span class="badge-count">{{ notificationCount }}</span>
+    <!-- 帮助中心独立弹窗 -->
+    <div v-if="showHelpCenter" class="help-center-modal" @click="closeHelpCenter">
+      <div class="help-center-window" @click.stop :class="{ 'maximized': isHelpCenterMaximized, 'minimized': isHelpCenterMinimized }">
+        <div class="help-window-header">
+          <div class="help-window-title">
+            <i class="fas fa-question-circle"></i>
+            <span>帮助中心</span>
+          </div>
+          <div class="help-window-controls">
+            <button class="control-btn minimize" @click="minimizeHelpCenter" title="最小化">
+              <i class="fas fa-minus"></i>
+            </button>
+            <button class="control-btn maximize" @click="toggleMaximizeHelpCenter" title="最大化/还原">
+              <i :class="isHelpCenterMaximized ? 'fas fa-compress' : 'fas fa-expand'"></i>
+            </button>
+            <button class="control-btn close" @click="closeHelpCenter" title="关闭">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+        <div class="help-window-content" v-show="!isHelpCenterMinimized">
+          <AdminHelpCenter @close="closeHelpCenter" />
+        </div>
+      </div>
     </div>
+
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed, reactive, watch, nextTick } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, reactive, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
@@ -689,6 +668,8 @@ import { CanvasRenderer } from 'echarts/renderers';
 import 'element-plus/dist/index.css';
 import Chart from 'chart.js/auto';
 import {ElMessage, ElMessageBox} from "element-plus";
+import adminAxios from '@/utils/adminAxios';
+import AdminHelpCenter from './help/AdminHelpCenter.vue';
 // 注册ECharts组件
 echarts.use([LineChart, BarChart, PieChart, TooltipComponent, GridComponent, LegendComponent, TitleComponent, ToolboxComponent, CanvasRenderer]);
 
@@ -803,8 +784,15 @@ const setActiveTab = (tab) => {
 
 // 更新图表数据
 const updateChart = () => {
+  // 检查 DOM 元素是否存在
+  if (!mainChart.value) {
+    console.warn('图表容器不存在，跳过初始化');
+    return;
+  }
+
   if (chartInstance) {
     chartInstance.destroy();
+    chartInstance = null;
   }
 
   let chartData, chartConfig;
@@ -894,7 +882,12 @@ const updateChart = () => {
     }
   };
 
-  chartInstance = new Chart(mainChart.value, chartConfig);
+  try {
+    chartInstance = new Chart(mainChart.value, chartConfig);
+  } catch (error) {
+    console.error('创建图表失败:', error);
+    chartInstance = null;
+  }
 };
 
 
@@ -995,10 +988,26 @@ const filteredMetrics = computed(() => {
 
 // 业务关键指标
 const businessMetrics = ref({
-  userSatisfaction: 92.5,
-  articleViews: 12458,
-  aiResponseRate: 98.2,
-  newUserGrowth: 15.8
+  userSatisfaction: 0,
+  articleViews: 0,
+  aiResponseRate: 0,
+  newUserGrowth: 0
+});
+
+// AI智能分析洞察数据
+const aiInsights = ref({
+  userInsight: {
+    score: 0,
+    title: '',
+    description: '',
+    recommendation: ''
+  },
+  healthInsight: {
+    score: 0,
+    title: '',
+    description: '',
+    recommendation: ''
+  }
 });
 
 // 系统性能指标
@@ -1016,98 +1025,28 @@ const dbProgress = computed(() => {
   return (dbConnections.value / 500) * 100;
 });
 
-// 最近活动数据
-const recentActivities = ref([
-  {
-    title: '新用户注册',
-    description: '用户"李健康"完成注册并提交体检报告',
-    time: '10分钟前',
-    icon: 'fas fa-user-plus',
-    bgColor: 'rgba(59, 130, 246, 0.1)'
-  },
-  {
-    title: '高危数据预警',
-    description: '用户#6542血压测量值180/110，已触发高危预警',
-    time: '35分钟前',
-    icon: 'fas fa-exclamation-triangle',
-    bgColor: 'rgba(245, 158, 11, 0.1)'
-  },
-  {
-    title: '文章发布',
-    description: '张医生发布《高血压夏季护理指南》，阅读量已达1.2万',
-    time: '2小时前',
-    icon: 'fas fa-file-alt',
-    bgColor: 'rgba(34, 197, 94, 0.1)'
-  },
-  {
-    title: '系统更新',
-    description: 'AI问诊模块更新至v2.3.0版本，优化慢性病咨询流程',
-    time: '今天 09:15',
-    icon: 'fas fa-download',
-    bgColor: 'rgba(168, 85, 247, 0.1)'
-  },
-  {
-    title: '设备异常',
-    description: '杭州地区血压测量设备#A1234连接超时，需立即排查',
-    time: '今天 08:40',
-    icon: 'fas fa-bolt',
-    bgColor: 'rgba(239, 68, 68, 0.1)'
-  },
-  {
-    title: '数据同步',
-    description: '与第三医疗机构完成1.2万条体检数据同步',
-    time: '昨天 16:30',
-    icon: 'fas fa-sync-alt',
-    bgColor: 'rgba(107, 114, 128, 0.1)'
-  }
-]);
+// 新增的计算属性
+const displayedLogs = computed(() => {
+  return showAllActivities.value ? systemLogs.value : systemLogs.value.slice(0, 5);
+});
 
-// 系统告警数据
-const systemAlertsData = ref([
-  {
-    title: '设备连接异常',
-    description: '上海地区3台健康监测设备离线超过30分钟',
-    time: '30分钟前',
-    icon: 'fas fa-wifi',
-    level: 'warning'
-  },
-  {
-    title: '数据异常波动',
-    description: '今日AI问答量较昨日下降15.3%，需分析原因',
-    time: '2小时前',
-    icon: 'fas fa-chart-exclamation',
-    level: 'warning'
-  },
-  {
-    title: '高危用户预警',
-    description: '发现12名用户连续3天血压测量值超过160/95',
-    time: '5小时前',
-    icon: 'fas fa-heartbeat',
-    level: 'error'
-  },
-  {
-    title: '服务器负载过高',
-    description: 'API服务器CPU使用率达到85%，建议扩容',
-    time: '昨天 22:45',
-    icon: 'fas fa-server',
-    level: 'warning'
-  },
-  {
-    title: '数据库连接异常',
-    description: '主数据库连接数已达上限，建议增加连接池大小',
-    time: '前天 14:20',
-    icon: 'fas fa-database',
-    level: 'error'
-  }
-]);
+const displayedAlerts = computed(() => {
+  return allAlerts.value.slice(0, 10); // 最多显示10条告警
+});
 
-const warningAlerts = computed(() =>
-    systemAlertsData.value.filter(alert => alert.level === 'warning')
-);
+const warningAlerts = computed(() => {
+  return allAlerts.value.filter(alert =>
+    alert.status === 'REJECTED' && alert.auditResult && alert.auditResult.includes('警告')
+  );
+});
 
-const errorAlerts = computed(() =>
-    systemAlertsData.value.filter(alert => alert.level === 'error')
-);
+const errorAlerts = computed(() => {
+  return allAlerts.value.filter(alert =>
+    alert.status === 'REJECTED' && (!alert.auditResult || !alert.auditResult.includes('警告'))
+  );
+});
+
+
 
 // 时间范围设置
 const timeRanges = ref([
@@ -1122,6 +1061,74 @@ const healthDataFilter = ref('all');
 const showAllActivities = ref(false);
 const activeAction = ref('user');
 const notificationCount = ref(3);
+
+// 新增的数据变量
+const systemLogs = ref([]);
+const allAlerts = ref([]);
+const loadingLogs = ref(false);
+const loadingAlerts = ref(false);
+
+// 帮助中心弹窗状态
+const showHelpCenter = ref(false);
+const isHelpCenterMaximized = ref(false);
+const isHelpCenterMinimized = ref(false);
+
+// 内容科普贡献看板
+const contentDashboard = ref({
+  totalArticles: 0,
+  totalCards: 0,
+  totalVideos: 0,
+  newArticles: 0,
+  newCards: 0,
+  newVideos: 0,
+  trendData: [],
+  topArticles: [],
+  topCards: [],
+  lastUpdated: null
+});
+const loadingContentDashboard = ref(false);
+const topContentTab = ref('articles');
+const contentTrendChart = ref(null);
+
+// 动态统计数据
+const dynamicStats = ref([
+  {
+    icon: 'fas fa-user-plus',
+    label: '今日新增',
+    value: '0',
+    trend: '+0',
+    trendIcon: 'fas fa-arrow-up',
+    trendClass: 'trend-up',
+    color: 'linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)'
+  },
+  {
+    icon: 'fas fa-users',
+    label: '活跃用户',
+    value: '0',
+    trend: '+0%',
+    trendIcon: 'fas fa-arrow-up',
+    trendClass: 'trend-up',
+    color: 'linear-gradient(135deg, #2196f3 0%, #42a5f5 100%)'
+  },
+  {
+    icon: 'fas fa-tasks',
+    label: '待审核',
+    value: '0',
+    trend: '正常',
+    trendIcon: 'fas fa-check',
+    trendClass: 'trend-up',
+    color: 'linear-gradient(135deg, #ff9800 0%, #ffb74d 100%)'
+  },
+/*  {
+    icon: 'fas fa-robot',
+    label: 'AI响应率',
+    value: '0%',
+    trend: '正常',
+    trendIcon: 'fas fa-check',
+    trendClass: 'trend-up',
+    color: 'linear-gradient(135deg, #9c27b0 0%, #ba68c8 100%)'
+  }*/
+]);
 
 // 日期显示
 const currentDate = computed(() => {
@@ -1143,17 +1150,18 @@ const healthChart = ref(null);
 // 指标卡片DOM引用
 const metricValueRefs = ref([]);
 
-// 数字格式化过滤器
-const numberFormat = (value) => {
-  if (value >= 10000) {
-    return (value / 10000).toFixed(1) + '万';
-  }
-  return value.toLocaleString();
-};
+
 
 // 初始化用户增长与活跃度图表
 const initUserChart = () => {
-  userChart.value = echarts.init(document.getElementById('user-chart'), null, { renderer: 'canvas' });
+  const chartDom = document.getElementById('user-chart');
+  if (!chartDom) {
+    console.warn('用户图表容器不存在，跳过初始化');
+    return;
+  }
+  
+  try {
+    userChart.value = echarts.init(chartDom, null, { renderer: 'canvas' });
 
   const option = {
     animation: true,
@@ -1282,12 +1290,22 @@ const initUserChart = () => {
     ]
   };
 
-  userChart.value.setOption(option);
+    userChart.value.setOption(option);
+  } catch (error) {
+    console.error('初始化用户图表失败:', error);
+  }
 };
 
 // 初始化健康数据分布图表
 const initHealthChart = () => {
-  healthChart.value = echarts.init(document.getElementById('health-chart'), null, { renderer: 'canvas' });
+  const chartDom = document.getElementById('health-chart');
+  if (!chartDom) {
+    console.warn('健康图表容器不存在，跳过初始化');
+    return;
+  }
+  
+  try {
+    healthChart.value = echarts.init(chartDom, null, { renderer: 'canvas' });
 
   const option = {
     animation: true,
@@ -1337,7 +1355,10 @@ const initHealthChart = () => {
     ]
   };
 
-  healthChart.value.setOption(option);
+    healthChart.value.setOption(option);
+  } catch (error) {
+    console.error('初始化健康图表失败:', error);
+  }
 };
 
 // 根据时间范围获取图表标签
@@ -1528,19 +1549,11 @@ const handleMetricLeave = (index) => {
   });
 };
 
-// 处理告警操作
-const handleAlertAction = (index, level) => {
-  console.log(`处理${level === 'error' ? '错误' : '警告'}: ${level === 'error' ? errorAlerts.value[index].title : warningAlerts.value[index].title}`);
-  if (level === 'error') {
-    errorAlerts.value.splice(index, 1);
-  } else {
-    warningAlerts.value.splice(index, 1);
-  }
-};
 
-// 切换活动显示状态
+
+// 跳转到系统日志页面
 const toggleShowAllActivities = () => {
-  showAllActivities.value = !showAllActivities.value;
+  router.push('/admin/system-logs');
 };
 
 // 打开用户管理
@@ -1580,15 +1593,769 @@ const openNotifications = () => {
 
 // 新增的按钮方法
 const goToAdminManagement = () => {
-  router.push('/admin/admin-management');
+  ElMessageBox.confirm(
+    '确定要前往账号管理页面吗？',
+    '前往账号管理',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'info',
+      center: true
+    }
+  ).then(() => {
+    router.push('/admin/admin-management');
+  }).catch(() => {
+    // 用户取消，不执行任何操作
+  });
 };
 
 const goToSystemSettings = () => {
-  router.push('/admin/system-settings');
+  ElMessageBox.confirm(
+    '确定要前往系统设置页面吗？',
+    '前往系统设置',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'info',
+      center: true
+    }
+  ).then(() => {
+    router.push('/admin/system-settings');
+  }).catch(() => {
+    // 用户取消，不执行任何操作
+  });
 };
 
 const goToHelpCenter = () => {
-  router.push('/admin/help-center');
+  ElMessageBox.confirm(
+    '确定要前往帮助中心页面吗？',
+    '前往帮助中心',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'info',
+      center: true
+    }
+  ).then(() => {
+    router.push('/admin/help-center');
+  }).catch(() => {
+    // 用户取消，不执行任何操作
+  });
+};
+
+// 帮助中心弹窗控制方法
+const closeHelpCenter = () => {
+  showHelpCenter.value = false;
+  isHelpCenterMaximized.value = false;
+  isHelpCenterMinimized.value = false;
+};
+
+const minimizeHelpCenter = () => {
+  isHelpCenterMinimized.value = !isHelpCenterMinimized.value;
+  if (isHelpCenterMinimized.value) {
+    ElMessage.info('帮助中心已最小化');
+  }
+};
+
+const toggleMaximizeHelpCenter = () => {
+  isHelpCenterMaximized.value = !isHelpCenterMaximized.value;
+  isHelpCenterMinimized.value = false; // 最大化时取消最小化
+  if (isHelpCenterMaximized.value) {
+    ElMessage.info('帮助中心已最大化');
+  } else {
+    ElMessage.info('帮助中心已还原');
+  }
+};
+
+// 前往用户端
+const goToUserPortal = () => {
+  // 打开新窗口前往用户端
+  window.open('/', '_blank');
+  ElMessage.success('正在跳转到用户端...');
+};
+
+// 加载系统日志
+const loadSystemLogs = async () => {
+  try {
+    loadingLogs.value = true;
+    const response = await adminAxios.get('/api/admin/system-logs', {
+      params: { page: 1, size: 20 } // 获取最近20条日志
+    });
+
+    if (response && response.success) {
+      // 处理可能的分页数据结构
+      let logsData = response.data;
+      if (logsData && logsData.list && Array.isArray(logsData.list)) {
+        // 如果返回的是分页数据，使用 list
+        systemLogs.value = logsData.list;
+      } else if (Array.isArray(logsData)) {
+        // 如果直接是数组，直接使用
+        systemLogs.value = logsData;
+      } else {
+        // 否则初始化为空数组
+        systemLogs.value = [];
+      }
+      
+      console.log('系统日志加载成功:', systemLogs.value.length, '条');
+
+      // 如果动态统计还未加载，从日志更新统计
+      if (dynamicStats.value && dynamicStats.value[0] && 
+          (dynamicStats.value[0].value === '0' || !dynamicStats.value[0].value)) {
+        updateDynamicStatsFromLogs();
+      }
+    } else {
+      // 如果响应不成功，初始化为空数组
+      systemLogs.value = [];
+    }
+  } catch (error) {
+    console.error('加载系统日志失败:', error);
+    // 使用模拟数据作为备用
+    systemLogs.value = generateMockLogs();
+  } finally {
+    loadingLogs.value = false;
+  }
+};
+
+// 加载告警数据（REJECTED 与 FAILED 的记录）
+const loadAlerts = async () => {
+  try {
+    loadingAlerts.value = true;
+    const [rejectedRes, failedRes] = await Promise.all([
+      adminAxios.get('/api/admin/audit/history', { params: { page: 1, size: 50, status: 'REJECTED' } }),
+      adminAxios.get('/api/admin/audit/history', { params: { page: 1, size: 50, status: 'FAILED' } })
+    ]);
+
+    const listA = (rejectedRes && rejectedRes.success && rejectedRes.data && rejectedRes.data.list) || [];
+    const listB = (failedRes && failedRes.success && failedRes.data && failedRes.data.list) || [];
+
+    // 合并去重（按 id）
+    const merged = [...listA, ...listB];
+    const unique = [];
+    const seen = new Set();
+    for (const item of merged) {
+      const key = item && item.id != null ? item.id : JSON.stringify(item);
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(item);
+      }
+    }
+
+    allAlerts.value = unique;
+    console.log('告警数据加载成功:', allAlerts.value.length, '条');
+  } catch (error) {
+    console.error('加载告警数据失败:', error);
+    // 使用模拟数据作为备用
+    allAlerts.value = generateMockAlerts();
+  } finally {
+    loadingAlerts.value = false;
+  }
+};
+
+// 加载关键业务指标数据
+const loadBusinessMetrics = async () => {
+  try {
+    const response = await adminAxios.get('/api/admin/analytics/business-metrics');
+    if (response && response.success) {
+      const data = response.data || {};
+      // 确保所有值都是数字类型，并处理边界情况
+      businessMetrics.value = {
+        userSatisfaction: Number(data.userSatisfaction) || 0,
+        articleViews: Number(data.articleViews) || 0,
+        aiResponseRate: Number(data.aiResponseRate) || 0,
+        newUserGrowth: Number(data.newUserGrowth) || 0
+      };
+      console.log('✅ 关键业务指标加载成功:', businessMetrics.value);
+    } else {
+      // API返回失败时，保持默认值
+      console.warn('⚠️ 关键业务指标API返回失败，使用默认值');
+    }
+  } catch (error) {
+    console.error('❌ 加载关键业务指标失败:', error);
+    // 错误时重置为默认值，确保界面正常显示
+    businessMetrics.value = {
+      userSatisfaction: 0,
+      articleViews: 0,
+      aiResponseRate: 0,
+      newUserGrowth: 0
+    };
+  }
+};
+
+// 加载AI智能分析报告数据
+const loadAiInsights = async () => {
+  try {
+    const response = await adminAxios.get('/api/admin/analytics/ai-insights');
+    if (response && response.success) {
+      const data = response.data || {};
+      const insights = data.insights || [];
+      
+      // 解析用户行为洞察
+      const userInsight = insights.find(i => i.category === '用户行为' || i.id === 1) || insights[0] || {};
+      if (userInsight) {
+        aiInsights.value.userInsight = {
+          score: Number(userInsight.score) || 0,
+          title: userInsight.title || '',
+          description: userInsight.description || '',
+          recommendation: userInsight.recommendation || '建议推送个性化健康评估，优化移动端体验，提升用户参与度和留存率'
+        };
+      } else {
+        // 如果没有数据，使用默认值
+        aiInsights.value.userInsight = {
+          score: 0,
+          title: '',
+          description: '',
+          recommendation: '建议推送个性化健康评估，优化移动端体验，提升用户参与度和留存率'
+        };
+      }
+      
+      // 解析健康数据洞察
+      const healthInsight = insights.find(i => i.category === '健康数据' || i.id === 2) || insights[1] || {};
+      if (healthInsight) {
+        aiInsights.value.healthInsight = {
+          score: Number(healthInsight.score) || 0,
+          title: healthInsight.title || '',
+          description: healthInsight.description || '',
+          recommendation: healthInsight.recommendation || '建议推出睡眠健康专题内容，优化数据同步速度，增加运动激励机制'
+        };
+      } else {
+        // 如果没有数据，使用默认值
+        aiInsights.value.healthInsight = {
+          score: 0,
+          title: '',
+          description: '',
+          recommendation: '建议推出睡眠健康专题内容，优化数据同步速度，增加运动激励机制'
+        };
+      }
+      
+      console.log('✅ AI智能分析报告加载成功:', aiInsights.value);
+    } else {
+      // API返回失败时，使用默认值
+      console.warn('⚠️ AI智能分析报告API返回失败，使用默认值');
+      aiInsights.value = {
+        userInsight: {
+          score: 0,
+          title: '',
+          description: '',
+          recommendation: '建议推送个性化健康评估，优化移动端体验，提升用户参与度和留存率'
+        },
+        healthInsight: {
+          score: 0,
+          title: '',
+          description: '',
+          recommendation: '建议推出睡眠健康专题内容，优化数据同步速度，增加运动激励机制'
+        }
+      };
+    }
+  } catch (error) {
+    console.error('❌ 加载AI智能分析报告失败:', error);
+    // 错误时重置为默认值，确保界面正常显示
+    aiInsights.value = {
+      userInsight: {
+        score: 0,
+        title: '',
+        description: '',
+        recommendation: '建议推送个性化健康评估，优化移动端体验，提升用户参与度和留存率'
+      },
+      healthInsight: {
+        score: 0,
+        title: '',
+        description: '',
+        recommendation: '建议推出睡眠健康专题内容，优化数据同步速度，增加运动激励机制'
+      }
+    };
+  }
+};
+
+// 加载内容科普贡献看板数据
+const loadContentContributionDashboard = async () => {
+  try {
+    loadingContentDashboard.value = true;
+    const response = await adminAxios.get('/api/admin/analytics/content-contribution');
+    
+    if (response && response.success) {
+      const data = response.data || {};
+      contentDashboard.value = {
+        totalArticles: data.totalArticles || 0,
+        totalCards: data.totalCards || 0,
+        totalVideos: data.totalVideos || 0,
+        newArticles: data.newArticles || 0,
+        newCards: data.newCards || 0,
+        newVideos: data.newVideos || 0,
+        trendData: data.trendData || [],
+        topArticles: data.topArticles || [],
+        topCards: data.topCards || [],
+        lastUpdated: data.lastUpdated
+      };
+      
+      console.log('内容科普贡献看板数据加载成功:', contentDashboard.value);
+      
+      // 初始化趋势图表
+      await nextTick();
+      initContentTrendChart();
+    } else {
+      console.warn('内容科普贡献看板API返回失败:', response);
+    }
+  } catch (error) {
+    console.error('加载内容科普贡献看板失败:', error);
+    contentDashboard.value = {
+      totalArticles: 0,
+      totalCards: 0,
+      totalVideos: 0,
+      newArticles: 0,
+      newCards: 0,
+      newVideos: 0,
+      trendData: [],
+      topArticles: [],
+      topCards: [],
+      lastUpdated: null
+    };
+  } finally {
+    loadingContentDashboard.value = false;
+  }
+};
+
+// 初始化内容趋势图表
+const initContentTrendChart = () => {
+  const chartDom = document.getElementById('content-trend-chart');
+  if (!chartDom || !contentDashboard.value.trendData || contentDashboard.value.trendData.length === 0) {
+    return;
+  }
+  
+  try {
+    if (contentTrendChart.value) {
+      contentTrendChart.value.dispose();
+    }
+    
+    contentTrendChart.value = echarts.init(chartDom, null, { renderer: 'canvas' });
+    
+    const trendData = contentDashboard.value.trendData;
+    const dates = trendData.map(d => d.date);
+    const articles = trendData.map(d => d.articles || 0);
+    const cards = trendData.map(d => d.cards || 0);
+    const videos = trendData.map(d => d.videos || 0);
+    const totals = trendData.map(d => d.total || 0);
+    
+    const option = {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'cross' }
+      },
+      legend: {
+        data: ['文章', '卡片', '视频', '总量'],
+        bottom: 10
+      },
+      grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '15%',
+        containLabel: true
+      },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: dates,
+        axisLine: { lineStyle: { color: '#94a3b8' } },
+        axisLabel: { color: '#475569' }
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: '数量',
+          axisLine: { lineStyle: { color: '#3b82f6' } },
+          axisLabel: { color: '#3b82f6' },
+          splitLine: { lineStyle: { color: '#e2e8f0' } }
+        }
+      ],
+      series: [
+        {
+          name: '总量',
+          type: 'line',
+          smooth: true,
+          itemStyle: { color: '#22c55e' },
+          lineStyle: { width: 3 },
+          areaStyle: { opacity: 0.2 },
+          data: totals
+        },
+        {
+          name: '文章',
+          type: 'bar',
+          itemStyle: { color: '#3b82f6' },
+          data: articles
+        },
+        {
+          name: '卡片',
+          type: 'bar',
+          itemStyle: { color: '#8b5cf6' },
+          data: cards
+        },
+        {
+          name: '视频',
+          type: 'bar',
+          itemStyle: { color: '#f59e0b' },
+          data: videos
+        }
+      ]
+    };
+    
+    contentTrendChart.value.setOption(option);
+  } catch (error) {
+    console.error('初始化内容趋势图表失败:', error);
+  }
+};
+
+// 获取排名样式类
+const getRankClass = (index) => {
+  if (index === 0) return 'rank-gold';
+  if (index === 1) return 'rank-silver';
+  if (index === 2) return 'rank-bronze';
+  return 'rank-normal';
+};
+
+// 格式化更新时间
+const formatUpdateTime = (timeStr) => {
+  if (!timeStr) return '';
+  try {
+    const time = new Date(timeStr);
+    return time.toLocaleString('zh-CN', { 
+      month: '2-digit', 
+      day: '2-digit', 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+  } catch (e) {
+    return timeStr;
+  }
+};
+
+// 加载真实的动态统计数据
+const loadDynamicStats = async () => {
+  try {
+    // 并行加载多个统计接口
+    const [platformStats, auditStats, aiChatStats, healthScienceStats] = await Promise.all([
+      adminAxios.get('/api/admin/users/statistics'),           // 平台统计
+      adminAxios.get('/api/admin/audit/statistics'),           // 审核统计
+      adminAxios.get('/api/admin/ai-chat/statistics'),         // AI问答统计
+      adminAxios.get('/api/admin/health-science/statistics')   // 健康科普统计
+    ]);
+
+    console.log('📊 动态统计数据加载成功:', {
+      platform: platformStats.data,
+      audit: auditStats.data,
+      aiChat: aiChatStats.data,
+      healthScience: healthScienceStats.data
+    });
+
+    // 更新统计数据
+    if (platformStats.data && platformStats.data.success) {
+      const platform = platformStats.data.data;
+
+      // 今日新增用户
+      dynamicStats.value[0].value = platform.newUsersToday?.toString() || '0';
+      dynamicStats.value[0].trend = '+' + (platform.newUsersToday || 0);
+
+      // 活跃用户数
+      dynamicStats.value[1].value = formatNumber(platform.activeUsers || 0);
+      dynamicStats.value[1].trend = '+' + Math.floor((platform.activeUsers / platform.totalUsers) * 100) + '%';
+    }
+
+    if (auditStats.data && auditStats.data.success) {
+      const audit = auditStats.data.data;
+
+      // 待审核数量
+      const pendingCount = (audit.pendingHuman || 0) + (audit.aiProcessing || 0);
+      dynamicStats.value[2].value = pendingCount.toString();
+      dynamicStats.value[2].trend = pendingCount > 0 ? '需处理' : '正常';
+      dynamicStats.value[2].trendClass = pendingCount > 0 ? 'trend-warning' : 'trend-up';
+      dynamicStats.value[2].trendIcon = pendingCount > 0 ? 'fas fa-exclamation' : 'fas fa-check';
+    }
+
+    if (aiChatStats.data && aiChatStats.data.success) {
+      const aiChat = aiChatStats.data.data;
+
+      // AI问答活跃度
+      const responseRate = Math.floor((aiChat.activeConfigs / Math.max(aiChat.totalQuestions, 1)) * 100);
+      dynamicStats.value[3].value = responseRate + '%';
+      dynamicStats.value[3].trend = responseRate > 80 ? '优秀' : responseRate > 60 ? '良好' : '待优化';
+      dynamicStats.value[3].trendClass = responseRate > 80 ? 'trend-up' : responseRate > 60 ? 'trend-neutral' : 'trend-down';
+    }
+
+    console.log('✅ 动态统计数据更新完成:', dynamicStats.value);
+
+  } catch (error) {
+    console.error('❌ 加载动态统计数据失败:', error);
+    // 使用备用数据
+    updateDynamicStatsFromLogs();
+  }
+};
+
+// 备用方案：从系统日志更新统计数据
+const updateDynamicStatsFromLogs = () => {
+  // 确保 systemLogs.value 是数组
+  if (!systemLogs.value || !Array.isArray(systemLogs.value)) {
+    console.warn('系统日志数据不是数组，无法更新统计');
+    return;
+  }
+
+  try {
+    // 今日访问统计
+    const today = new Date().toDateString();
+    const todayLogs = systemLogs.value.filter(log => {
+      if (!log || !log.createTime) return false;
+      try {
+        return new Date(log.createTime).toDateString() === today;
+      } catch (e) {
+        return false;
+      }
+    });
+    dynamicStats.value[0].value = todayLogs.length.toString();
+
+    // 新增用户统计
+    const newUserLogs = todayLogs.filter(log =>
+      log && log.actionType === 'CREATE' && log.targetType === 'USER'
+    );
+    if (dynamicStats.value[1]) {
+      dynamicStats.value[1].value = newUserLogs.length.toString();
+    }
+
+    // 待审核统计
+    if (dynamicStats.value[2] && allAlerts.value && Array.isArray(allAlerts.value)) {
+      dynamicStats.value[2].value = allAlerts.value.length.toString();
+    }
+
+    // 系统负载（模拟）
+    if (dynamicStats.value[3]) {
+      const loadPercentage = Math.floor(Math.random() * 30 + 20);
+      dynamicStats.value[3].value = loadPercentage + '%';
+      dynamicStats.value[3].trend = loadPercentage < 50 ? '正常' : loadPercentage < 80 ? '中等' : '较高';
+      dynamicStats.value[3].trendClass = loadPercentage < 50 ? 'trend-up' : loadPercentage < 80 ? 'trend-neutral' : 'trend-down';
+    }
+  } catch (error) {
+    console.error('更新动态统计失败:', error);
+  }
+};
+
+// 日志相关辅助方法
+const getLogIcon = (actionType) => {
+  const iconMap = {
+    'CREATE': 'fas fa-plus-circle',
+    'UPDATE': 'fas fa-edit',
+    'DELETE': 'fas fa-trash-alt',
+    'LOGIN': 'fas fa-sign-in-alt',
+    'LOGOUT': 'fas fa-sign-out-alt',
+    'VIEW': 'fas fa-eye',
+    'EXPORT': 'fas fa-download'
+  };
+  return iconMap[actionType] || 'fas fa-info-circle';
+};
+
+const getLogIconBg = (actionType) => {
+  const colorMap = {
+    'CREATE': 'rgba(76, 175, 80, 0.1)',
+    'UPDATE': 'rgba(33, 150, 243, 0.1)',
+    'DELETE': 'rgba(244, 67, 54, 0.1)',
+    'LOGIN': 'rgba(156, 39, 176, 0.1)',
+    'LOGOUT': 'rgba(255, 152, 0, 0.1)',
+    'VIEW': 'rgba(96, 125, 139, 0.1)',
+    'EXPORT': 'rgba(63, 81, 181, 0.1)'
+  };
+  return colorMap[actionType] || 'rgba(158, 158, 158, 0.1)';
+};
+
+const getLogTitle = (log) => {
+  const titleMap = {
+    'CREATE': '创建操作',
+    'UPDATE': '更新操作',
+    'DELETE': '删除操作',
+    'LOGIN': '用户登录',
+    'LOGOUT': '用户登出',
+    'VIEW': '查看操作',
+    'EXPORT': '导出操作'
+  };
+  return titleMap[log.actionType] || '系统操作';
+};
+
+const getLogDescription = (log) => {
+  if (log.description) return log.description;
+
+  const adminName = log.adminName || '管理员';
+  const targetType = log.targetType || '数据';
+  const actionType = log.actionType || '操作';
+
+  return `${adminName} 对 ${targetType} 执行了 ${actionType} 操作`;
+};
+
+const getLogStatusClass = (actionType) => {
+  const classMap = {
+    'CREATE': 'status-success',
+    'UPDATE': 'status-info',
+    'DELETE': 'status-danger',
+    'LOGIN': 'status-primary',
+    'LOGOUT': 'status-warning',
+    'VIEW': 'status-secondary',
+    'EXPORT': 'status-info'
+  };
+  return classMap[actionType] || 'status-default';
+};
+
+const getLogStatusText = (actionType) => {
+  const textMap = {
+    'CREATE': '已创建',
+    'UPDATE': '已更新',
+    'DELETE': '已删除',
+    'LOGIN': '已登录',
+    'LOGOUT': '已登出',
+    'VIEW': '已查看',
+    'EXPORT': '已导出'
+  };
+  return textMap[actionType] || '已完成';
+};
+
+// 告警相关辅助方法
+const getAlertClass = (alert) => {
+  if (alert.auditResult && alert.auditResult.includes('警告')) {
+    return 'alert-warning';
+  }
+  return 'alert-error';
+};
+
+const getAlertIcon = (alert) => {
+  if (alert.auditResult && alert.auditResult.includes('警告')) {
+    return 'fas fa-exclamation-triangle';
+  }
+  return 'fas fa-times-circle';
+};
+
+const getAlertTitle = (alert) => {
+  const typeMap = {
+    'ARTICLE': '文章审核不通过',
+    'USER': '用户审核不通过',
+    'COMMENT': '评论审核不通过'
+  };
+  return typeMap[alert.targetType] || '审核不通过';
+};
+
+const getAlertDescription = (alert) => {
+  if (alert.auditResult) {
+    return alert.auditResult;
+  }
+
+  const title = alert.title || alert.targetId || '内容';
+  return `${title} 未通过审核，需要处理`;
+};
+
+// 时间格式化
+const formatTime = (timeStr) => {
+  if (!timeStr) return '';
+
+  const time = new Date(timeStr);
+  const now = new Date();
+  const diff = now - time;
+
+  if (diff < 60000) { // 1分钟内
+    return '刚刚';
+  } else if (diff < 3600000) { // 1小时内
+    return Math.floor(diff / 60000) + '分钟前';
+  } else if (diff < 86400000) { // 24小时内
+    return Math.floor(diff / 3600000) + '小时前';
+  } else if (diff < 604800000) { // 7天内
+    return Math.floor(diff / 86400000) + '天前';
+  } else {
+    return time.toLocaleDateString('zh-CN');
+  }
+};
+
+// 处理告警操作
+const handleAlertAction = (alert, index) => {
+  console.log('查看告警详情:', alert);
+};
+
+const viewAlertDetail = (alert) => {
+  // 跳转到审核历史页面查看详情
+  router.push(`/admin/audit/history?id=${alert.id}`);
+};
+
+const handleAlert = (alert) => {
+  ElMessageBox.confirm(
+    '确定要处理这个告警吗？',
+    '处理告警',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(() => {
+    // 这里可以调用处理告警的API
+    ElMessage.success('告警已标记为处理中');
+    // 从列表中移除或更新状态
+    const index = allAlerts.value.findIndex(a => a.id === alert.id);
+    if (index > -1) {
+      allAlerts.value.splice(index, 1);
+    }
+  }).catch(() => {
+    ElMessage.info('已取消处理');
+  });
+};
+
+// 生成模拟日志数据
+const generateMockLogs = () => {
+  const mockLogs = [
+    {
+      id: 1,
+      actionType: 'LOGIN',
+      adminName: '张管理员',
+      targetType: 'SYSTEM',
+      description: '管理员登录系统',
+      createTime: new Date(Date.now() - 10 * 60 * 1000).toISOString()
+    },
+    {
+      id: 2,
+      actionType: 'CREATE',
+      adminName: '李管理员',
+      targetType: 'ARTICLE',
+      description: '创建新的健康科普文章',
+      createTime: new Date(Date.now() - 30 * 60 * 1000).toISOString()
+    },
+    {
+      id: 3,
+      actionType: 'UPDATE',
+      adminName: '王管理员',
+      targetType: 'USER',
+      description: '更新用户信息',
+      createTime: new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    },
+    {
+      id: 4,
+      actionType: 'DELETE',
+      adminName: '赵管理员',
+      targetType: 'COMMENT',
+      description: '删除不当评论',
+      createTime: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    }
+  ];
+  return mockLogs;
+};
+
+// 生成模拟告警数据
+const generateMockAlerts = () => {
+  const mockAlerts = [
+    {
+      id: 1,
+      targetType: 'ARTICLE',
+      title: '健康饮食指南',
+      auditResult: '内容涉及医疗建议，需要专业医师审核',
+      status: 'REJECTED',
+      auditTime: new Date(Date.now() - 20 * 60 * 1000).toISOString()
+    },
+    {
+      id: 2,
+      targetType: 'COMMENT',
+      title: '用户评论',
+      auditResult: '警告：评论内容不当，包含不实信息',
+      status: 'REJECTED',
+      auditTime: new Date(Date.now() - 45 * 60 * 1000).toISOString()
+    }
+  ];
+  return mockAlerts;
 };
 
 
@@ -1935,7 +2702,7 @@ const loadAdminInfo = () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   console.log("🏠 管理端首页开始加载");
   console.log("当前adminToken:", sessionStorage.getItem("adminToken"));
   console.log("当前adminInfo:", sessionStorage.getItem("adminInfo"));
@@ -1947,22 +2714,63 @@ onMounted(() => {
   updateSystemStatus();
   updateRevenueData();
 
+  // 加载系统日志、告警数据、动态统计、内容科普贡献看板、关键业务指标和AI洞察
+  await Promise.all([
+    loadSystemLogs(),
+    loadAlerts(),
+    loadDynamicStats(),
+    loadContentContributionDashboard(),
+    loadBusinessMetrics(),
+    loadAiInsights()
+  ]);
+
   // 定时更新系统状态
   setInterval(updateSystemStatus, 5000);
   setInterval(updateRevenueData, 10000); // 每10秒更新收益数据
-  // 初始化图表
-  updateChart();
+
+  // 定时更新系统日志、告警、动态统计、内容科普贡献看板、关键业务指标和AI洞察（每30秒）
+  setInterval(() => {
+    loadSystemLogs();
+    loadAlerts();
+    loadDynamicStats();
+    loadContentContributionDashboard();
+    loadBusinessMetrics();
+    loadAiInsights();
+  }, 30000);
+
+  // 初始化图表（确保 DOM 已渲染）
+  nextTick(() => {
+    setTimeout(() => {
+      updateChart();
+    }, 100);
+  });
 
   // 监听窗口大小变化，更新图表
   window.addEventListener('resize', () => {
-    if (chartInstance) {
-      chartInstance.resize();
+    // Chart.js 使用 update() 方法，不是 resize()
+    if (chartInstance && mainChart.value) {
+      try {
+        chartInstance.update('none'); // 'none' 表示不显示动画
+      } catch (error) {
+        console.warn('更新图表失败:', error);
+      }
+    }
+    if (contentTrendChart.value) {
+      try {
+        contentTrendChart.value.resize();
+      } catch (error) {
+        console.warn('更新内容趋势图表失败:', error);
+      }
     }
   });
 
-  // 初始化图表
-  initUserChart();
-  initHealthChart();
+  // 确保 DOM 渲染完成后再初始化图表
+  nextTick(() => {
+    setTimeout(() => {
+      initUserChart();
+      initHealthChart();
+    }, 100); // 给 DOM 一点渲染时间
+  });
 
   // 初始化滚动动画
   setupScrollAnimations();
@@ -1988,6 +2796,9 @@ onBeforeUnmount(() => {
   if (chartInstance) {
     chartInstance.destroy();
   }
+  if (contentTrendChart.value) {
+    contentTrendChart.value.dispose();
+  }
   window.removeEventListener('resize', () => {});
   // 移除滚动事件监听
   window.removeEventListener('scroll', handleHeaderScroll);
@@ -2007,13 +2818,695 @@ onBeforeUnmount(() => {
   min-height: 100vh;
 }
 
-/* 欢迎区域样式 */
+/* 欢迎区域样式 - 重新设计的卡片式布局 */
 .welcome-section {
   display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 20px;
-  margin-bottom: 24px;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+  margin-bottom: 32px;
   animation: fadeInUp 0.8s ease-out;
+}
+
+/* 主欢迎卡片 */
+.welcome-main-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fffe 100%);
+  border-radius: 24px;
+  padding: 12px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+  border: 2px solid #e8f5e8;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 200px;
+  width: 850px;
+}
+
+.welcome-main-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+  border-color: #c8e6c9;
+}
+
+.welcome-card-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  position: relative;
+  z-index: 2;
+}
+
+.admin-avatar-container {
+  flex-shrink: 0;
+}
+
+.avatar-wrapper {
+  position: relative;
+  width: 80px;
+  height: 80px;
+}
+
+.admin-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+}
+
+.admin-avatar:hover {
+  transform: scale(1.05);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+
+.avatar-status-dot {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.avatar-glow-ring {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  right: -8px;
+  bottom: -8px;
+  border-radius: 50%;
+  background: linear-gradient(45deg, #4caf50, #66bb6a, #81c784, #4caf50);
+  background-size: 400% 400%;
+  animation: avatar-glow-rotate 4s ease-in-out infinite;
+  opacity: 0.3;
+  z-index: -1;
+}
+
+.welcome-info {
+  flex: 1;
+}
+
+.welcome-greeting {
+  margin: 0 0 16px 0;
+  line-height: 1.3;
+}
+
+.greeting-text {
+  display: block;
+  color: #2e7d32;
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  background: linear-gradient(135deg, #2e7d32 0%, #4caf50 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.greeting-text-en {
+  display: block;
+  color: #81c784;
+  font-size: 16px;
+  font-weight: 500;
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.welcome-description {
+  margin: 0 0 16px 0;
+  line-height: 1.4;
+}
+
+.desc-zh {
+  display: block;
+  color: #4caf50;
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  letter-spacing: 0.5px;
+}
+
+.desc-en {
+  display: block;
+  color: #81c784;
+  font-size: 14px;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.current-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #81c784;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.current-time i {
+  color: #4caf50;
+}
+
+/* 前往用户端按钮 */
+.user-portal-btn-container {
+  position: absolute;
+  bottom: 24px;
+  right: 24px;
+}
+
+.user-portal-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+  color: white;
+  border: none;
+  border-radius: 25px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 16px rgba(25, 118, 210, 0.3);
+  position: relative;
+  overflow: hidden;
+}
+
+.user-portal-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.5s ease;
+}
+
+.user-portal-btn:hover::before {
+  left: 100%;
+}
+
+.user-portal-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(25, 118, 210, 0.4);
+}
+
+.user-portal-btn:active {
+  transform: translateY(0);
+}
+
+/* 动态统计信息 */
+.dynamic-stats {
+  margin-top: 24px;
+  position: relative;
+  z-index: 2;
+}
+
+.stats-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(76, 175, 80, 0.1);
+}
+
+.stats-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #2e7d32;
+  margin: 0;
+}
+
+.stats-title i {
+  color: #4caf50;
+  font-size: 16px;
+}
+
+.stats-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: #4caf50;
+  font-weight: 600;
+}
+
+.stats-time i {
+  color: #66bb6a;
+}
+
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(76, 175, 80, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(76, 175, 80, 0.2);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  background: #4caf50;
+  border-radius: 50%;
+  animation: pulse-live 2s ease-in-out infinite;
+}
+
+.live-text {
+  font-size: 12px;
+  color: #2e7d32;
+  font-weight: 600;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stats-grid .stat-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  border: 1px solid rgba(76, 175, 80, 0.2);
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+}
+
+.stats-grid .stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border-color: rgba(76, 175, 80, 0.4);
+}
+
+.stats-grid .stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.stats-grid .stat-content {
+  flex: 1;
+}
+
+.stats-grid .stat-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: #2e7d32;
+  font-family: 'Courier New', monospace;
+  margin-bottom: 4px;
+}
+
+.stats-grid .stat-label {
+  font-size: 14px;
+  color: #4caf50;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.today-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
+}
+
+.stats-grid .stat-trend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stats-grid .stat-trend.trend-up {
+  color: #4caf50;
+}
+
+.stats-grid .stat-trend.trend-down {
+  color: #f44336;
+}
+
+.stats-grid .stat-trend.trend-neutral {
+  color: #ff9800;
+}
+
+.stats-grid .stat-trend.trend-warning {
+  color: #ff5722;
+}
+
+/* 装饰性背景元素 */
+.card-decoration {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.decoration-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.1) 0%, rgba(129, 199, 132, 0.05) 100%);
+  animation: float-decoration 6s ease-in-out infinite;
+}
+
+.circle-1 {
+  width: 120px;
+  height: 120px;
+  top: -20px;
+  right: -20px;
+  animation-delay: 0s;
+}
+
+.circle-2 {
+  width: 80px;
+  height: 80px;
+  top: 60px;
+  right: 40px;
+  animation-delay: 2s;
+}
+
+.circle-3 {
+  width: 60px;
+  height: 60px;
+  bottom: 20px;
+  right: 80px;
+  animation-delay: 4s;
+}
+
+/* 浮动粒子效果 */
+.floating-particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.floating-particles .particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: linear-gradient(45deg, #4caf50, #66bb6a);
+  border-radius: 50%;
+  animation: float-particle 8s linear infinite;
+  opacity: 0.4;
+}
+
+@keyframes float-particle {
+  0% {
+    transform: translateY(100%) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.6;
+  }
+  90% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-100%) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* 功能按钮卡片 */
+.function-buttons-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fffe 100%);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+  border: 2px solid #e8f5e8;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 200px;
+}
+
+.function-buttons-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+  border-color: #c8e6c9;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #2e7d32;
+}
+
+.card-title i {
+  color: #4caf50;
+  font-size: 20px;
+}
+
+.buttons-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.function-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  background: linear-gradient(135deg, #f1f8e9 0%, #e8f5e8 100%);
+  border: 2px solid #c8e6c9;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  color: inherit;
+  min-height: 80px;
+  position: relative;
+  overflow: hidden;
+}
+
+.function-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transition: left 0.5s ease;
+}
+
+.function-btn:hover::before {
+  left: 100%;
+}
+
+.function-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(76, 175, 80, 0.2);
+  border-color: #4caf50;
+  background: linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 100%);
+}
+
+.function-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.15);
+}
+
+.btn-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: rgba(76, 175, 80, 0.1);
+  transition: all 0.3s ease;
+}
+
+.function-btn:hover .btn-icon {
+  background: rgba(76, 175, 80, 0.2);
+  transform: scale(1.1);
+}
+
+.btn-icon i {
+  font-size: 16px;
+  color: #4caf50;
+  transition: all 0.3s ease;
+}
+
+.function-btn:hover .btn-icon i {
+  color: #2e7d32;
+}
+
+.btn-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2e7d32;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* 退出登录按钮特殊样式 */
+.function-btn.logout-btn {
+  background: linear-gradient(135deg, #fce4ec 0%, #f8bbd9 100%);
+  border-color: #f48fb1;
+}
+
+.function-btn.logout-btn:hover {
+  background: linear-gradient(135deg, #f8bbd9 0%, #f48fb1 100%);
+  border-color: #e91e63;
+  box-shadow: 0 8px 24px rgba(233, 30, 99, 0.2);
+}
+
+.function-btn.logout-btn .btn-icon {
+  background: rgba(233, 30, 99, 0.1);
+}
+
+.function-btn.logout-btn:hover .btn-icon {
+  background: rgba(233, 30, 99, 0.2);
+}
+
+.function-btn.logout-btn .btn-icon i {
+  color: #e91e63;
+}
+
+.function-btn.logout-btn:hover .btn-icon i {
+  color: #ad1457;
+}
+
+.function-btn.logout-btn .btn-text {
+  color: #ad1457;
+}
+
+/* 动画效果 */
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.8;
+  }
+}
+
+@keyframes float-decoration {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(-10px) rotate(180deg);
+    opacity: 0.8;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes avatar-glow-rotate {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes pulse-live {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.7;
+  }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .welcome-section {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .welcome-main-card {
+    padding: 24px;
+    min-height: auto;
+  }
+
+  .welcome-card-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 16px;
+  }
+
+  .welcome-greeting {
+    font-size: 24px;
+  }
+
+  .admin-name {
+    font-size: 28px;
+  }
+
+  .function-buttons-card {
+    padding: 20px;
+    min-height: auto;
+  }
+
+  .buttons-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .function-btn {
+    min-height: 60px;
+    padding: 12px;
+  }
 }
 
 /* 收益展示区域 */
@@ -2645,354 +4138,10 @@ onBeforeUnmount(() => {
 }
 
 /* 欢迎卡片样式 - 高级浅绿主题 */
-.welcome-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 50%, #ecfdf5 100%);
-  border-radius: 24px;
-  padding: 28px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  border: 2px solid #e2e8f0;
-  position: relative;
-  overflow: hidden;
-}
 
-.welcome-content {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  position: relative;
-  z-index: 2;
-}
 
-.welcome-avatar {
-  position: relative;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 4px solid #e2e8f0;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-}
 
-.welcome-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-}
 
-.welcome-avatar:hover img {
-  transform: scale(1.1);
-}
-
-.avatar-glow {
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  background: linear-gradient(45deg, #64748b, #94a3b8, #cbd5e1, #64748b);
-  background-size: 400% 400%;
-  animation: avatar-glow 3s ease-in-out infinite;
-  z-index: -1;
-  opacity: 0.2;
-}
-
-.welcome-text {
-  flex: 1;
-}
-
-.welcome-title {
-  margin: 0 0 16px 0;
-}
-
-.title-main {
-  display: block;
-  font-size: 36px;
-  font-weight: 800;
-  background: linear-gradient(135deg, #1e293b 0%, #475569 50%, #64748b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin-bottom: 8px;
-}
-
-.title-sub {
-  display: block;
-  font-size: 18px;
-  color: #64748b;
-  font-weight: 500;
-  font-style: italic;
-  opacity: 0.8;
-}
-
-.welcome-subtitle {
-  margin: 0 0 24px 0;
-  line-height: 1.6;
-}
-
-.subtitle-zh {
-  display: block;
-  font-size: 16px;
-  color: #475569;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.subtitle-en {
-  display: block;
-  font-size: 14px;
-  color: #64748b;
-  font-weight: 400;
-  font-style: italic;
-}
-
-.welcome-stats {
-  display: flex;
-  gap: 32px;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 20px;
-  background: rgba(34, 197, 94, 0.06);
-  border-radius: 16px;
-  transition: all 0.3s ease;
-  cursor: pointer;
-}
-
-.stat-item:hover {
-  background: rgba(34, 197, 94, 0.12);
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(34, 197, 94, 0.2);
-}
-
-.stat-number {
-  font-size: 28px;
-  font-weight: 800;
-  color: #14532d;
-  font-family: 'Courier New', monospace;
-  margin-bottom: 4px;
-  animation: number-pulse 2s ease-in-out infinite;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: #16a34a;
-  font-weight: 600;
-  text-align: center;
-}
-
-/* 动态粒子背景 */
-.particles-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.particle {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background: linear-gradient(45deg, #16a34a, #22c55e);
-  border-radius: 50%;
-  animation: particle-float 4s linear infinite;
-  opacity: 0.3;
-}
-
-/* 快捷操作按钮 */
-.quick-actions-welcome {
-  display: flex;
-  gap: 16px;
-  margin-top: 24px;
-  justify-content: center;
-}
-
-.action-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  border: none;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-
-.action-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-  transition: left 0.5s ease;
-}
-
-.action-btn:hover::before {
-  left: 100%;
-}
-
-.action-btn.primary {
-  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
-  color: white;
-  box-shadow: 0 4px 16px rgba(76, 175, 80, 0.3);
-}
-
-.action-btn.primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(76, 175, 80, 0.4);
-}
-
-.action-btn.secondary {
-  background: linear-gradient(135deg, #2196f3 0%, #42a5f5 100%);
-  color: white;
-  box-shadow: 0 4px 16px rgba(33, 150, 243, 0.3);
-}
-
-.action-btn.secondary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(33, 150, 243, 0.4);
-}
-
-.action-btn.accent {
-  background: linear-gradient(135deg, #ff9800 0%, #ffb74d 100%);
-  color: white;
-  box-shadow: 0 4px 16px rgba(255, 152, 0, 0.3);
-}
-
-.action-btn.accent:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(255, 152, 0, 0.4);
-}
-
-/* 管理员菜单紧凑版 - 一行6个按钮 */
-.admin-menu-compact {
-  margin-top: 20px;
-}
-
-.menu-titles-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 8px;
-}
-
-.menu-title-group {
-  display: flex;
-  justify-content: center;
-}
-
-.menu-section-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  text-align: center;
-}
-
-.menu-buttons-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.menu-btn-small {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 6px;
-  border: none;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  justify-content: center;
-  min-height: 50px;
-}
-
-.menu-btn-small::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.2) 50%, transparent 70%);
-  transform: translateX(-100%);
-  transition: transform 0.4s ease;
-}
-
-.menu-btn-small:hover::before {
-  transform: translateX(100%);
-}
-
-.menu-btn-small i {
-  font-size: 14px;
-}
-
-.menu-btn-small span {
-  font-size: 10px;
-  text-align: center;
-  line-height: 1.2;
-}
-
-/* 管理按钮样式 - 协调色彩 */
-
-.menu-btn-small.admin-management {
-  background: linear-gradient(135deg, #475569 0%, #64748b 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(71, 85, 105, 0.2);
-}
-
-.menu-btn-small.admin-management:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(71, 85, 105, 0.3);
-}
-
-.menu-btn-small.system-settings {
-  background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(100, 116, 139, 0.2);
-}
-
-.menu-btn-small.system-settings:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(100, 116, 139, 0.3);
-}
-
-.menu-btn-small.help-center {
-  background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(107, 114, 128, 0.2);
-}
-
-.menu-btn-small.help-center:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(107, 114, 128, 0.3);
-}
-
-.menu-btn-small.logout-btn {
-  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.2);
-}
-
-.menu-btn-small.logout-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
-}
 
 /* 动画关键帧 */
 @keyframes fadeInUp {
@@ -5024,39 +6173,7 @@ onBeforeUnmount(() => {
     gap: 20px;
   }
 
-  .welcome-content {
-    flex-direction: column;
-    text-align: center;
-    gap: 24px;
-  }
 
-  .welcome-stats {
-    justify-content: center;
-    gap: 20px;
-  }
-
-  .menu-buttons-row {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-
-  .menu-titles-row {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .menu-btn-small {
-    padding: 6px 4px;
-    min-height: 45px;
-  }
-
-  .menu-btn-small i {
-    font-size: 12px;
-  }
-
-  .menu-btn-small span {
-    font-size: 9px;
-  }
 
   .revenue-grid {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -5069,69 +6186,7 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 768px) {
-  .welcome-avatar {
-    width: 80px;
-    height: 80px;
-  }
 
-  .title-main {
-    font-size: 28px;
-  }
-
-  .welcome-stats {
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .performance-metrics {
-    gap: 12px;
-  }
-
-  .perf-item {
-    padding: 10px 12px;
-  }
-
-  .menu-buttons-row {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px;
-  }
-
-  .menu-btn-small {
-    padding: 5px 3px;
-    min-height: 40px;
-  }
-
-  .menu-btn-small i {
-    font-size: 11px;
-  }
-
-  .menu-btn-small span {
-    font-size: 8px;
-  }
-}
-
-@media (max-width: 480px) {
-  .menu-buttons-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .menu-btn-small {
-    padding: 8px 12px;
-    min-height: 35px;
-    flex-direction: row;
-    gap: 8px;
-  }
-
-  .menu-btn-small i {
-    font-size: 12px;
-  }
-
-  .menu-btn-small span {
-    font-size: 10px;
-  }
-}
 
 /* 顶部导航栏样式 */
 .dashboard-header {
@@ -5733,71 +6788,153 @@ onBeforeUnmount(() => {
 
 .system-activities, .system-alerts {
   flex: 1;
-  background: white;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fffe 100%);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+  border: 2px solid #e8f5e8;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.system-activities:hover, .system-alerts:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+  border-color: #c8e6c9;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e8f5e8;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #2e7d32;
+  margin: 0;
+}
+
+.section-title i {
+  color: #4caf50;
+  font-size: 18px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.activity-count {
+  font-size: 14px;
+  color: #4caf50;
+  font-weight: 600;
+  padding: 4px 12px;
+  background: rgba(76, 175, 80, 0.1);
   border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.view-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.view-more:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(76, 175, 80, 0.3);
+}
+
+.view-more i.rotated {
+  transform: rotate(180deg);
 }
 
 .alert-stats {
   display: flex;
   gap: 12px;
-  font-size: 14px;
 }
 
 .alert-count {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.alert-count.warning {
+  background: rgba(255, 152, 0, 0.1);
+  color: #ff9800;
 }
 
 .alert-count.error {
-  color: #ef4444;
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
 }
 
 .activity-list, .alert-list {
-  margin-top: 20px;
+  max-height: 400px;
+  overflow-y: auto;
 }
 
 .activity-item, .alert-item {
   display: flex;
   gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 16px;
+  margin-bottom: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  border: 1px solid rgba(76, 175, 80, 0.1);
   transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.activity-item:hover, .alert-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border-color: rgba(76, 175, 80, 0.3);
 }
 
 .activity-item:last-child, .alert-item:last-child {
-  border-bottom: none;
+  margin-bottom: 0;
 }
 
 .activity-icon, .alert-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
   flex-shrink: 0;
-}
-
-.activity-icon {
-  background-color: #f1f5f9;
-}
-
-.alert-icon {
-  background-color: #fef3c7;
+  background: rgba(76, 175, 80, 0.1);
+  color: #4caf50;
 }
 
 .alert-item.alert-warning .alert-icon {
-  background-color: #fef3c7;
-  color: #d97706;
+  background: rgba(255, 152, 0, 0.1);
+  color: #ff9800;
 }
 
 .alert-item.alert-error .alert-icon {
-  background-color: #fee2e2;
-  color: #ef4444;
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
 }
 
 .activity-content, .alert-content {
@@ -5805,33 +6942,114 @@ onBeforeUnmount(() => {
 }
 
 .activity-title, .alert-title {
-  font-weight: 600;
-  color: #1e293b;
-  font-size: 14px;
-  margin: 0 0 6px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #2e7d32;
+  margin-bottom: 6px;
 }
 
 .activity-desc, .alert-desc {
-  font-size: 13px;
-  color: #64748b;
-  margin: 0 0 8px 0;
-  line-height: 1.5;
+  font-size: 14px;
+  color: #4caf50;
+  margin-bottom: 8px;
+  line-height: 1.4;
 }
 
 .activity-time, .alert-time {
   font-size: 12px;
-  color: #94a3b8;
+  color: #81c784;
+  font-weight: 500;
+}
+
+.activity-status {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  align-self: flex-start;
+}
+
+.status-success {
+  background: rgba(76, 175, 80, 0.1);
+  color: #4caf50;
+}
+
+.status-info {
+  background: rgba(33, 150, 243, 0.1);
+  color: #2196f3;
+}
+
+.status-warning {
+  background: rgba(255, 152, 0, 0.1);
+  color: #ff9800;
+}
+
+.status-danger {
+  background: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+}
+
+.status-primary {
+  background: rgba(156, 39, 176, 0.1);
+  color: #9c27b0;
+}
+
+.status-secondary {
+  background: rgba(96, 125, 139, 0.1);
+  color: #607d8b;
+}
+
+.alert-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .alert-action {
-  background: none;
-  border: none;
-  color: #3b82f6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid #e0e0e0;
+  background: white;
+  border-radius: 8px;
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
   transition: all 0.3s ease;
+}
+
+.alert-action:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.alert-action.primary {
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+  color: white;
+  border-color: #4caf50;
+}
+
+.alert-action.primary:hover {
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #81c784;
+}
+
+.empty-state i {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.5;
+}
+
+.empty-state p {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
 }
 
 .alert-action:hover {
@@ -5905,7 +7123,346 @@ onBeforeUnmount(() => {
   font-size: 10px;
 }
 
+/* 内容科普贡献看板样式 */
+.content-contribution-section {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fffe 100%);
+  border-radius: 24px;
+  padding: 28px;
+  margin-bottom: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+  border: 2px solid #e8f5e8;
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.content-contribution-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e8f5e8;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.section-icon {
+  font-size: 24px;
+  animation: icon-bounce 2s ease-in-out infinite;
+}
+
+.content-contribution-section .section-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #2e7d32;
+  margin: 0;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.update-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #81c784;
+  font-weight: 500;
+}
+
+.update-time i {
+  color: #4caf50;
+}
+
+/* 统计卡片 */
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fffe 100%);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 2px solid #e8f5e8;
+  transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border-color: #c8e6c9;
+}
+
+.stat-card.article-stat .stat-icon {
+  background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+}
+
+.stat-card.card-stat .stat-icon {
+  background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
+}
+
+.stat-card.video-stat .stat-icon {
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+}
+
+.stat-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.stat-info {
+  flex: 1;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: #2e7d32;
+  font-family: 'Courier New', monospace;
+  margin-bottom: 6px;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #4caf50;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.stat-trend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #81c784;
+  font-weight: 500;
+}
+
+.stat-trend.positive {
+  color: #4caf50;
+}
+
+.stat-trend i {
+  font-size: 10px;
+}
+
+/* 主要内容区域 */
+.content-contribution-main {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 24px;
+}
+
+.trend-chart-container,
+.top-content-container {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border-radius: 16px;
+  padding: 20px;
+  border: 2px solid #dcfce7;
+}
+
+.chart-header {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dcfce7;
+}
+
+.chart-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #14532d;
+  margin: 0;
+}
+
+.chart-content {
+  position: relative;
+  min-height: 300px;
+}
+
+.no-data-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  color: #81c784;
+  opacity: 0.6;
+}
+
+.no-data-placeholder i {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+
+.no-data-placeholder p {
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Top内容列表 */
+.top-content-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dcfce7;
+}
+
+.top-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #14532d;
+  margin: 0;
+}
+
+.top-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tab-btn {
+  padding: 6px 16px;
+  border: 2px solid #dcfce7;
+  border-radius: 8px;
+  background: white;
+  color: #16a34a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.tab-btn:hover {
+  border-color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.05);
+}
+
+.tab-btn.active {
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  color: white;
+  border-color: #16a34a;
+}
+
+.top-content-list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.content-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.top-content-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 12px;
+  border: 1px solid #dcfce7;
+  transition: all 0.3s ease;
+}
+
+.top-content-item:hover {
+  transform: translateX(4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  border-color: #bbf7d0;
+}
+
+.rank-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: white;
+  flex-shrink: 0;
+}
+
+.rank-badge.rank-gold {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+}
+
+.rank-badge.rank-silver {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+}
+
+.rank-badge.rank-bronze {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+}
+
+.rank-badge.rank-normal {
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+}
+
+.content-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.content-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #14532d;
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-metrics {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: #81c784;
+}
+
+.metric-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.metric-item i {
+  font-size: 11px;
+}
+
 /* 响应式设计 */
+@media (max-width: 1024px) {
+  .content-contribution-main {
+    grid-template-columns: 1fr;
+  }
+  
+  .stats-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .admin-dashboard {
     padding: 15px;
@@ -6002,6 +7559,170 @@ onBeforeUnmount(() => {
     .chart-container {
       height: 120px;
     }
+  }
+}
+
+/* 帮助中心独立弹窗样式 */
+.help-center-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: modalFadeIn 0.3s ease-out;
+}
+
+.help-center-window {
+  width: 90vw;
+  max-width: 1200px;
+  height: 80vh;
+  max-height: 800px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.2);
+  border: 2px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: windowSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.help-center-window.maximized {
+  width: 95vw;
+  height: 90vh;
+  max-width: none;
+  max-height: none;
+}
+
+.help-center-window.minimized {
+  height: 60px;
+  width: 300px;
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  margin: 0;
+}
+
+.help-window-header {
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  color: white;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+  cursor: move;
+  flex-shrink: 0;
+}
+
+.help-window-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.help-window-title i {
+  font-size: 20px;
+}
+
+.help-window-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.control-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  font-size: 14px;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+.control-btn.close:hover {
+  background: #ef4444;
+}
+
+.control-btn.minimize:hover {
+  background: #f59e0b;
+}
+
+.control-btn.maximize:hover {
+  background: #10b981;
+}
+
+.help-window-content {
+  flex: 1;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+/* 动画效果 */
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes windowSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 帮助中心弹窗响应式设计 */
+@media (max-width: 768px) {
+  .help-center-window {
+    width: 95vw;
+    height: 85vh;
+  }
+
+  .help-center-window.minimized {
+    width: 250px;
+    bottom: 10px;
+    right: 10px;
+  }
+
+  .help-window-header {
+    padding: 12px 16px;
+  }
+
+  .help-window-title {
+    font-size: 16px;
+  }
+
+  .control-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
   }
 }
 </style>

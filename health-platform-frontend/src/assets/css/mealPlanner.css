@@ -20,38 +20,126 @@
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .meal-planner-container {
-    width: 1400px;
-    margin: 3rem auto;
-    padding: 0 1.5rem;
+    min-height: 100vh;
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding-bottom: 5px;
+}
+
+/* 主内容区域的padding */
+.step-content {
+    padding: 0 3rem;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* Header样式 - 与营养分析页面完全一致 */
+.gradient-bg {
+  background: linear-gradient(135deg, rgba(189, 85, 85, 0.5) 0%, rgba(83, 189, 96, 0.8) 50%);
+  color: white;
+}
+
+header {
+  padding: 3rem 0;
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-in-out;
+}
+
+.slide-up {
+  animation: slideUp 0.5s ease-out;
+}
+
+.slide-up-delay {
+  animation: slideUp 0.7s ease-out 0.1s;
+  animation-fill-mode: backwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.logo {
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.logo i {
+  margin-right: 0.5rem;
+}
+
+.subtext {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.tagline {
+  font-size: 1.2rem;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* 步骤导航和功能特性区域 */
+.page-introduction {
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+  background: linear-gradient(135deg, rgba(250, 204, 204, 0.5) 0%, rgba(228, 255, 231, 0.8) 50%);
+  border-radius: 1rem;
+  padding: 2rem;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  text-align: center;
+  transition: transform 0.3s ease;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-introduction:hover {
+  transform: translateY(-5px);
+}
+
+/* 功能特性标题 */
+.intro-features-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1b1b1c;
+  margin-bottom: 20px;
+  text-align: center;
 }
 /* 表单区域样式 */
 .form-section {
-    background: var(--card-bg);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 2.5rem;
-    margin-bottom: 2rem;
-    transition: var(--transition);
-    border: 1px solid rgba(37, 99, 235, 0.05);
-    position: relative;
-    overflow: hidden;
     background: linear-gradient(135deg, rgba(250, 204, 204, 0.5) 0%, rgba(228, 255, 231, 0.8) 50%);
-}
-.form-section::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    border-radius: 1rem;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    padding: 2rem;
+    margin-bottom: 2rem;
+    transition: transform 0.3s ease;
+    text-align: center;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
 }
 .form-section:hover {
-    box-shadow: var(--shadow-hover);
-    transform: translateY(-2px);
-    border-color: rgba(37, 99, 235, 0.1);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    transform: translateY(-5px);
 }
+
 .section-title {
     font-size: 24px;
     font-weight: 600;
@@ -629,20 +717,101 @@
 }
 
 /* 响应式设计 */
+@media (max-width: 1024px) {
+    .step-content {
+        padding: 0 2rem;
+    }
+    
+    .intro-features {
+        gap: 16px;
+    }
+    
+    .feature-item {
+        flex: 1 1 calc(50% - 8px);
+        max-width: calc(50% - 8px);
+    }
+}
+
 @media (max-width: 768px) {
     .meal-planner-container {
-        margin: 2rem auto;
+        margin: 1rem auto;
         padding: 0 1rem;
+    }
+    
+    header {
+        padding: 2rem 1rem;
+    }
+    
+    .logo {
+        font-size: 1.8rem;
+    }
+    
+    .tagline {
+        font-size: 1rem;
+        padding: 0 1rem;
+    }
+    
+    .step-content {
+        padding: 0 1rem;
+    }
+    
+    .page-introduction {
+        padding: 16px 12px;
+        margin-bottom: 20px;
+    }
+    
+    .intro-features-title {
+        font-size: 1.4rem;
+        margin-bottom: 16px;
+    }
+    
+    .intro-features {
+        gap: 12px;
+    }
+    
+    .feature-item {
+        flex: 1 1 100%;
+        max-width: 100%;
+        padding: 14px;
+    }
+    
+    .feature-title {
+        font-size: 1rem;
+    }
+    
+    .feature-desc {
+        font-size: 0.85rem;
     }
 
     .form-section,
     .day-card {
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
+        padding: 1.25rem;
+        margin-bottom: 1.25rem;
+    }
+    
+    .section-header {
+        margin-bottom: 1.25rem;
     }
 
     .section-title {
-        font-size: 20px;
+        font-size: 18px;
+    }
+    
+    .section-subtitle {
+        font-size: 0.9rem;
+    }
+    
+    .custom-form :deep(.el-form-item) {
+        margin-bottom: 18px;
+    }
+    
+    .custom-form :deep(.el-col) {
+        width: 100% !important;
+        margin-bottom: 0;
+    }
+    
+    .custom-form :deep(.el-row) {
+        margin: 0 !important;
     }
 
     .day-header,
@@ -655,32 +824,181 @@
     .day-stats {
         justify-content: space-between;
         width: 100%;
+        flex-wrap: wrap;
     }
 
     .stat-item {
-        flex: 1;
-        min-width: 60px;
+        flex: 1 1 calc(50% - 8px);
+        min-width: 80px;
+        font-size: 0.85rem;
     }
 
     .meal-items {
         grid-template-columns: 1fr;
+        gap: 1rem;
     }
 
     .result-title {
-        font-size: 22px;
+        font-size: 20px;
     }
 
     .result-title::before,
     .result-title::after {
-        width: 40px;
+        width: 30px;
     }
 
     .result-title::before {
-        left: -50px;
+        left: -40px;
     }
 
     .result-title::after {
-        right: -50px;
+        right: -40px;
+    }
+    
+    .result-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+    
+    .format-selector {
+        width: 100%;
+    }
+    
+    .download-button {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .meal-planner-container {
+        padding: 0 0.75rem;
+    }
+    
+    header {
+        padding: 1.5rem 0.75rem;
+    }
+    
+    .logo {
+        font-size: 1.5rem;
+        margin-bottom: 0.75rem;
+    }
+    
+    .tagline {
+        font-size: 0.9rem;
+        padding: 0 0.5rem;
+    }
+    
+    .step-content {
+        padding: 0 0.75rem;
+    }
+    
+    .page-introduction {
+        padding: 12px 10px;
+        margin-bottom: 16px;
+    }
+    
+    .intro-features-title {
+        font-size: 1.2rem;
+        margin-bottom: 12px;
+    }
+    
+    .feature-item {
+        padding: 12px;
+    }
+    
+    .feature-icon {
+        margin-bottom: 8px;
+    }
+    
+    .feature-image {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .feature-title {
+        font-size: 0.95rem;
+        margin-bottom: 6px;
+    }
+    
+    .feature-desc {
+        font-size: 0.8rem;
+    }
+
+    .form-section,
+    .day-card {
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border-radius: 12px;
+    }
+    
+    .section-header {
+        margin-bottom: 1rem;
+    }
+
+    .section-title {
+        font-size: 16px;
+    }
+    
+    .section-subtitle {
+        font-size: 0.85rem;
+    }
+    
+    .custom-form :deep(.el-form-item__label) {
+        font-size: 13px;
+        padding-bottom: 6px;
+    }
+    
+    .custom-form :deep(.el-input__wrapper),
+    .custom-form :deep(.el-select__wrapper) {
+        padding: 8px 12px;
+    }
+    
+    .custom-form :deep(.el-input__inner),
+    .custom-form :deep(.el-select__placeholder) {
+        font-size: 14px;
+    }
+
+    .day-header,
+    .meal-header {
+        gap: 0.625rem;
+    }
+
+    .stat-item {
+        flex: 1 1 100%;
+        min-width: 100%;
+        font-size: 0.8rem;
+        padding: 0.5rem;
+    }
+
+    .result-title {
+        font-size: 18px;
+    }
+
+    .result-title::before,
+    .result-title::after {
+        width: 20px;
+    }
+
+    .result-title::before {
+        left: -30px;
+    }
+
+    .result-title::after {
+        right: -30px;
+    }
+    
+    .meal-item-card {
+        padding: 0.875rem;
+    }
+    
+    .meal-item-title {
+        font-size: 0.95rem;
+    }
+    
+    .meal-item-nutrients {
+        font-size: 0.8rem;
     }
 }
 /* 下载按钮和格式选择器样式 */
@@ -782,14 +1100,7 @@
     background-color: #409eff;
     color: white;
 }
-/* 基础样式 */
-.meal-planner-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 30px;
-    background-color: #f9fafc;
-    min-height: 100vh;
-}
+
 
 /* 步骤导航样式 */
 .steps-container {
@@ -1019,6 +1330,19 @@
 }
 
 /* 卡路里范围样式 */
+/* 卡路里范围容器 - 优化设计 */
+.calorie-range-container {
+    padding: 20px 0;
+}
+
+.calorie-card {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%);
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
 .calorie-range-container {
     padding: 20px;
     background-color: #f9fafb;
@@ -1027,38 +1351,138 @@
 
 .calorie-input-group {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    margin-bottom: 16px;
+    gap: 20px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+
+.calorie-input-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 180px;
+    max-width: 250px;
+}
+
+.calorie-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #475569;
+    margin-bottom: 4px;
 }
 
 .custom-input-number {
-    width: 120px;
-    height: 40px;
+    width: 100%;
     border-radius: 8px;
     border-color: #e5e7eb;
 }
 
+.custom-input-number :deep(.el-input__inner) {
+    height: 48px;
+    font-size: 16px;
+    font-weight: 500;
+    text-align: center;
+}
+
+.calorie-unit {
+    font-size: 14px;
+    color: #64748b;
+    margin-top: 4px;
+    text-align: center;
+}
+
+.range-separator-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 24px;
+}
+
 .range-separator {
-    margin: 0 16px;
-    font-size: 18px;
-    color: #9ca3af;
+    font-size: 24px;
+    font-weight: 600;
+    color: #64748b;
+    margin: 0 8px;
+}
+
+.calorie-info-section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid #e2e8f0;
 }
 
 .calorie-tip {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    color: #6b7280;
-    background-color: #f0fdf4;
-    padding: 10px;
-    border-radius: 8px;
+    align-items: flex-start;
+    gap: 12px;
+    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    padding: 16px 20px;
+    border-radius: 12px;
+    border-left: 4px solid #00a876;
 }
 
 .calorie-tip i {
-    margin-right: 8px;
+    font-size: 20px;
     color: #00a876;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.tip-content {
+    flex: 1;
+}
+
+.tip-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #166534;
+    margin-bottom: 4px;
+}
+
+.tip-value {
+    font-size: 14px;
+    color: #15803d;
+    line-height: 1.5;
+}
+
+.tip-value strong {
+    color: #00a876;
+    font-weight: 700;
+}
+
+.calorie-quick-set {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 16px;
+    background: #f8fafc;
+    border-radius: 12px;
+}
+
+.quick-set-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.calorie-quick-set .el-button {
+    border-radius: 8px;
+    font-size: 13px;
+    padding: 8px 16px;
+    transition: all 0.3s ease;
+}
+
+.calorie-quick-set .el-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 /* 结果展示区域样式优化 */

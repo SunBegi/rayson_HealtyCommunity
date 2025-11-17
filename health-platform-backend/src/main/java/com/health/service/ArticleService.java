@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ArticleService {
-    private static final String DEFAULT_COVER_IMAGE = "http://localhost:8080/upload/article_2.png";
+    private static final String DEFAULT_COVER_IMAGE = "/files/article_2.png";
     @Autowired
     private ArticleRepository articleRepository;
     @Autowired
@@ -553,7 +553,8 @@ public class ArticleService {
 
         // 设置当前用户的互动状态
         if (nickname != null) {
-            User currentUser = userRepository.findByNickname(nickname)
+            // 修复：控制层传入的是登录用户名（手机号），因此应按 phone 查询
+            User currentUser = userRepository.findByPhone(nickname)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
             dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
@@ -851,8 +852,9 @@ public class ArticleService {
         AuthorDTO dto = new AuthorDTO();
         dto.setId(user.getId());
         dto.setNickname(user.getNickname());
-        dto.setAvatar(user.getAvatar()); // 假设有头像字段
-        // 你可以根据需要添加更多字段
+        dto.setAvatar(user.getAvatar());
+        dto.setFollowerCount(user.getFollowerCount()); // 添加粉丝数
+        dto.setFollowingCount(user.getFollowingCount()); // 添加关注数
         return dto;
     }
 
@@ -922,12 +924,21 @@ public class ArticleService {
         dto.setCollection(article.getCollection());
         dto.setViewCount(article.getViewCount());
         // 设置当前用户的互动状态
-        if (article.getAuthor().getNickname() != null) {
-            User currentUser = userRepository.findByNickname(article.getAuthor().getNickname())
-                    .orElseThrow(() -> new RuntimeException("用户不存在"));
-            dto.setIsLiked(likeRepository.existsByArticleIdAndUserId(articleId, userId));
-            dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
-            dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
+        if (userId != null) {
+            User currentUser = userRepository.findById(userId).orElse(null);
+            if (currentUser != null) {
+                dto.setIsLiked(likeRepository.existsByArticleIdAndUserId(articleId, userId));
+                dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
+                dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
+            } else {
+                dto.setIsLiked(false);
+                dto.setIsFollowed(false);
+                dto.setIsCollected(false);
+            }
+        } else {
+            dto.setIsLiked(false);
+            dto.setIsFollowed(false);
+            dto.setIsCollected(false);
         }
         return dto;
     }
@@ -1014,12 +1025,13 @@ public class ArticleService {
      * @param sortField 排序字段
      * @param sortDirection 排序方向
      * @param tagName 标签名称（可选）
+     * @param userId 当前用户ID（可选，用于设置互动状态）
      * @return 文章分页结果
      */
     public PageResult<ArticleDTO> getArticlesByTag(
             int pageNum, int pageSize,
             String sortField, String sortDirection,
-            String tagName) {
+            String tagName, Long userId) {
 
         Sort sort = Sort.by(sortDirection.equals("asc") ? Sort.Direction.ASC : Sort.Direction.DESC, sortField);
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
@@ -1027,7 +1039,7 @@ public class ArticleService {
         Page<Articles> articlesPage = articleRepository.findArticlesByTag(tagName, pageable);
 
         return PageUtils.toPageResult(articlesPage.map(article -> {
-            return convertToDTO(article, article.getId(), article.getAuthor().getId());
+            return convertToDTO(article, article.getId(), userId);
         }), pageNum);
     }
 
@@ -1187,10 +1199,16 @@ public class ArticleService {
      * @param articleId
      * @return
      */
+    @Transactional
     public ArticleDTO getArticlesById(Long articleId) {
         // 从仓库获取文章实体（带关联数据），不存在则抛异常
         Articles article = articleRepository.findArticleWithDetailsById(articleId)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
+        
+        // 增加阅读量
+        article.setViewCount(article.getViewCount() + 1);
+        articleRepository.save(article);
+        
         // 调用已有的转换方法，将实体转为 DTO
         return convertToDTO(article, article.getId(), article.getAuthor().getId());
     }

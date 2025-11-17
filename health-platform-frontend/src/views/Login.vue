@@ -29,6 +29,7 @@
                 show-password
                 placeholder="请输入密码"
                 class="custom-input"
+                @keyup.enter="login"
             >
               <template #prefix>
                 <el-icon class="input-icon"><Lock /></el-icon>
@@ -56,6 +57,7 @@
                   size="large"
                   placeholder="请输入验证码"
                   class="captcha-input"
+                  @keyup.enter="login"
               >
                 <template #prefix>
                   <el-icon class="input-icon"><Picture /></el-icon>
@@ -84,25 +86,21 @@
               size="large"
               class="face-login-btn"
           >
-            👤人脸识别登录
+            人脸识别登录
           </el-button>
 
-          <!-- 新增：人脸注册按钮 -->
+<!--          &lt;!&ndash; 新增：人脸注册按钮 &ndash;&gt;
           <el-button
               @click="showFaceRegisterDialog"
               size="large"
               class="face-register-btn"
           >
-            📝人脸注册
-          </el-button>
+            人脸注册
+          </el-button>-->
 
           <div class="register-link">
             还没有账号？
             <el-link type="primary" @click="toRegister" class="link-text">立即注册 </el-link>
-          </div>
-          <div class="register-link">
-            还没有面部识别？
-            <el-link type="primary" @click="toUserCenter" class="link-text">立即注册 </el-link>
           </div>
         </el-form>
       </div>
@@ -384,8 +382,39 @@ const toUserCenter = (phone ,password) => {
 const videoRef = ref(null);
 const canvasRef = ref(null);
 
+// 检查用户是否已注册人脸
+const checkFaceRegistrationStatus = async (phone) => {
+  try {
+    if (!phone) {
+      return false;
+    }
+
+    const response = await axios.get('/api/face/isFace', {
+      params: { phone: phone }
+    });
+
+    console.log('人脸注册状态查询结果：', response);
+    return response.code === '200';
+  } catch (error) {
+    console.error('检查人脸注册状态失败:', error);
+    return false;
+  }
+};
+
 // 显示人脸识别登录对话框
 const showFaceLoginDialog = async () => {
+  // 首先检查当前输入的手机号是否已注册人脸
+  if (data.form.phone) {
+    const hasFace = await checkFaceRegistrationStatus(data.form.phone);
+    if (!hasFace) {
+      ElMessage.warning('该手机号尚未注册人脸，请先进行人脸注册');
+      return;
+    }
+  } else {
+    ElMessage.warning('请先输入手机号');
+    return;
+  }
+
   data.faceLoginVisible = true;
   try {
     data.stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -399,9 +428,21 @@ const showFaceLoginDialog = async () => {
 };
 
 // 显示人脸注册验证对话框
-const showFaceRegisterDialog = () => {
-  // 重置表单数据
-  registerForm.phone = '';
+const showFaceRegisterDialog = async () => {
+  // 如果已经输入了手机号，先检查是否已注册人脸
+  if (data.form.phone) {
+    const hasFace = await checkFaceRegistrationStatus(data.form.phone);
+    if (hasFace) {
+      ElMessage.info('该手机号已注册人脸，可以直接使用人脸识别登录');
+      return;
+    }
+    // 如果未注册，预填手机号
+    registerForm.phone = data.form.phone;
+  } else {
+    // 重置表单数据
+    registerForm.phone = '';
+  }
+
   registerForm.password = '';
   registerForm.code = '';
   refreshRegisterCaptcha();
@@ -581,17 +622,75 @@ onMounted(refreshCaptcha);
 }
 
 @media (max-width: 768px) {
+  .login-container {
+    padding: 20px 16px;
+    min-height: calc(100vh - 80px);
+  }
+  
   .login-box {
-    width: 90%;
-    padding: 0 15px;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
   }
 
   .form-wrapper {
-    padding: 20px 10px;
+    padding: 24px 16px;
   }
 
   .form-title {
+    font-size: 22px;
+    margin-bottom: 24px;
+  }
+  
+  .custom-input {
+    :deep(.el-input__wrapper) {
+      padding: 12px 14px;
+    }
+  }
+  
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+  }
+  
+  .captcha-wrapper {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .captcha-img {
+    width: 100%;
+    height: 44px;
+    object-fit: cover;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-container {
+    padding: 16px 12px;
+  }
+  
+  .form-wrapper {
+    padding: 20px 12px;
+  }
+  
+  .form-title {
     font-size: 20px;
+    margin-bottom: 20px;
+  }
+  
+  .custom-input {
+    :deep(.el-input__wrapper) {
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+  }
+  
+  .submit-btn {
+    padding: 12px;
+    font-size: 15px;
   }
 }
 /*验证码样式*/

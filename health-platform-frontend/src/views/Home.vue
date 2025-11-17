@@ -17,12 +17,12 @@
       <div class="home-hero-content container">
         <div class="home-hero-text" ref="heroText">
           <h1 class="home-hero-title">
-            健康生活<br>
-            <span class="home-accent-text">智慧</span>社区
+            智慧健康社区<br>
+            <span class="home-accent-text">Smart Health Community</span>
           </h1>
           <p class="home-hero-subtitle">
-            探索专业健康知识，<br>
-            开启个性化健康生活方式
+            探索专业健康知识，开启个性化健康生活方式<br>
+            <span class="home-subtitle-en">Explore Professional Health Knowledge, Start Your Personalized Health Journey</span>
           </p>
           <div class="home-hero-cta">
             <button class="home-btn-primary" @click="goToLogin">立即体验</button>
@@ -102,6 +102,35 @@
             </div>
           </div>
 
+          <!-- 营养分析 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="6">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+               
+                <svg style="width: 70px" t="1761736704534" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="10033" width="256" height="256"><path d="M0 0h1024v1024H0z" fill="#FFFFFF" fill-opacity="0" p-id="10034"></path><path d="M512 512m-455.111111 0a455.111111 455.111111 0 1 0 910.222222 0 455.111111 455.111111 0 1 0-910.222222 0Z" fill="#0AC9AA" p-id="10035"></path><path d="M369.777778 483.555556m28.444444 0l227.555556 0q28.444444 0 28.444444 28.444444l0 0q0 28.444444-28.444444 28.444444l-227.555556 0q-28.444444 0-28.444444-28.444444l0 0q0-28.444444 28.444444-28.444444Z" fill="#FFFFFF" p-id="10036"></path><path d="M540.444444 369.777778m0 28.444444l0 227.555556q0 28.444444-28.444444 28.444444l0 0q-28.444444 0-28.444444-28.444444l0-227.555556q0-28.444444 28.444444-28.444444l0 0q28.444444 0 28.444444 28.444444Z" fill="#FFFFFF" p-id="10037"></path><path d="M227.555556 256m28.444444 0l56.888889 0q28.444444 0 28.444444 28.444444l0 0q0 28.444444-28.444444 28.444445l-56.888889 0q-28.444444 0-28.444444-28.444445l0 0q0-28.444444 28.444444-28.444444Z" fill="#FFFFFF" p-id="10038"></path><path d="M682.666667 711.111111m28.444444 0l56.888889 0q28.444444 0 28.444444 28.444445l0 0q0 28.444444-28.444444 28.444444l-56.888889 0q-28.444444 0-28.444444-28.444444l0 0q0-28.444444 28.444444-28.444445Z" fill="#FFFFFF" p-id="10039"></path><path d="M227.555556 256m28.444444 0l0 0q28.444444 0 28.444444 28.444444l0 56.888889q0 28.444444-28.444444 28.444445l0 0q-28.444444 0-28.444444-28.444445l0-56.888889q0-28.444444 28.444444-28.444444Z" fill="#FFFFFF" p-id="10040"></path><path d="M739.555556 654.222222m28.444444 0l0 0q28.444444 0 28.444444 28.444445l0 56.888889q0 28.444444-28.444444 28.444444l0 0q-28.444444 0-28.444444-28.444444l0-56.888889q0-28.444444 28.444444-28.444445Z" fill="#FFFFFF" p-id="10041"></path></svg>
+              </div>
+              <h3 class="home-feature-title">健康数据管理</h3>
+              <p class="home-feature-description">全方位记录和管理您的健康数据</p>
+              <button class="home-btn-feature" @click="goFoodAnalyzer">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 营养分析 -->
+          <div class="home-feature-card" v-show="showFeatures" data-index="6">
+            <div class="home-card-inner">
+              <div class="home-feature-icon">
+                <img src="@/assets/picture/icon/营养早餐.png" style="width: 70px" />
+              </div>
+              <h3 class="home-feature-title">营养分析</h3>
+              <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
+              <button class="home-btn-feature" @click="goFoodAnalyzer">
+                查看更多 <i class="el-icon-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
           <!-- 健康运动 -->
           <div class="home-feature-card" v-show="showFeatures" data-index="5">
             <div class="home-card-inner">
@@ -130,94 +159,104 @@
             </div>
           </div>
 
-          <!-- 营养分析 -->
-          <div class="home-feature-card" v-show="showFeatures" data-index="6">
-            <div class="home-card-inner">
-              <div class="home-feature-icon">
-                <img src="@/assets/picture/icon/营养早餐.png" style="width: 70px" />
-              </div>
-              <h3 class="home-feature-title">营养分析</h3>
-              <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
-              <button class="home-btn-feature" @click="goFoodAnalyzer">
-                查看更多 <i class="el-icon-arrow-right"></i>
-              </button>
-            </div>
-          </div>
+
+
         </div>
       </div>
     </section>
 
     <!-- 页脚 -->
     <footer class="home-footer">
+      <div class="home-footer-wave"></div>
       <div class="home-footer-container">
         <div class="home-footer-content">
-          <div class="home-footer-logo">
-            <img src="@/assets/picture/logo/logo.png" alt="健康生活智慧社区">
-            <p class="home-footer-slogan">探索健康知识，开启美好生活</p>
+          <!-- Logo和品牌信息 -->
+          <div class="home-footer-brand">
+            <div class="home-footer-logo-wrapper">
+              <img src="@/assets/picture/logo/logo.png" alt="健康生活智慧社区" class="home-footer-logo-img">
+            </div>
+            <h3 class="home-footer-brand-title">智慧健康社区 <span class="footer-title-en">Smart Health Community</span></h3>
+            <p class="home-footer-slogan">探索专业健康知识，开启个性化健康生活方式<br><span class="footer-slogan-en">Explore Professional Health Knowledge, Start Your Personalized Health Journey</span></p>
           </div>
 
+          <!-- 快速链接 -->
           <div class="home-footer-links">
             <div class="home-footer-col">
-              <h4 class="home-footer-title">关于我们</h4>
+              <h4 class="home-footer-title">
+                <span class="home-footer-title-icon">📋</span>
+                快速导航
+              </h4>
               <ul>
-                <li><a href="#">公司介绍</a></li>
-                <li><a href="#">团队成员</a></li>
-                <li><a href="#">加入我们</a></li>
-                <li><a href="#">联系方式</a></li>
+                <li><router-link to="/healthKnowledge">健康科普</router-link></li>
+                <li><router-link to="/community">社区动态</router-link></li>
+                <li><router-link to="/mealPlanner">膳食计划</router-link></li>
+                <li><router-link to="/foodAnalyzer">营养分析</router-link></li>
               </ul>
             </div>
 
             <div class="home-footer-col">
-              <h4 class="home-footer-title">服务项目</h4>
+              <h4 class="home-footer-title">
+                <span class="home-footer-title-icon">💡</span>
+                关于我们
+              </h4>
               <ul>
-                <li><a href="#">健康科普</a></li>
-                <li><a href="#">社区动态</a></li>
-                <li><a href="#">在线问答</a></li>
-                <li><a href="#">膳食计划</a></li>
+                <li><router-link to="/about">团队介绍</router-link></li>
+                <li><router-link to="/feedback">用户反馈</router-link></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('加入我们功能即将上线')">加入我们</a></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('联系方式：400-123-4567')">联系方式</a></li>
               </ul>
             </div>
 
             <div class="home-footer-col">
-              <h4 class="home-footer-title">帮助中心</h4>
+              <h4 class="home-footer-title">
+                <span class="home-footer-title-icon">❓</span>
+                帮助中心
+              </h4>
               <ul>
-                <li><a href="#">常见问题</a></li>
-                <li><a href="#">使用指南</a></li>
-                <li><a href="#">隐私政策</a></li>
-                <li><a href="#">用户协议</a></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('常见问题功能即将上线')">常见问题</a></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('使用指南功能即将上线')">使用指南</a></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('隐私政策功能即将上线')">隐私政策</a></li>
+                <li><a href="javascript:void(0)" @click.prevent="ElMessage.info('用户协议功能即将上线')">用户协议</a></li>
               </ul>
             </div>
 
             <div class="home-footer-col">
-              <h4 class="home-footer-title">关注我们</h4>
-              <div class="home-social-links">
-                <a href="#" class="home-social-icon">
-                  <i class="el-icon-weibo"></i>
-                </a>
-                <a href="#" class="home-social-icon">
-                  <i class="el-icon-wechat"></i>
-                </a>
-                <a href="#" class="home-social-icon">
-                  <i class="el-icon-qq"></i>
-                </a>
-                <a href="#" class="home-social-icon">
-                  <i class="el-icon-instagram"></i>
-                </a>
+              <h4 class="home-footer-title">
+                <span class="home-footer-title-icon">📞</span>
+                联系我们
+              </h4>
+              <div class="home-footer-contact-info">
+                <div class="home-contact-item">
+                  <i class="el-icon-message"></i>
+                  <span>邮箱：healthycommunity@163.com</span>
+                </div>
+                <div class="home-contact-item">
+                  <i class="el-icon-location"></i>
+                  <span>地址：广东省广州市天河区天河路123号健康大厦18层</span>
+                </div>
               </div>
-              <p class="home-footer-contact">客服热线：400-123-4567</p>
             </div>
           </div>
         </div>
 
+        <!-- 底部版权 -->
         <div class="home-footer-bottom">
-          <p class="home-copyright">© 2025 健康生活智慧社区 版权所有</p>
-          <div class="home-footer-nav">
-            <a href="#">隐私政策</a>
-            <a href="#">用户协议</a>
-            <a href="#">网站地图</a>
+          <div class="home-footer-bottom-content">
+            <p class="home-copyright">© 2025 健康生活智慧社区 版权所有 | 专注于您的健康生活</p>
+            <div class="home-footer-nav">
+              <router-link to="/about">关于我们</router-link>
+              <span class="home-footer-divider">|</span>
+              <a href="javascript:void(0)" @click.prevent="ElMessage.info('隐私政策功能即将上线')">隐私政策</a>
+              <span class="home-footer-divider">|</span>
+              <a href="javascript:void(0)" @click.prevent="ElMessage.info('用户协议功能即将上线')">用户协议</a>
+            </div>
           </div>
         </div>
       </div>
     </footer>
+
+    <!-- 登录注册对话框 -->
+    <LoginRegisterDialog v-model:visible="showLoginDialog" :initial-tab="'login'" />
   </div>
 </template>
 
@@ -227,6 +266,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { debounce } from 'lodash-es';
 import Header from "@/components/Header.vue";
+import LoginRegisterDialog from "@/components/LoginRegisterDialog.vue";
 
 // 获取路由实例
 const router = useRouter();
@@ -236,15 +276,7 @@ const featuresSection = ref(null);
 
 // 显示状态
 const showFeatures = ref(false);
-
-
-watch(() => router.path, () => {
-  // 重置组件状态
-  showFeatures.value = false;
-  nextTick(() => {
-    handleScroll(); // 重新触发滚动事件，更新动画状态
-  });
-});
+const showLoginDialog = ref(false);
 
 // 导航方法
 const goToHealthKnowledge = () => router.push('/healthKnowledge');
@@ -262,15 +294,11 @@ const goToLogin = () => {
   const isAuthenticated = !!sessionStorage.getItem('token');
 
   if (isAuthenticated) {
-    // 用户已登录，提示或跳转到其他页面
-    ElMessage.info('您已登录，正在前往首页...');
+    // 用户已登录，直接跳转到健康科普页面
+    router.push('/healthKnowledge');
   } else {
-    // 用户未登录，跳转到登录页
-    router.push({ name: 'Login' })
-        .catch(err => {
-          console.error('路由导航错误:', err);
-          alert('导航失败: ' + err.message);
-        });
+    // 用户未登录，打开登录注册对话框
+    showLoginDialog.value = true;
   }
 };
 
@@ -450,7 +478,7 @@ const createParticles = (container, count) => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.4), rgba(0,0,0,0.7));
+
 }
 
 .home-bg-shapes {
@@ -506,8 +534,8 @@ const createParticles = (container, count) => {
 }
 
 .home-hero-title {
-  font-size: clamp(2.5rem, 8vw, 5rem);
-  font-weight: 900;
+  font-size: clamp(1.5rem, 4vw, 5rem);
+  font-weight: 600;
   margin-bottom: 2rem;
   color: white;
   line-height: 1.2;
@@ -522,6 +550,14 @@ const createParticles = (container, count) => {
   margin-bottom: 3rem;
   color: rgba(255, 255, 255, 0.9);
   line-height: 1.6;
+
+  .home-subtitle-en {
+    display: block;
+    font-size: clamp(0.9rem, 2vw, 1.2rem);
+    margin-top: 0.5rem;
+    opacity: 0.85;
+    font-weight: 400;
+  }
 }
 
 .home-hero-cta {
@@ -753,127 +789,259 @@ const createParticles = (container, count) => {
 
 /* 页脚 */
 .home-footer {
-  background: #333;
-  color: white;
-  padding: 6rem 0 3rem;
-  margin-top: 3rem;
+  position: relative;
+  background: linear-gradient(135deg, rgba(220, 252, 231, 0.95) 0%, rgba(187, 247, 208, 0.95) 100%);
+  color: #1e293b;
+  padding: 0;
+  margin-top: 5rem;
+  overflow: hidden;
+  border-top: 2px solid rgba(16, 185, 129, 0.3);
+  box-shadow: 0 -4px 20px rgba(16, 185, 129, 0.15);
+}
+
+.home-footer-wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 80px;
+  background: linear-gradient(to bottom, rgba(249,249,249,1) 0%, rgba(249,249,249,0) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
 }
 
 .home-footer-container {
-  max-width: 1280px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 5rem 2rem 2rem;
+  position: relative;
+  z-index: 1;
 }
 
 .home-footer-content {
+  display: grid;
+  grid-template-columns: 1.2fr 2.8fr;
+  gap: 4rem;
+  margin-bottom: 3rem;
+}
+
+/* 品牌区域 */
+.home-footer-brand {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-bottom: 4rem;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
-.home-footer-logo {
-  max-width: 300px;
+.home-footer-logo-wrapper {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.15) 0%, rgba(139, 195, 74, 0.15) 100%);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.2);
+  transition: transform 0.3s ease;
+  border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
-.home-footer-logo img {
-  height: 50px;
-  margin-bottom: 1.5rem;
+.home-footer-logo-wrapper:hover {
+  transform: translateY(-5px) scale(1.05);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
+}
+
+.home-footer-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.home-footer-brand-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin: 0;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+
+  .footer-title-en {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 400;
+    margin-top: 0.3rem;
+    opacity: 0.7;
+    -webkit-text-fill-color: #64748b;
+  }
 }
 
 .home-footer-slogan {
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.6;
+  color: #64748b;
+  line-height: 1.8;
+  font-size: 0.95rem;
+  margin: 0;
+
+  .footer-slogan-en {
+    display: block;
+    font-size: 0.8rem;
+    margin-top: 0.4rem;
+    opacity: 0.7;
+  }
 }
 
+/* 链接区域 */
 .home-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.5rem;
 }
 
 .home-footer-col {
-  min-width: 200px;
+  display: flex;
+  flex-direction: column;
 }
 
 .home-footer-title {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 600;
   margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #10b981;
+}
+
+.home-footer-title-icon {
+  font-size: 1.2rem;
 }
 
 .home-footer-links ul {
   list-style: none;
   padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
 }
 
 .home-footer-links li {
-  margin-bottom: 1rem;
+  margin: 0;
 }
 
 .home-footer-links a {
-  color: rgba(255, 255, 255, 0.7);
+  color: #475569;
   text-decoration: none;
+  transition: all 0.3s ease;
+  font-size: 0.95rem;
+  display: inline-block;
+  position: relative;
+  padding-left: 0;
+}
+
+.home-footer-links a::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  background: #10b981;
+  border-radius: 50%;
+  opacity: 0;
   transition: all 0.3s ease;
 }
 
 .home-footer-links a:hover {
-  color: white;
-  text-decoration: underline;
+  color: #10b981;
+  padding-left: 16px;
+  transform: translateX(4px);
 }
 
-.home-social-links {
+.home-footer-links a:hover::before {
+  opacity: 1;
+  left: 0;
+}
+
+/* 联系信息 */
+.home-footer-contact-info {
   display: flex;
+  flex-direction: column;
   gap: 1rem;
-  margin-bottom: 1.5rem;
 }
 
-.home-social-icon {
-  width: 40px;
-  height: 40px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 50%;
+.home-contact-item {
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: white;
+  gap: 10px;
+  color: #475569;
+  font-size: 0.9rem;
   transition: all 0.3s ease;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.6);
 }
 
-.home-social-icon:hover {
-  background: #4CAF50;
+.home-contact-item i {
+  font-size: 18px;
+  color: #10b981;
+  width: 20px;
+  text-align: center;
 }
 
-.home-footer-contact {
-  color: rgba(255, 255, 255, 0.7);
+.home-contact-item:hover {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.9);
+  transform: translateX(5px);
 }
 
+.home-contact-item:hover i {
+  transform: scale(1.2);
+}
+
+/* 底部版权 */
 .home-footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 2px solid rgba(16, 185, 129, 0.2);
   padding-top: 2rem;
+  margin-top: 2rem;
+}
+
+.home-footer-bottom-content {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
 }
 
 .home-copyright {
-  color: rgba(255, 255, 255, 0.5);
+  color: #64748b;
+  font-size: 0.9rem;
+  margin: 0;
 }
 
 .home-footer-nav {
   display: flex;
-  gap: 1.5rem;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .home-footer-nav a {
-  color: rgba(255, 255, 255, 0.5);
+  color: #64748b;
   text-decoration: none;
   transition: all 0.3s ease;
+  font-size: 0.9rem;
 }
 
 .home-footer-nav a:hover {
-  color: white;
+  color: #10b981;
+  transform: translateY(-2px);
+}
+
+.home-footer-divider {
+  color: rgba(100, 116, 139, 0.5);
+  font-size: 0.9rem;
 }
 
 /* 响应式设计 */
@@ -892,45 +1060,314 @@ const createParticles = (container, count) => {
 }
 
 @media (max-width: 768px) {
-  .section-title {
-    font-size: 2rem;
+  .home-container {
+    min-height: auto;
+  }
+
+  .home-hero-section {
+    min-height: 70vh;
+    padding: 2rem 0;
+  }
+
+  .home-hero-content {
+    padding: 0 16px;
+  }
+
+  .home-hero-title {
+    font-size: 2.2rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.3;
+  }
+
+  .home-hero-subtitle {
+    font-size: 1.1rem;
+    margin-bottom: 2rem;
+    line-height: 1.6;
   }
 
   .home-hero-cta {
     flex-direction: column;
-    gap: 1rem;
+    gap: 12px;
     align-items: center;
   }
 
   .home-btn-primary,
   .home-btn-secondary {
-    width: 80%;
+    width: 100%;
+    max-width: 280px;
+    padding: 14px 28px;
+    font-size: 16px;
+  }
+
+  .home-scroll-indicator {
+    bottom: 30px;
+    font-size: 1.5rem;
+  }
+
+  .home-features-section {
+    padding: 3rem 0;
+  }
+
+  .home-section-wrapper {
+    padding: 0 16px;
+  }
+
+  .section-header {
+    margin-bottom: 2.5rem;
+  }
+
+  .section-title {
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .section-subtitle {
+    font-size: 1rem;
+  }
+
+  .home-features-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding: 0;
+  }
+
+  .home-feature-card {
+    margin: 0;
+  }
+
+  .home-card-inner {
+    padding: 2rem 1.5rem;
+  }
+
+  .home-feature-icon {
+    width: 70px;
+    height: 70px;
+    margin-bottom: 1.5rem;
+  }
+
+  .home-feature-icon img {
+    width: 50px !important;
+    height: auto !important;
+  }
+
+  .home-feature-title {
+    font-size: 1.3rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .home-feature-description {
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.6;
+  }
+
+  .home-btn-feature {
+    padding: 10px 20px;
+    font-size: 15px;
+  }
+
+  .home-footer {
+    margin-top: 3rem;
+  }
+
+  .home-footer-container {
+    padding: 3rem 1.5rem 1.5rem;
   }
 
   .home-footer-content {
-    flex-direction: column;
-    gap: 3rem;
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
   }
 
-  .home-footer-bottom {
+  .home-footer-brand {
+    text-align: center;
+    align-items: center;
+  }
+
+  .home-footer-logo-wrapper {
+    width: 70px;
+    height: 70px;
+    margin: 0 auto;
+  }
+
+  .home-footer-brand-title {
+    font-size: 1.5rem;
+  }
+
+  .home-footer-slogan {
+    font-size: 0.9rem;
+  }
+
+  .home-footer-links {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .home-footer-title {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .home-footer-links a {
+    font-size: 0.9rem;
+    padding: 6px 0;
+  }
+
+  .home-contact-item {
+    font-size: 0.85rem;
+    padding: 10px 12px;
+  }
+
+  .home-footer-bottom-content {
     flex-direction: column;
     gap: 1rem;
     text-align: center;
   }
+
+  .home-copyright {
+    font-size: 0.85rem;
+  }
 }
 
-@media (max-width: 576px) {
+@media (max-width: 480px) {
+  .home-hero-section {
+    min-height: 60vh;
+    padding: 1.5rem 0;
+  }
+  
+  .home-hero-content {
+    padding: 0 12px;
+  }
+  
   .home-hero-title {
-    font-size: 2.5rem;
+    font-size: 1.8rem;
+    line-height: 1.2;
+    margin-bottom: 1rem;
   }
 
   .home-hero-subtitle {
-    font-size: 1.2rem;
+    font-size: 0.95rem;
+    margin-top: 0.75rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.5;
+  }
+  
+  .home-hero-cta {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 1.5rem;
+  }
+  
+  .home-btn-primary,
+  .home-btn-secondary {
+    width: 100%;
+    padding: 12px 20px;
+    font-size: 15px;
   }
 
+  .home-scroll-indicator {
+    bottom: 20px;
+    font-size: 1.3rem;
+  }
 
   .home-features-section {
-    padding: 5rem 0;
+    padding: 2.5rem 0;
+  }
+  
+  .home-section-wrapper {
+    padding: 0 12px;
+  }
+  
+  .section-header {
+    margin-bottom: 2rem;
+  }
+  
+  .section-title {
+    font-size: 1.6rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .section-subtitle {
+    font-size: 0.9rem;
+  }
+  
+  .home-features-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .home-card-inner {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .home-feature-icon {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 1.25rem;
+  }
+
+  .home-feature-icon img {
+    width: 45px !important;
+  }
+  
+  .home-feature-title {
+    font-size: 1.15rem;
+    margin-bottom: 0.625rem;
+  }
+  
+  .home-feature-description {
+    font-size: 0.875rem;
+    margin-bottom: 1.25rem;
+    line-height: 1.6;
+  }
+
+  .home-btn-feature {
+    padding: 8px 16px;
+    font-size: 14px;
+  }
+  
+  .home-footer-container {
+    padding: 2rem 1rem 1rem;
+  }
+
+  .home-footer-content {
+    gap: 2rem;
+  }
+
+  .home-footer-logo-wrapper {
+    width: 60px;
+    height: 60px;
+  }
+
+  .home-footer-brand-title {
+    font-size: 1.3rem;
+  }
+
+  .home-footer-slogan {
+    font-size: 0.85rem;
+  }
+  
+  .home-footer-links {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .home-footer-title {
+    font-size: 0.95rem;
+    margin-bottom: 0.875rem;
+  }
+
+  .home-footer-links a {
+    font-size: 0.85rem;
+  }
+
+  .home-contact-item {
+    font-size: 0.8rem;
+    padding: 8px 10px;
+  }
+
+  .home-copyright {
+    font-size: 0.8rem;
   }
 }
 .section-header .home-section-title {

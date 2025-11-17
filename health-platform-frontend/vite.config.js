@@ -1,5 +1,4 @@
 import { fileURLToPath, URL } from 'node:url'
-
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
@@ -7,29 +6,51 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import ElementPlus from 'unplugin-element-plus/vite'
-// https://vite.dev/config/
+
+// 引入Element Plus图标解析器
+import Icons from 'unplugin-icons/vite'
+import IconsResolver from 'unplugin-icons/resolver'
+
 export default defineConfig({
   define: {
-    'global': 'window', // 关键配置：将 global 指向 window 对象
+    'global': 'window',
   },
   plugins: [
     vue(),
     vueDevTools(),
-    ElementPlus({}),
+    ElementPlus({
+      // 解决图标样式问题
+      importStyle: 'scss',
+    }),
     AutoImport({
-      resolvers: [ElementPlusResolver()],
+      resolvers: [
+        ElementPlusResolver(),
+        // 自动导入图标组件
+        IconsResolver({
+          prefix: 'Icon',
+        }),
+      ],
       imports: ['vue', 'vue-router']
     }),
     Components({
-      resolvers: [ElementPlusResolver()],
+      resolvers: [
+        ElementPlusResolver(),
+        // 自动注册图标组件
+        IconsResolver({
+          enabledCollections: ['ep'], // 引入Element Plus官方图标库
+        }),
+      ],
+    }),
+    // 图标支持插件
+    Icons({
+      autoInstall: true,
     }),
   ],
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080', // 后端服务的地址
+        target: 'http://localhost:8080',
         changeOrigin: true,
-
       }
     }
   },
@@ -37,7 +58,6 @@ export default defineConfig({
     preprocessorOptions: {
       scss: {
         additionalData: `
-          @use "element-plus/theme-chalk/src/index.scss" as *;
           @use "@/assets/index.scss" as *;
         `
       },
@@ -49,4 +69,3 @@ export default defineConfig({
     },
   },
 })
-

@@ -5,9 +5,12 @@ import com.health.common.Result;
 import com.health.dto.LoginResponseDTO;
 import com.health.dto.UserDTO;
 import com.health.entity.User;
+import com.health.repository.UserRepository;
 import com.health.service.AuthService;
+import com.health.service.UserService;
 import com.health.utils.BaiduFaceUtil;
 import com.health.utils.JwtUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,14 +22,21 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/face")
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @Slf4j
 public class FaceController {
 
     @Autowired
-    private AuthService userService;
+    private AuthService authService;
+
+    @Autowired
+    private UserService userService;
 
     @Autowired
     private BaiduFaceUtil baiduFaceUtil;
+
+    @Autowired
+    private UserRepository userRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -53,7 +63,7 @@ public class FaceController {
                 return Result.error("未找到匹配的人脸信息");
             }
             // 根据用户名获取用户信息
-           User user = userService.searchUserPasswordByPhone(phone);
+           User user = authService.searchUserPasswordByPhone(phone);
             if (user == null) {
                 return Result.error("用户不存在");
             }
@@ -77,14 +87,13 @@ public class FaceController {
             String phone = params.get("phone");
             String password = params.get("password");
             String imageData = params.get("image");
-            log.info("收到的信息：" + phone + password + imageData);
+            log.info("收到人脸注册请求，手机号：{}", phone); // 不记录密码和图片数据，避免安全风险
             // 参数完整性检查
             if (phone == null || password == null || imageData == null) {
                 return Result.error("参数不完整");
             }
-            log.info("数据库里的密码：" + password );
             // 检查用户是否存在
-            User user = userService.searchUserPasswordByPhone(phone);
+            User user = authService.searchUserPasswordByPhone(phone);
             if (user == null) {
                 return Result.error("用户不存在");
             }
@@ -102,6 +111,12 @@ public class FaceController {
             );
 
             if (success) {
+                user.setIsFace(1);
+                // 持久化保存 is_face 字段
+                try {
+                    userService.findByPhone(user.getPhone()); // 确保依赖加载
+                } catch (Exception ignored) {}
+                userRepository.save(user);
                 return Result.success("人脸注册成功");
             } else {
                 return Result.error("人脸注册失败，请确保图片中包含清晰的人脸");
@@ -150,5 +165,24 @@ public class FaceController {
                 user.getFollowerCount(),
                 user.getCreatedAt()
         );
+    }
+
+    @Operation(summary = "查找用户是否注册人脸")
+    @GetMapping("/isFace")
+    public Result isFace(@RequestParam String phone){
+        try {
+            if (phone == null || phone.trim().isEmpty()) {
+                return Result.error("手机号不能为空");
+            }
+            boolean hasFace = userService.findIsFace(phone);
+
+            if (hasFace) {
+                return Result.success("用户已注册人脸");
+            } else {
+                return Result.error("用户未注册人脸");
+            }
+        } catch (Exception e) {
+            return Result.error("查询失败：" + e.getMessage());
+        }
     }
 } 

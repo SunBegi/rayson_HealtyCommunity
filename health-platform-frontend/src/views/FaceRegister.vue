@@ -230,10 +230,14 @@ const startFaceRegister = async () => {
       ElMessage.success('人脸注册成功');
       hasRegisteredFace.value = true;
       registerTime.value = new Date().toLocaleString();
-      localStorage.setItem('faceRegistered', 'true');
+
+      // 注册成功后重新检查状态，确保数据同步
+      await checkFaceRegistrationStatus();
 
       // 注册成功后返回登录界面
-      goBackToLogin();
+      setTimeout(() => {
+        goBackToLogin();
+      }, 1500);
     } else {
       ElMessage.error(response.message || '人脸注册失败');
     }
@@ -268,9 +272,8 @@ const showDeleteConfirm = () => {
 // 删除人脸注册信息
 const deleteFaceRegister = async () => {
   try {
-    const user = JSON.parse(localStorage.getItem('user'));
-    if (!user) {
-      ElMessage.error('用户信息不存在，请重新登录');
+    if (!phone.value) {
+      ElMessage.error('手机号信息不存在，请重新登录');
       return;
     }
 
@@ -279,7 +282,10 @@ const deleteFaceRegister = async () => {
     if (response.code === '200') {
       ElMessage.success('人脸信息删除成功');
       hasRegisteredFace.value = false;
-      localStorage.removeItem('faceRegistered');
+      registerTime.value = '';
+
+      // 删除成功后重新检查状态，确保数据同步
+      await checkFaceRegistrationStatus();
     } else {
       ElMessage.error(response.message || '删除失败');
     }
@@ -289,18 +295,62 @@ const deleteFaceRegister = async () => {
   }
 };
 
+// 检查人脸注册状态
+const checkFaceRegistrationStatus = async () => {
+  try {
+    const phoneNumber = phone.value;
+
+    if (!phoneNumber || typeof phoneNumber !== 'string') {
+      console.warn('手机号为空或格式错误，无法检查人脸注册状态', phoneNumber);
+      return;
+    }
+
+    console.log('正在检查人脸注册状态，手机号：', phoneNumber);
+
+    const response = await axios.get('/api/face/isFace', {
+      params: { phone: phoneNumber }
+    });
+
+    console.log('人脸注册状态查询结果：', response);
+
+    if (response.code === '200') {
+      // 用户已注册人脸
+      hasRegisteredFace.value = true;
+      registerTime.value = new Date().toLocaleString();
+      ElMessage.success('检测到您已注册人脸');
+    } else {
+      // 用户未注册人脸
+      hasRegisteredFace.value = false;
+      registerTime.value = '';
+      console.log('用户未注册人脸，可以进行注册');
+    }
+  } catch (error) {
+    console.error('检查人脸注册状态失败:', error);
+    // 发生错误时，默认为未注册状态，允许用户尝试注册
+    hasRegisteredFace.value = false;
+    registerTime.value = '';
+
+    if (error.response && error.response.status === 500) {
+      ElMessage.warning('无法确认人脸注册状态，请稍后重试');
+    } else {
+      ElMessage.error('检查人脸注册状态失败');
+    }
+  }
+};
+
 // 返回登录界面
 const goBackToLogin = () => {
   router.push('/login');
 };
 
-onMounted(() => {
-  // 检查是否已注册人脸
-  const faceRegistered = localStorage.getItem('faceRegistered');
-  if (faceRegistered === 'true') {
-    hasRegisteredFace.value = true;
-    registerTime.value = localStorage.getItem('faceRegisterTime') || '';
-  }
+onMounted(async () => {
+  // 添加调试信息
+  console.log('FaceRegister页面加载，路由参数：', route.query);
+  console.log('phone computed值：', phone.value);
+  console.log('phone类型：', typeof phone.value);
+
+  // 调用后端接口检查是否已注册人脸
+  await checkFaceRegistrationStatus();
 });
 
 onUnmounted(() => {

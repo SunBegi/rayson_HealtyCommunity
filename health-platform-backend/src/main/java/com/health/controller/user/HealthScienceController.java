@@ -4,7 +4,6 @@ import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.dto.KnowledgeCardDTO;
 import com.health.entity.Categories;
-import com.health.entity.KnowledgeCards;
 import com.health.entity.KnowledgeVideos;
 import com.health.service.CategoriesService;
 import com.health.service.KnowledgeCardsService;
@@ -20,10 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -37,7 +33,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @Tag(name = "健康科普区接口", description = "与健康科普区相关的操作接口")
-@RequestMapping("api/HealthScience")
+@RequestMapping("/api/HealthScience")
 @RequiredArgsConstructor
 public class HealthScienceController {
     @Autowired
@@ -52,15 +48,16 @@ public class HealthScienceController {
                     content = @Content(schema = @Schema(implementation = Page.class)))
     })
     @GetMapping("/getAllKnowledgeCards")
-    public ResponseEntity<Result> getAllKnowledgeCards(
+    public ResponseEntity<Result<PageResult<KnowledgeCardDTO>>> getAllKnowledgeCards(
             @RequestParam(defaultValue = "1") int categoryId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "6") int size,
+            @RequestParam(defaultValue = "6") int size,  // 修改默认值为6
             @RequestParam(defaultValue = "id") String sortField,
-            @RequestParam(defaultValue = "desc") String sortDirection
+            @RequestParam(defaultValue = "desc") String sortDirection,
+            @RequestParam(required = false) String searchKeyword
     ){
         PageResult<KnowledgeCardDTO> pageResult = knowledgeCardsService.getAllKnowledgeCards(
-                categoryId,page,size,sortField,sortDirection);
+                categoryId,page,size,sortField,sortDirection,searchKeyword);
         return ResponseEntity.ok(Result.success(pageResult));
     }
 
@@ -70,15 +67,16 @@ public class HealthScienceController {
                     content = @Content(schema = @Schema(implementation = Page.class)))
     })
     @GetMapping("/getAllKnowledgeVideos")
-    public ResponseEntity<Result> getAllKnowledgeVideos(
+    public ResponseEntity<Result<PageResult<KnowledgeVideos>>> getAllKnowledgeVideos(
             @RequestParam(defaultValue = "1") int categoryId,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "6") int size,
             @RequestParam(defaultValue = "id") String sortField,
-            @RequestParam(defaultValue = "desc") String sortDirection
+            @RequestParam(defaultValue = "desc") String sortDirection,
+            @RequestParam(required = false) String searchKeyword
     ){
         PageResult<KnowledgeVideos> pageResult = knowledgeVideosService.getAllKnowledgeVideos(
-                categoryId,page,size,sortField,sortDirection);
+                categoryId,page,size,sortField,sortDirection,searchKeyword);
         return ResponseEntity.ok(Result.success(pageResult));
     }
     @Operation(summary = "获取健康科普分类", description = "获取健康科普分类")
@@ -87,10 +85,28 @@ public class HealthScienceController {
                     content = @Content(schema = @Schema(implementation = Page.class)))
     })
     @GetMapping("/getAllCategories")
-    public ResponseEntity<Result> getAllCategories(
+    public ResponseEntity<Result<List<Categories>>> getAllCategories(
 
     ){
         List<Categories> list = categoriesService.getAllCategories();
         return ResponseEntity.ok(Result.success(list));
+    }
+    
+    /**
+     * 更新视频时长
+     */
+    @Operation(summary = "更新视频时长", description = "根据视频ID更新视频时长，自动识别并持久化到数据库")
+    @PutMapping("/updateVideoDuration/{videoId}")
+    public ResponseEntity<Result<KnowledgeVideos>> updateVideoDuration(
+            @PathVariable Long videoId,
+            @RequestParam String duration
+    ) {
+        try {
+            KnowledgeVideos video = knowledgeVideosService.updateVideoDuration(videoId, duration);
+            return ResponseEntity.ok(Result.success(video, "视频时长更新成功"));
+        } catch (Exception e) {
+            log.error("更新视频时长失败", e);
+            return ResponseEntity.ok(Result.error("更新视频时长失败: " + e.getMessage()));
+        }
     }
 }

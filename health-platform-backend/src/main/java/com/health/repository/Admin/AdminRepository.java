@@ -24,4 +24,6 @@ public interface AdminRepository extends JpaRepository<Admin, Long> {
 
     Admin searchUserPasswordByPhone(String keyword);
 
+    Optional<Admin> findByEmail(String email);
+
 }

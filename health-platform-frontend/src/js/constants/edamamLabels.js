@@ -19,15 +19,34 @@ export const edamamLabels = {
         { label: '不含小麦', value: 'Wheat-Free' }
     ],
 
-    // 饮食标签（diet）：中文展示，值为Edamam英文标识
+    // 饮食标签（diet）：中文展示，值为Edamam英文标识（注意：Meal Planner API要求全小写）
     diets: [
-        { label: '低脂', value: 'Low-Fat' },
-        { label: '高蛋白', value: 'High-Protein' },
-        { label: '低碳水', value: 'Low-Carb' },
-        { label: '素食', value: 'Vegetarian' },
-        { label: '纯素食', value: 'Vegan' },
-        { label: '无麸质', value: 'Gluten-Free' },
-        { label: '低钠', value: 'Low-Sodium' }
+        { label: '低脂', value: 'low-fat' },
+        { label: '高蛋白', value: 'high-protein' },
+        { label: '低碳水', value: 'low-carb' },
+        { label: '低钠', value: 'low-sodium' },
+        { label: '高纤维', value: 'high-fiber' },
+        { label: '均衡', value: 'balanced' }
+    ],
+
+    // 健康标签（health）：中文展示，值为Edamam英文标识
+    healthLabels: [
+        { label: '素食', value: 'vegetarian' },
+        { label: '纯素食', value: 'vegan' },
+        { label: '无麸质', value: 'gluten-free' },
+        { label: '无花生', value: 'peanut-free' },
+        { label: '无树坚果', value: 'tree-nut-free' },
+        { label: '无大豆', value: 'soy-free' },
+        { label: '无鱼', value: 'fish-free' },
+        { label: '无贝类', value: 'shellfish-free' },
+        { label: '无蛋', value: 'egg-free' },
+        { label: '无乳制品', value: 'dairy-free' },
+        { label: '无酒精', value: 'alcohol-free' },
+        { label: '无猪肉', value: 'pork-free' },
+        { label: '无红肉', value: 'red-meat-free' },
+        { label: '无加工肉', value: 'crustacean-free' },
+        { label: '无芝麻', value: 'sesame-free' },
+        { label: '无小麦', value: 'wheat-free' }
     ],
 
     // 营养素筛选（fit参数）：中文展示，值为Edamam营养代码，附带单位
@@ -58,39 +77,39 @@ export const edamamLabels = {
         { label: '维生素K', value: 'VITK1', unit: '微克' }
     ],
 
-    // 餐品类型（按餐段分）：中文展示，值为Edamam dish标识
+    // 餐品类型（按餐段分）：中文展示，值为Edamam dish标识（注意：API要求全小写）
     mealDishes: {
         breakfast: [
-            { label: '主菜', value: 'Main Course' },
-            { label: '饼干和饼干', value: 'Cookies & Biscuits' },
-            { label: '面包', value: 'Bread' },
-            { label: '谷物', value: 'Grain' },
-            { label: '饮料', value: 'Beverage' },
-            { label: '蛋', value: 'Egg' },
-            { label: '煎饼', value: 'Pancake' },
-            { label: '糕点', value: 'Pastry' },
-            { label: '馅饼和蛋挞', value: 'Pie & Tart' },
-            { label: '三明治', value: 'Sandwich' }
+            { label: '主菜', value: 'main course' },
+            { label: '饼干和饼干', value: 'cookies & biscuits' },
+            { label: '面包', value: 'bread' },
+            { label: '谷物', value: 'grain' },
+            { label: '饮料', value: 'beverage' },
+            { label: '蛋', value: 'egg' },
+            { label: '煎饼', value: 'pancake' },
+            { label: '糕点', value: 'pastry' },
+            { label: '馅饼和蛋挞', value: 'pie & tart' },
+            { label: '三明治', value: 'sandwich' }
         ],
         lunch: [
-            { label: '主菜', value: 'Main Course' },
-            { label: '沙拉', value: 'Salad' },
-            { label: '海鲜', value: 'Seafood' },
-            { label: '配菜', value: 'Side Dish' },
-            { label: '汤', value: 'Soup' },
-            { label: '披萨', value: 'Pizza' },
-            { label: '意大利面', value: 'Pasta' },
-            { label: '三明治', value: 'Sandwich' }
+            { label: '主菜', value: 'main course' },
+            { label: '沙拉', value: 'salad' },
+            { label: '海鲜', value: 'seafood' },
+            { label: '配菜', value: 'side dish' },
+            { label: '汤', value: 'soup' },
+            { label: '披萨', value: 'pizza' },
+            { label: '意大利面', value: 'pasta' },
+            { label: '三明治', value: 'sandwich' }
         ],
         dinner: [
-            { label: '主菜', value: 'Main Course' },
-            { label: '沙拉', value: 'Salad' },
-            { label: '海鲜', value: 'Seafood' },
-            { label: '配菜', value: 'Side Dish' },
-            { label: '汤', value: 'Soup' },
-            { label: '披萨', value: 'Pizza' },
-            { label: '意大利面', value: 'Pasta' },
-            { label: '三明治', value: 'Sandwich' }
+            { label: '主菜', value: 'main course' },
+            { label: '沙拉', value: 'salad' },
+            { label: '海鲜', value: 'seafood' },
+            { label: '配菜', value: 'side dish' },
+            { label: '汤', value: 'soup' },
+            { label: '披萨', value: 'pizza' },
+            { label: '意大利面', value: 'pasta' },
+            { label: '三明治', value: 'sandwich' }
         ]
     }
 };

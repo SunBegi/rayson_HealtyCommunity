@@ -258,18 +258,16 @@ public class ArticleController {
             @Parameter(description = "被关注用户 ID", required = true) @PathVariable Long folowingId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
     ) {
-
+            // 1) 获取当前登录用户
             User user = userRepository.findByPhone(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-            ArticleDTO updatedArticle = articleService.toggleAndGetArticle(user.getId(), folowingId,"FOLLOWER");
+            // 2) 直接切换关注状态（内部会使用消息队列异步处理加减粉丝数等）
+            articleService.toggleFollowUser(user.getId(), folowingId);
 
-            // 根据操作结果返回不同的状态码
-            if (updatedArticle != null) {
-                return ResponseEntity.ok(Result.success(updatedArticle,"操作成功"));
-            } else {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Result.error());
-            }
+            // 3) 这里不再尝试返回 ArticleDTO（之前会去查不存在的文章导致 500）
+            //    仅返回操作成功的通用结果，前端只需根据 success 做 UI 切换
+            return ResponseEntity.ok(Result.success("操作成功"));
     }
 
     /**
@@ -377,10 +375,17 @@ public class ArticleController {
         List<ArticleDTO> dtos = articles.stream().map(article -> {
             ArticleDTO dto = convertToDTO(article);
             if (username != null) {
-                User currentUser = userRepository.findByNickname(username)
+                // 修复：SecurityContext 中保存的是手机号，这里应按 phone 查询
+                User currentUser = userRepository.findByPhone(username)
                         .orElseThrow(() -> new RuntimeException("用户不存在"));
+                
+                // 添加调试日志
+                boolean isFollowed = followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor());
+                log.info("关注状态检查 - 当前用户ID: {}, 作者ID: {}, 是否已关注: {}", 
+                    currentUser.getId(), article.getAuthor().getId(), isFollowed);
+                
                 dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
-                dto.setIsFollowed(followRepository.existsByFollowerAndFollowing(currentUser, article.getAuthor()));
+                dto.setIsFollowed(isFollowed);
                 dto.setIsCollected(collectionRepository.existsByArticleAndUser(article, currentUser));
             } else {
                 dto.setIsLiked(false);
@@ -402,5 +407,24 @@ public class ArticleController {
      */
     private ArticleDTO convertToDTO(Articles article) {
         return ArticleConverter.toDTO(article);
+    }
+
+    /**
+     * 用户端：获取文章详情（包含当前用户的互动状态）
+     */
+    @Operation(summary = "获取单篇文章(用户端)", description = "根据文章 ID 获取文章详情，包含 isFollowed/isLiked/isCollected 等状态")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "成功获取文章详情",
+                    content = @Content(schema = @Schema(implementation = ArticleDTO.class))),
+            @ApiResponse(responseCode = "404", description = "文章不存在", content = @Content)
+    })
+    @GetMapping("/detail/{id}")
+    public ResponseEntity<Result> getArticleDetail(
+            @Parameter(description = "文章 ID", required = true) @PathVariable Long id,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        String userPhone = Optional.ofNullable(userDetails).map(UserDetails::getUsername).orElse(null);
+        ArticleDTO articleDTO = articleService.getArticleById(id, userPhone);
+        return ResponseEntity.ok(Result.success(articleDTO));
     }
 }

@@ -49,6 +49,7 @@
                 placeholder="确认密码"
 
                 class="custom-input"
+                @keyup.enter="register"
             >
               <template #prefix>
                 <el-icon class="input-icon"><Lock /></el-icon>
@@ -65,6 +66,7 @@
                   placeholder="短信验证码"
                   :prefix-icon="Key"
                   class="custom-input"
+                  @keyup.enter="register"
               >
                 <template #prefix>
                   <el-icon class="input-icon"><Key /></el-icon>
@@ -158,7 +160,7 @@ const data = reactive({
   codeButtonText: "获取验证码",
   codeDisabled: false, // 按钮禁用
   trigger: 'blur',
-  countdown: 60,
+  countdown: 120,
 });
 
 const formRef = ref();
@@ -198,7 +200,7 @@ const startCountdown = () => {
     if (data.countdown <= 0) {
       clearInterval(timer);
       data.codeButtonText = "获取验证码";
-      data.countdown = 60;
+      data.countdown = 120;
       data.codeDisabled = false;
     }
   }, 1000);
@@ -385,6 +387,68 @@ const toLogin = () => {
   .link-text {
     margin-left: 6px;
     font-weight: 500;
+  }
+}
+
+@media (max-width: 768px) {
+  .login-container {
+    padding: 20px 16px;
+    min-height: calc(100vh - 80px);
+  }
+  
+  .login-box {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .form-wrapper {
+    padding: 24px 16px;
+  }
+
+  .form-title {
+    font-size: 22px;
+    margin-bottom: 24px;
+  }
+  
+  .custom-input {
+    :deep(.el-input__wrapper) {
+      padding: 12px 14px;
+    }
+  }
+  
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-container {
+    padding: 16px 12px;
+  }
+  
+  .form-wrapper {
+    padding: 20px 12px;
+  }
+  
+  .form-title {
+    font-size: 20px;
+    margin-bottom: 20px;
+  }
+  
+  .custom-input {
+    :deep(.el-input__wrapper) {
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+  }
+  
+  .submit-btn {
+    padding: 12px;
+    font-size: 15px;
   }
 }
 

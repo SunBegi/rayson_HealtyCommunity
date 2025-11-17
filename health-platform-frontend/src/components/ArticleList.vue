@@ -9,7 +9,8 @@
            @click="!disableAvatarClick && viewAuthor(article.author.id)"
            @mouseenter="hoverAuthor = true"
            @mouseleave="hoverAuthor = false"
-           :class="{ 'author-hover': hoverAuthor }">
+           :class="{ 'author-hover': hoverAuthor }"
+           :title="!disableAvatarClick ? '点击进入主页' : ''">
         <img :src="article.author.avatar"
              class="author-avatar"
              :class="{ 'avatar-hover': hoverAuthor }">
@@ -21,7 +22,7 @@
         </div>
 
         <!-- 文章操作按钮（仅作者可见） -->
-        <div v-if="showActions" class="article-actions">
+        <div v-if="isArticleAuthor(article)" class="article-actions">
           <el-button class="custom-edit-btn" size="small" @click.stop="handleEdit(article)">
             <el-icon size="18"><Edit /></el-icon>
           </el-button>
@@ -32,7 +33,14 @@
       </div>
 
       <!-- 文章标题 -->
-      <h3 class="article-title">{{ article.title }}</h3>
+      <h3 class="article-title" 
+          @click="goToArticleDetail(article.articleId)"
+          @mouseenter="hoverTitle = true"
+          @mouseleave="hoverTitle = false"
+          :class="{ 'title-hover': hoverTitle }"
+          :title="'点击查看文章详情'">
+        {{ article.title }}
+      </h3>
 
       <!-- 文章内容 -->
       <div class="article-content">
@@ -113,15 +121,26 @@
         <div class="stats">
           <!-- 点赞按钮 -->
           <span class="like-btn"
-                :class="{ 'liked': article.isLiked, 'heartbeat': !article.isLiked && isLikeHover }"
-                @mouseenter="handleLikeHover(article)"
-                @mouseleave="handleLikeLeave(article)"
-                @click="handleLike(article)">
+                :class="{ 
+                  'liked': article.isLiked, 
+                  'heartbeat': !article.isLiked && isLikeHover,
+                  'disabled': props.disableInteractions
+                }"
+                @mouseenter="!props.disableInteractions && handleLikeHover(article)"
+                @mouseleave="!props.disableInteractions && handleLikeLeave(article)"
+                @click="!props.disableInteractions && handleLike(article)">
             <img :src="article.isLiked ? like_filled : like_empty"
                  alt="点赞"
                  class="like-icon">
             <span class="like-count">{{ article.likeCount }}</span>
           </span>
+          
+          <!-- 阅读量显示 -->
+          <span class="view-count inline-flex items-center">
+            <el-icon><View /></el-icon>
+            <span class="view-count-text">{{ article.viewCount || 0 }}</span>
+          </span>
+          
           <!-- 评论按钮 -->
           <span
               class="comment-btn inline-flex items-center cursor-pointer"
@@ -136,7 +155,9 @@
             <span class="comment-count ml-1">{{ article.commentCount || 0 }}</span>
           </span>
           <!-- 收藏按钮 -->
-          <span class="collect-btn" @click="handleCollect(article)">
+          <span class="collect-btn" 
+                :class="{ 'disabled': props.disableInteractions }"
+                @click="!props.disableInteractions && handleCollect(article)">
             <img :src="article.isCollected ? star_filled : star_empty"
                  alt="收藏"
                  class="collect-icon">
@@ -156,13 +177,16 @@
     </div>
 
     <!-- 编辑文章弹窗 -->
-    <el-dialog
-        v-model="editDialogVisible"
-        title="编辑文章"
-        :close-on-click-modal="false"
-        width="800px"
-        @close="handleDialogClose"
-    >
+    <Teleport to="body">
+      <el-dialog
+          v-model="editDialogVisible"
+          title="编辑文章"
+          :close-on-click-modal="false"
+          width="800px"
+          append-to-body
+          @close="handleDialogClose"
+          class="top-layer-dialog"
+      >
       <el-form
           ref="editForm"
           :model="editFormData"
@@ -250,7 +274,8 @@
         <el-button @click="handleDialogClose">取消</el-button>
         <el-button type="primary" @click="handleFormSubmit">保存修改</el-button>
       </template>
-    </el-dialog>
+      </el-dialog>
+    </Teleport>
 
     <!-- 全局错误提示 -->
     <div v-if="errorMessage" class="error-message">
@@ -260,7 +285,7 @@
 </template>
 
 <script setup>
-import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount, watch, Teleport } from 'vue'
 import { formatDate } from '@/utils/date'
 import { ArrowLeft, ArrowRight, View, Comment, Edit, Delete, Star } from '@element-plus/icons-vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -279,6 +304,7 @@ import comment_empty from '@/assets/picture/icon/comment_empty.png'
 
 import wsManager from '@/utils/websocket.js';
 import CommentSection from '@/components/CommentSection.vue'
+import { getUploadUrl, getFileUrl } from '@/utils/filePath';
 
 // 路由相关
 const router = useRouter()
@@ -287,8 +313,19 @@ const route = useRoute()
 // 状态管理
 const articleList = ref([]);
 const hoverAuthor = ref(false)
+const hoverTitle = ref(false)
 const isLoggedIn = ref(false)
-const showActions = computed(() => isLoggedIn.value && route.name === 'User')
+// 判断当前用户是否是文章作者
+const isArticleAuthor = (article) => {
+  if (!isLoggedIn.value) return false;
+  
+  // 获取当前用户信息
+  const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+  const currentUserId = userInfo.id;
+  
+  // 比较文章作者ID和当前用户ID
+  return currentUserId && article.author && currentUserId === article.author.id;
+}
 const loading = ref(false)
 const isTruncated = ref(false)
 const errorMessage = ref('')
@@ -300,8 +337,8 @@ const expandedArticleIndex = ref(null)
 const currentPage = ref(0)
 const thumbnailsPerPage = 8
 
-// 默认配置常量
-const DEFAULT_AVATAR = 'http://localhost:8080/upload/Sun_Hrs.jpg'
+// 默认配置常量（使用统一的文件路径处理）
+const DEFAULT_AVATAR = getUploadUrl('/Sun_Hrs.jpg');
 const DEFAULT_NICKNAME = '匿名用户'
 
 // 预设可用标签
@@ -319,6 +356,10 @@ const props = defineProps({
     default: () => []
   },
   disableAvatarClick: {
+    type: Boolean,
+    default: false
+  },
+  disableInteractions: {
     type: Boolean,
     default: false
   }
@@ -363,6 +404,17 @@ const viewAuthor = (authorId) => {
   })
 }
 
+// 跳转到文章详细页面
+const goToArticleDetail = (articleId) => {
+  // 强制保存当前滚动位置
+  const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+  console.log('文章标题跳转前滚动位置:', currentScrollPosition);
+  sessionStorage.setItem('communityScrollPosition', currentScrollPosition.toString());
+  
+  // 跳转到文章详情页面
+  router.push(`/article/${articleId}`);
+}
+
 // 验证URL有效性
 const isValidUrl = (url) => {
   try {
@@ -396,7 +448,7 @@ const safeArticles = computed(() => {
     const author = article.author ? {
       id: article.author.id,
       nickname: article.author.nickname || DEFAULT_NICKNAME,
-      avatar: article.author.avatar || DEFAULT_AVATAR
+      avatar: article.author.avatar ? getFileUrl(article.author.avatar) : DEFAULT_AVATAR
     } : {
       nickname: '未知作者',
       avatar: DEFAULT_AVATAR
@@ -411,26 +463,28 @@ const safeArticles = computed(() => {
     )
 
     const mediaUrls = new Set()
-    const uniqueMedia = [...new Map(
-        (article.media || []).map(item => [item.url, item])
-    ).values()]
-
     const media = []
 
-    if (article.coverImage && !mediaUrls.has(article.coverImage)) {
-      media.push({ type: 'IMAGE', url: article.coverImage })
-      mediaUrls.add(article.coverImage)
+    // 处理封面图片URL
+    if (article.coverImage) {
+      const coverImageUrl = getFileUrl(article.coverImage)
+      if (!mediaUrls.has(coverImageUrl)) {
+        media.push({ type: 'IMAGE', url: coverImageUrl })
+        mediaUrls.add(coverImageUrl)
+      }
     }
 
+    // 处理媒体文件URL
     if (article.media) {
       article.media.forEach(item => {
-        if (!mediaUrls.has(item.url)) {
+        const processedUrl = getFileUrl(item.url)
+        if (!mediaUrls.has(processedUrl)) {
           media.push({
             type: item.type || (item.url.match(/\.(mp4|webm)$/i) ? 'VIDEO' : 'IMAGE'),
-            url: item.url,
-            poster: item.poster || article.coverImage
+            url: processedUrl,
+            poster: item.poster ? getFileUrl(item.poster) : (article.coverImage ? getFileUrl(article.coverImage) : '')
           })
-          mediaUrls.add(item.url)
+          mediaUrls.add(processedUrl)
         }
       })
     }
@@ -445,13 +499,14 @@ const safeArticles = computed(() => {
       authorId: article.author.id,
       author,
       tags,
-      media: uniqueMedia.slice(0, 9),
-      coverImage: article.coverImage || '',
+      media: media.slice(0, 9),
+      coverImage: article.coverImage ? getFileUrl(article.coverImage) : '',
       mainTag: article.mainTag || '',
       isLiked: article.isLiked || false,
       likeCount: article.likeCount || 0,
       commentCount: article.commentCount || 0,
       collection: article.collection || 0,
+      viewCount: article.viewCount || 0,
       isCollected: article.isCollected || false
     }
   })
@@ -499,6 +554,10 @@ const navigateToImage = (articleIndex, targetIndex) => {
 const checkLoginStatus = () => {
   const token = sessionStorage.getItem('token')
   isLoggedIn.value = token ? true : false
+  // 同步更新 wsManager 的 token
+  if (token && wsManager) {
+    wsManager.token = token
+  }
 }
 
 
@@ -772,6 +831,9 @@ const handleDialogClose = () => {
   }
 }
 
+// 监听路由变化，确保登录状态及时更新
+let stopRouteWatcher = null;
+
 onMounted(() => {
   console.log('[ArticleList] 组件挂载');
   console.log('[ArticleList] 初始文章数据:', props.articles);
@@ -782,6 +844,11 @@ onMounted(() => {
 
   window.addEventListener('keydown', handleKeyDown);
   checkLoginStatus();
+  
+  // 监听路由变化，确保登录状态及时更新
+  stopRouteWatcher = watch(() => route.path, () => {
+    checkLoginStatus();
+  });
 });
 
 // 监听文章数据变化
@@ -796,6 +863,10 @@ onBeforeUnmount(() => {
   console.log('[ArticleList] 组件卸载，移除事件监听');
   window.removeEventListener('keydown', handleKeyDown);
   wsManager.off('articleStateUpdate');
+  // 停止路由监听
+  if (stopRouteWatcher) {
+    stopRouteWatcher();
+  }
 })
 
 // 点赞操作
@@ -809,17 +880,33 @@ const handleLike = async (article) => {
     }
   });
 
-  if (!wsManager.token) {
+  // 检查登录状态，直接从 sessionStorage 获取最新的 token
+  const token = sessionStorage.getItem('token')
+  if (!token) {
     console.log('[ArticleList] 用户未登录，无法点赞');
-    ElMessage.info('请先登录');
+    ElMessage.warning('请先登录');
     return;
   }
+  
+  // 确保 wsManager 的 token 是最新的
+  if (wsManager) {
+    wsManager.token = token
+  }
+  
   try {
     await articleApi.likeArticle(article.articleId);
     console.log('[ArticleList] 点赞请求成功');
   } catch (error) {
     console.error('[ArticleList] 点赞操作失败:', error);
-    ElMessage.error('操作失败，请重试');
+    if (error.response?.status === 401 || error.response?.data?.code === '401') {
+      ElMessage.warning('登录已过期，请重新登录');
+      // 清除过期的 token
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('userInfo')
+      isLoggedIn.value = false
+    } else {
+      ElMessage.error('操作失败，请重试');
+    }
   }
 };
 
@@ -834,10 +921,17 @@ const handleCollect = async (article) => {
     }
   });
 
-  if (!wsManager.token) {
+  // 检查登录状态，直接从 sessionStorage 获取最新的 token
+  const token = sessionStorage.getItem('token')
+  if (!token) {
     console.log('[ArticleList] 用户未登录，无法收藏');
-    ElMessage.info('请先登录');
+    ElMessage.warning('请先登录');
     return;
+  }
+  
+  // 确保 wsManager 的 token 是最新的
+  if (wsManager) {
+    wsManager.token = token
   }
 
   try {
@@ -845,7 +939,15 @@ const handleCollect = async (article) => {
     console.log('[ArticleList] 收藏请求成功');
   } catch (error) {
     console.error('[ArticleList] 收藏操作失败:', error);
-    ElMessage.error('操作失败，请重试');
+    if (error.response?.status === 401 || error.response?.data?.code === '401') {
+      ElMessage.warning('登录已过期，请重新登录');
+      // 清除过期的 token
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('userInfo')
+      isLoggedIn.value = false
+    } else {
+      ElMessage.error('操作失败，请重试');
+    }
   }
 };
 
@@ -865,12 +967,59 @@ const handleCommentToggle = (article) => {
 </script>
 
 <style scoped>
+/* 顶层弹窗样式 */
+:deep(.top-layer-dialog) {
+  z-index: 2147483647 !important;
+}
+
+:deep(.top-layer-dialog .el-dialog__wrapper) {
+  z-index: 2147483647 !important;
+}
+
+:deep(.top-layer-dialog .el-overlay) {
+  z-index: 2147483646 !important;
+}
+</style>
+
+<style scoped>
 @import "@/assets/scss/ArticleList.css";
+
+/* 文章标题样式 */
+.article-title {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  color: #1f2937;
+  font-weight: 600;
+  margin: 12px 0;
+  padding: 8px 0;
+  border-radius: 4px;
+}
+
+.article-title:hover,
+.article-title.title-hover {
+  color: #87d068;
+  background: rgba(135, 208, 104, 0.05);
+  padding: 8px 12px;
+  transform: translateX(4px);
+}
 
 /* 可选：如果需要点击缩放效果保留以下样式，否则删除 */
 .scale-110 {
   transform: scale(1.1);
   transition: transform 0.2s ease;
+}
+
+/* 禁用状态的样式 */
+.like-btn.disabled,
+.collect-btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.like-btn.disabled:hover,
+.collect-btn.disabled:hover {
+  transform: none;
 }
 /* 编辑弹窗样式 */
 .el-dialog .el-form {

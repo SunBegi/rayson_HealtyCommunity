@@ -10,7 +10,10 @@ class WebSocketManager {
         this.callbacks = {
             onNotification: () => {},
             onCountUpdate: () => {},
-            onArticleStateUpdate: () => {}
+            onArticleStateUpdate: () => {},
+            onDirectMessage: () => {},
+            onDirectMessageCount: () => {},
+            onDirectMessageError: () => {}
         };
         this.isConnected = false;
         this.connecting = false;
@@ -98,6 +101,24 @@ class WebSocketManager {
                         this.callbacks.onArticleStateUpdate(data);
                     } else {
                         console.warn('[WebSocket] 文章状态更新回调未注册');
+                    }
+                    break;
+                case 'dm':
+                    console.log('[WebSocket] 收到私信:', data);
+                    if (typeof this.callbacks.onDirectMessage === 'function') {
+                        this.callbacks.onDirectMessage(data);
+                    }
+                    break;
+                case 'dmCount':
+                    console.log('[WebSocket] 收到私信计数:', data);
+                    if (typeof this.callbacks.onDirectMessageCount === 'function') {
+                        this.callbacks.onDirectMessageCount(data);
+                    }
+                    break;
+                case 'dmError':
+                    console.log('[WebSocket] 收到私信错误:', data);
+                    if (typeof this.callbacks.onDirectMessageError === 'function') {
+                        this.callbacks.onDirectMessageError(data);
                     }
                     break;
                 default:
@@ -206,6 +227,15 @@ class WebSocketManager {
                 console.log('[WebSocket] 注册文章状态更新回调');
                 this.callbacks.onArticleStateUpdate = callback;
                 break;
+            case 'dm':
+                this.callbacks.onDirectMessage = callback;
+                break;
+            case 'dmCount':
+                this.callbacks.onDirectMessageCount = callback;
+                break;
+            case 'dmError':
+                this.callbacks.onDirectMessageError = callback;
+                break;
             default:
                 console.error('[WebSocket] 未知事件类型:', event);
         }
@@ -225,9 +255,46 @@ class WebSocketManager {
                 console.log('[WebSocket] 移除文章状态更新回调');
                 this.callbacks.onArticleStateUpdate = () => {};
                 break;
+            case 'dm':
+                this.callbacks.onDirectMessage = () => {};
+                break;
+            case 'dmCount':
+                this.callbacks.onDirectMessageCount = () => {};
+                break;
+            case 'dmError':
+                this.callbacks.onDirectMessageError = () => {};
+                break;
             default:
                 console.error('[WebSocket] 未知事件类型:', event);
         }
+    }
+
+    // 发送消息
+    send(type, data) {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+            console.error('[WebSocket] 连接未就绪，无法发送消息');
+            return false;
+        }
+        
+        const message = { type, ...data };
+        console.log('[WebSocket] 发送消息:', message);
+        this.socket.send(JSON.stringify(message));
+        return true;
+    }
+
+    // 发送私信
+    sendDirectMessage(messageData) {
+        return this.send('dmSend', messageData);
+    }
+
+    // 注册事件监听器（兼容性方法）
+    onEvent(event, callback) {
+        this.on(event, callback);
+    }
+
+    // 移除事件监听器（兼容性方法）
+    offEvent(event, callback) {
+        this.off(event);
     }
 }
 

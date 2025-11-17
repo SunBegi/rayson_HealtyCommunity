@@ -1,29 +1,23 @@
 // src/main/java/com/health/websocket/NotificationWebSocketHandler.java
 package com.health.websocket;
 
-import com.health.dto.ArticleWithAuthorDTO;
 import com.health.entity.Articles;
 import com.health.entity.Notification;
 import com.health.entity.User;
 import com.health.repository.ArticleRepository;
-import com.health.service.ArticleService;
 import com.health.service.NotificationService;
+import com.health.service.DirectMessageService;
 import com.health.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.health.utils.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import com.health.event.base.BaseEvent;
-import com.health.event.impl.ArticleLikeEvent;
-import com.health.event.impl.ArticleCommentEvent;
-import com.health.event.impl.UserFollowEvent;
-import com.health.event.impl.ArticleCollectEvent;
 import com.health.event.impl.ArticlePublishEvent;
 
 import java.io.IOException;
@@ -38,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
     private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
-    private final ArticleService articleService;
     private final NotificationService notificationService;
+    private final DirectMessageService directMessageService;
     private final ObjectMapper objectMapper;
     private final UserRepository userRepository;
     private final ArticleRepository articleRepository;
@@ -66,13 +60,20 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        String username = (String) session.getAttributes().get("username");
-        if (username != null) {
-            // 获取用户的nickname
-            User user = userRepository.findByPhone(username)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-            String nickname = user.getNickname();
-            sessions.remove(nickname);
+        try {
+            String username = (String) session.getAttributes().get("username");
+            if (username != null) {
+                // 获取用户的nickname
+                User user = userRepository.findByPhone(username)
+                        .orElse(null);
+                if (user != null) {
+                    String nickname = user.getNickname();
+                    sessions.remove(nickname);
+                }
+            }
+        } catch (Exception e) {
+            // 在应用关闭时忽略异常
+            log.debug("WebSocket连接关闭时发生异常（应用可能正在关闭）: {}", e.getMessage());
         }
     }
 
@@ -279,6 +280,8 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
                 sendAuthResponse(session, false, "无效令牌");
                 session.close(new CloseStatus(1008, "UNAUTHORIZED")); // 1008 是自定义状态码，字符串为状态描述
             }
+        } else if ("dmSend".equals(data.get("type"))) { // 处理私信发送
+            handleDirectMessage(session, data);
         }
         // 其他消息类型（如心跳）可在此扩展
     }
@@ -290,6 +293,151 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         response.put("success", success);
         response.put("message", message);
         session.sendMessage(new TextMessage(objectMapper.writeValueAsString(response)));
+    }
+
+    // 对外公开：发送一条已保存的私信给双方（用于HTTP发送后的实时通知）
+    public void sendDirectMessage(com.health.dto.DirectMessageDTO message) {
+        try {
+            if (message == null) return;
+            // 发送给接收者
+            User receiver = userRepository.findById(message.getReceiverId()).orElse(null);
+            if (receiver != null) {
+                WebSocketSession receiverSession = sessions.get(receiver.getNickname());
+                if (receiverSession != null && receiverSession.isOpen()) {
+                    sendMessage(receiverSession, "dm", message);
+                    // 同步未读计数
+                    Map<Long, Integer> unreadCounts = directMessageService.getUnreadCounts(message.getReceiverId());
+                    sendMessage(receiverSession, "dmCount", unreadCounts);
+                }
+            }
+
+            // 回发给发送者（确认送达）
+            User sender = userRepository.findById(message.getSenderId()).orElse(null);
+            if (sender != null) {
+                WebSocketSession senderSession = sessions.get(sender.getNickname());
+                if (senderSession != null && senderSession.isOpen()) {
+                    sendMessage(senderSession, "dm", message);
+                }
+            }
+        } catch (Exception e) {
+            log.error("通过WebSocket转发私信失败: {}", e.getMessage(), e);
+        }
+    }
+
+    // 处理私信发送
+    private void handleDirectMessage(WebSocketSession session, Map<String, Object> data) {
+        try {
+            log.info("收到私信发送请求，数据: {}", data);
+            
+            String username = (String) session.getAttributes().get("username");
+            if (username == null) {
+                sendErrorResponse(session, "未认证用户");
+                return;
+            }
+            
+            User sender = userRepository.findByPhone(username)
+                    .orElseThrow(() -> new RuntimeException("用户不存在"));
+            
+            Long receiverId = Long.valueOf(data.get("receiverId").toString());
+            String contentType = data.get("contentType").toString();
+            String content = data.get("content").toString();
+            String clientMsgId = data.get("clientMsgId") != null ? data.get("clientMsgId").toString() : null;
+            
+            log.info("准备发送私信 - 发送者: {}, 接收者: {}, 类型: {}, 内容: {}", 
+                    sender.getId(), receiverId, contentType, content);
+            
+            // 发送私信
+            com.health.dto.DirectMessageDTO message = directMessageService.sendMessage(
+                sender.getId(), 
+                receiverId, 
+                com.health.entity.DirectMessage.ContentType.valueOf(contentType), 
+                content, 
+                clientMsgId
+            );
+            
+            log.info("sendMessage返回结果: {}", message != null ? "成功" : "失败");
+            
+            if (message != null) {
+                log.info("消息已保存，准备发送给接收者");
+                
+                // 发送给接收者
+                User receiver = userRepository.findById(receiverId).orElse(null);
+                if (receiver != null) {
+                    WebSocketSession receiverSession = sessions.get(receiver.getNickname());
+                    if (receiverSession != null && receiverSession.isOpen()) {
+                        log.info("发送消息给接收者: {}", receiver.getNickname());
+                        sendMessage(receiverSession, "dm", message);
+                        
+                        // 发送未读计数更新
+                        Map<Long, Integer> unreadCounts = directMessageService.getUnreadCounts(receiverId);
+                        sendMessage(receiverSession, "dmCount", unreadCounts);
+                    } else {
+                        log.warn("接收者 {} 不在线", receiver.getNickname());
+                    }
+                }
+                
+                // 回发给发送者（确认送达）
+                sendMessage(session, "dm", message);
+                
+                // 创建通知
+                createDirectMessageNotification(sender, receiver, message);
+                
+                log.info("私信发送成功");
+            } else {
+                log.warn("消息为null，可能是重复消息或保存失败");
+            }
+            
+        } catch (Exception e) {
+            log.error("处理私信失败: {}", e.getMessage(), e);
+            e.printStackTrace();
+            sendErrorResponse(session, "发送失败: " + e.getMessage());
+        }
+    }
+    
+    // 创建私信通知
+    private void createDirectMessageNotification(User sender, User receiver, com.health.dto.DirectMessageDTO message) {
+        try {
+            // 创建私信事件
+            String typeName = message.getContentType().name();
+            String dmPreview =
+                    ("AUDIO".equals(typeName)) ? "[语音]" :
+                    ("IMAGE".equals(typeName)) ? "[图片]" :
+                    message.getContent();
+            com.health.event.impl.DirectMessageEvent event = new com.health.event.impl.DirectMessageEvent(
+                sender.getId(), 
+                receiver.getId(), 
+                message.getContentType().name(), 
+                dmPreview
+            );
+            
+            // 创建通知
+            Notification notification = notificationService.createNotification(event);
+            if (notification != null) {
+                // 发送通知给接收者
+                WebSocketSession receiverSession = sessions.get(receiver.getNickname());
+                if (receiverSession != null && receiverSession.isOpen()) {
+                    sendMessage(receiverSession, "notification", notification);
+                    
+                    // 更新通知计数
+                    int unreadCount = notificationService.getUnreadNotificationCount(receiver.getNickname());
+                    sendMessage(receiverSession, "notificationCount", unreadCount);
+                }
+            }
+        } catch (Exception e) {
+            log.error("创建私信通知失败: {}", e.getMessage(), e);
+        }
+    }
+    
+    // 发送错误响应
+    private void sendErrorResponse(WebSocketSession session, String errorMessage) {
+        try {
+            Map<String, Object> response = new HashMap<>();
+            response.put("type", "dmError");
+            response.put("error", errorMessage);
+            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(response)));
+        } catch (Exception e) {
+            log.error("发送错误响应失败: {}", e.getMessage(), e);
+        }
     }
 
     // 获取所有活跃的 WebSocket 会话

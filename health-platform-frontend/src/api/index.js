@@ -3,7 +3,7 @@ import request from '@/utils/request'
 // 登录接口
 export function login(data) {
     return request({
-        url: '/employee/login',
+        url: '/api/employee/login',
         method: 'post',
         data
     })
@@ -12,7 +12,7 @@ export function login(data) {
 // 注册接口
 export function register(data) {
     return request({
-        url: '/employee/register',
+        url: '/api/employee/register',
         method: 'post',
         data
     })

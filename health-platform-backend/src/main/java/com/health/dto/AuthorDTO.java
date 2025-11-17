@@ -14,5 +14,7 @@ public class AuthorDTO {
     private Long id;
     private String nickname;
     private String avatar;
+    private Integer followerCount;
+    private Integer followingCount;
 
 }

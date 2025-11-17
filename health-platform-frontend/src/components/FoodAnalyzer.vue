@@ -136,23 +136,30 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted } from 'vue';
+import { ref, onUnmounted, computed } from 'vue';
 import food1 from "@/assets/picture/food/food1.png"
 import food2 from "@/assets/picture/food/food2.png"
 import food3 from "@/assets/picture/food/food3.png"
 import food4 from "@/assets/picture/food/food4.png"
 import food5 from "@/assets/picture/food/food5.png"
 import food6 from "@/assets/picture/food/foodPiEge.png"
+import mealPlan from '@/assets/picture/food/mealPlan.jpg';
 import axios from "@/utils/axios.js";
+import { ElMessage } from 'element-plus';
 // 新增：占位内容可见状态
 const placeholderVisible = ref(true);
+
+// 检查用户登录状态
+const isLoggedIn = computed(() => {
+  return !!sessionStorage.getItem('token');
+});
 
 const isProcessing = ref(false);
 const error = ref(null);
 const result = ref(null);
 const placeholderImage = 'https://via.placeholder.com/300x200/EEE/999?text=Food+Placeholder';
 let uploadedImageUrl = null;
-const bgImageUrl = ref('https://picsum.photos/id/292/1920/1080'); // 使用picsum示例背景
+const bgImageUrl = ref(mealPlan); // 使用picsum示例背景
 
 // 示例数据
 const fixedExamples = ref([
@@ -277,6 +284,14 @@ const nutrients = ref([
 ]);
 
 const handleFileSelect = (e) => {
+  // 再次检查登录状态（防止直接通过文件输入触发）
+  if (!isLoggedIn.value) {
+    ElMessage.warning('请先登录后再使用此功能');
+    // 清空文件选择
+    e.target.value = '';
+    return;
+  }
+  
   const file = e.target.files[0];
   if (file) {
     placeholderVisible.value = false; // 开始处理时隐藏占位
@@ -343,6 +358,12 @@ const handleFile = async (file) => {
 };
 
 const selectExample = (example) => {
+  // 检查登录状态
+  if (!isLoggedIn.value) {
+    ElMessage.warning('请先登录后再使用此功能');
+    return;
+  }
+  
   placeholderVisible.value = false; // 选择示例时隐藏占位
   result.value = {
     data: {
@@ -365,13 +386,14 @@ const selectExample = (example) => {
   background-position: center;
   background-attachment: fixed;
   padding-bottom: 3rem;
-  width: 1600px;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
 }
 
 .container {
   max-width: 1200px;
   margin: 0 auto;
-
 }
 
 .hidden {
@@ -794,5 +816,268 @@ footer p {
 footer a {
   color: white;
   text-decoration: underline;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .main-container {
+    flex-direction: column;
+    gap: 2rem;
+  }
+  
+  .upload-section {
+    flex: 1 !important;
+    margin-right: 0 !important;
+    width: 100%;
+  }
+  
+  .result-container {
+    flex: 1 !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .food-analyzer {
+    padding: 1rem 0;
+  }
+  
+  header {
+    padding: 2rem 1rem;
+  }
+  
+  .logo {
+    font-size: 1.8rem;
+  }
+  
+  .subtext {
+    font-size: 0.8rem;
+  }
+  
+  .tagline {
+    font-size: 1rem;
+    padding: 0 1rem;
+  }
+  
+  .main-container {
+    padding: 1rem;
+    gap: 1.5rem;
+  }
+  
+  .upload-section {
+    margin-top: 0 !important;
+  }
+  
+  .upload-card {
+    padding: 1.5rem;
+  }
+  
+  .upload-illustration img {
+    width: 200px !important;
+    height: 120px !important;
+  }
+  
+  .upload-card h3 {
+    font-size: 1.1rem;
+  }
+  
+  .upload-card .subtext {
+    font-size: 0.85rem;
+  }
+  
+  .custom-file-btn {
+    padding: 12px 24px;
+    font-size: 14px;
+  }
+  
+  .example-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 1rem;
+    margin-top: 1.5rem !important;
+  }
+  
+  .example-card {
+    padding: 1rem;
+  }
+  
+  .example-card h4 {
+    font-size: 0.9rem;
+  }
+  
+  .result-container {
+    padding: 1.5rem !important;
+  }
+  
+  .result-header {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  
+  .food-image {
+    width: 100%;
+    height: 200px;
+  }
+  
+  .food-info h2 {
+    font-size: 1.2rem;
+  }
+  
+  .nutrition-chart {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  
+  .nutrient {
+    padding: 0.75rem;
+  }
+  
+  .nutrient-info .value {
+    font-size: 1.1rem;
+  }
+  
+  .health-tip {
+    margin: 0 1rem 1.5rem 1rem;
+    padding: 1rem;
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .health-tip i {
+    font-size: 1.2rem;
+  }
+  
+  .health-tip p {
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .food-analyzer {
+    padding: 12px 8px;
+  }
+
+  header {
+    padding: 1.25rem 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  
+  .logo {
+    font-size: 1.4rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .subtext {
+    font-size: 0.7rem;
+    display: block;
+    margin-top: 0.5rem;
+  }
+  
+  .tagline {
+    font-size: 0.85rem;
+    padding: 0 0.5rem;
+    line-height: 1.5;
+  }
+  
+  .main-container {
+    padding: 0.75rem;
+    gap: 1rem;
+  }
+  
+  .upload-card {
+    padding: 1rem;
+  }
+  
+  .upload-illustration img {
+    width: 150px !important;
+    height: 100px !important;
+  }
+  
+  .upload-card h3 {
+    font-size: 1rem;
+    margin: 0.75rem 0;
+  }
+  
+  .upload-card .subtext {
+    font-size: 0.8rem;
+    margin-bottom: 0.75rem;
+  }
+  
+  .custom-file-btn {
+    padding: 12px 20px;
+    font-size: 14px;
+    width: 100%;
+  }
+  
+  .example-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem;
+  }
+  
+  .example-card {
+    padding: 0.75rem;
+  }
+  
+  .example-card h4 {
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+  }
+  
+  .result-container {
+    padding: 1rem !important;
+  }
+  
+  .food-image {
+    height: 180px;
+  }
+  
+  .food-info h2 {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .source-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+  }
+  
+  .nutrition-chart {
+    gap: 0.75rem;
+  }
+  
+  .nutrient {
+    padding: 0.625rem;
+    gap: 0.75rem;
+  }
+  
+  .circle-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 0.9rem;
+  }
+  
+  .nutrient-info h5 {
+    font-size: 0.9rem;
+  }
+  
+  .nutrient-info .value {
+    font-size: 1rem;
+  }
+  
+  .nutrient-info .unit {
+    font-size: 0.8rem;
+  }
+  
+  .health-tip {
+    margin: 0 0.75rem 1rem 0.75rem;
+    padding: 0.75rem;
+  }
+  
+  .health-tip i {
+    font-size: 1rem;
+  }
+  
+  .health-tip p {
+    font-size: 0.85rem;
+  }
 }
 </style>

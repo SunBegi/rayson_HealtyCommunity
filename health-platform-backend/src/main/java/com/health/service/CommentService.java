@@ -24,13 +24,30 @@ public class CommentService {
     CommentRepository commentRepository;
 
     public List<ArticleComment> getCommentsByArticleId(Long articleId, String sortField) {
+        System.out.println("=== 开始获取评论 ===");
+        System.out.println("文章ID: " + articleId);
+        System.out.println("排序字段: " + sortField);
 
+        List<ArticleComment> comments;
         // 根据sortField决定排序方式
         if ("hot".equals(sortField)) {
-            return commentRepository.getRootCommentsByArticleIdOrderByLikeCount(articleId);
+            comments = commentRepository.getRootCommentsByArticleIdOrderByLikeCount(articleId);
         } else {
-            return commentRepository.getRootCommentsByArticleIdOrderByTime(articleId);
+            comments = commentRepository.getRootCommentsByArticleIdOrderByTime(articleId);
         }
+        
+        System.out.println("查询到的评论数量: " + comments.size());
+        for (ArticleComment comment : comments) {
+            System.out.println("评论ID: " + comment.getId() + ", 内容: " + comment.getContent() + 
+                             ", 回复数量: " + (comment.getReplies() != null ? comment.getReplies().size() : 0));
+            if (comment.getReplies() != null && !comment.getReplies().isEmpty()) {
+                for (ArticleComment reply : comment.getReplies()) {
+                    System.out.println("  - 回复ID: " + reply.getId() + ", 内容: " + reply.getContent());
+                }
+            }
+        }
+        
+        return comments;
     }
 
 

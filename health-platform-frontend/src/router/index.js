@@ -6,7 +6,7 @@ const UserRoutes = [
     path: '/',
     name: 'Home',
     component: () => import('@/views/Home.vue'),
-    meta: { title: "健康科普社区", transition: 'fade-slide', layout: 'user' }
+    meta: { title: "智慧健康社区", transition: 'fade-slide', layout: 'user' }
   },
   {
     path: '/healthChat',
@@ -21,9 +21,22 @@ const UserRoutes = [
     meta: { title: '社区动态', layout: 'user' },
     children: [
       { path: '', name: 'CommunityArticleList', component: () => import('@/components/ArticleList.vue'), meta: { title: '社区文章列表', layout: 'user' } },
+      { path: 'article/:id', name: 'ArticleDetail', component: () => import('@/components/ArticleDetail.vue'), meta: { title: '文章详情', layout: 'user' } },
       { path: 'author/:id', name: 'Author', component: () => import('@/components/AuthorProfile.vue'), meta: { title: '作者主页', layout: 'user' } },
       { path: 'user/:id', name: 'User', component: () => import('@/components/UserPanel.vue'), meta: { title: '个人主页', layout: 'user' } }
     ]
+  },
+  {
+    path: '/dm/:id',
+    name: 'DirectMessage',
+    component: () => import('@/views/DirectMessage.vue'),
+    meta: { title: '消息中心', layout: 'user' }
+  },
+  {
+    path: '/directMessage',
+    name: 'DirectMessage',
+    component: () => import('@/views/DirectMessage.vue'),
+    meta: { title: '私信', layout: 'user' }
   },
   {
     path: '/healthKnowledge',
@@ -58,8 +71,34 @@ const UserRoutes = [
   {
     path: '/faceRegister',
     name: 'FaceRegister',
-    meta: { title: '人脸注册', requiresAuth: true, layout: 'user' },
+    meta: { title: '人脸注册',  layout: 'user' },
     component: () => import('@/views/FaceRegister.vue')
+  },
+
+  {
+    path: '/user-center',
+    name: 'UserCenter',
+    meta: { title: '个人中心', layout: 'user' },
+    component: () => import('@/views/UserCenter.vue')
+  },
+  {
+    path: '/health-management',
+    name: 'HealthManagement',
+    meta: { title: '我的健康', layout: 'user' },
+    component: () => import('@/components/HealthManagement.vue')
+  },
+
+  {
+    path: '/health-debug',
+    name: 'HealthDebug',
+    component: () => import('@/components/HealthDataDebug.vue'),
+    meta: { title: '健康数据调试', layout: 'user' }
+  },
+  {
+    path: '/article/:id',
+    name: 'ArticleDetailPage',
+    meta: { title: '文章详情', layout: 'user' },
+    component: () => import('@/components/ArticleDetail.vue')
   },
   {
     path: '/humanHealthChart',
@@ -72,6 +111,18 @@ const UserRoutes = [
     name: 'Websocket',
     meta: { title: '消息通知', layout: 'user' },
     component: () => import('@/views/notification.vue')
+  },
+  {
+    path: '/feedback',
+    name: 'UserFeedback',
+    meta: { title: '用户反馈', layout: 'user' },
+    component: () => import('@/components/UserFeedback.vue')
+  },
+  {
+    path: '/about',
+    name: 'AboutUs',
+    meta: { title: '关于我们', layout: 'user' },
+    component: () => import('@/components/AboutUs.vue')
   },
 ];
 
@@ -120,6 +171,18 @@ const AdminRoutes = [
         component: () => import('@/adminComponents/system/AdminManagement.vue')
       },
       {
+        path: 'help-center',
+        name: 'AdminHelpCenter',
+        meta: { title: '帮助中心', requiresAuth: true },
+        component: () => import('@/adminComponents/help/AdminHelpCenter.vue')
+      },
+      {
+        path: 'admin-center',
+        name: 'AdminCenter',
+        meta: { title: '管理员中心', requiresAuth: true },
+        component: () => import('@/adminComponents/system/AdminCenter.vue')
+      },
+      {
         path: 'system-settings',
         name: 'SystemSettings',
         meta: { title: '系统设置', requiresAuth: true },
@@ -149,7 +212,37 @@ const AdminRoutes = [
         meta: { title: '用户管理', requiresAuth: true },
         component: () => import('@/adminComponents/user/UserManagement.vue')
       },
+      {
+        path: 'user/healthData',
+        name: 'UserHealthManagement',
+        meta: { title: '用户健康数据管理', requiresAuth: true },
+        component: () => import('@/adminComponents/user/UserHealthManagement.vue')
+      },
+      {
+        path: 'user/feedback',
+        name: 'AdminUserFeedback',
+        meta: { title: '用户反馈管理', requiresAuth: true },
+        component: () => import('@/adminComponents/user/AdminUserFeedback.vue')
+      },
+      {
+        path: 'health-science',
+        name: 'HealthScienceManagement',
+        meta: { title: '健康科普管理', requiresAuth: true },
+        component: () => import('@/adminComponents/healthScience/HealthScienceManagement.vue')
+      },
 
+      {
+        path: 'data-analytics',
+        name: 'DataAnalytics',
+        meta: { title: '数据分析中心', requiresAuth: true },
+        component: () => import('@/adminComponents/analytics/DataAnalytics.vue')
+      },
+      {
+        path: 'help-center',
+        name: 'helpCenter',
+        meta: { title: '数据分析中心', requiresAuth: true },
+        component: () => import('@/adminComponents/helpCenter/HelpCenter.vue')
+      },
     ]
   },
   {
@@ -174,11 +267,13 @@ const router = createRouter({
     { path: '/:pathMatch(.*)*', name: 'NotFound', redirect: '/' }
   ],
   scrollBehavior(to, from, savedPosition) {
+    // 如果有浏览器保存的位置，直接使用（这是最自然的方式）
     if (savedPosition) {
       return savedPosition;
-    } else {
-      return { top: 0, behavior: 'smooth' };
     }
+    
+    // 默认滚动到顶部，使用平滑滚动
+    return { top: 0, behavior: 'smooth' };
   }
 });
 
@@ -188,8 +283,8 @@ router.beforeEach((to, from, next) => {
   const isUserRoute = to.meta.layout === 'user';
   const isAdminRoute = to.meta.layout === 'admin' || to.path.startsWith('/admin');
 
-  // 2. 认证状态（用户端用 userToken，管理端用 adminToken）
-  const userIsAuthenticated = !!sessionStorage.getItem('userToken');
+  // 2. 认证状态（用户端用 token，管理端用 adminToken）
+  const userIsAuthenticated = !!sessionStorage.getItem('token');
   const adminIsAuthenticated = !!sessionStorage.getItem('adminToken');
 
   // 调试信息
@@ -240,7 +335,7 @@ router.beforeEach((to, from, next) => {
   }
 
   // 5. 设置页面标题
-  document.title = to.meta.title || '健康科普平台';
+  document.title = to.meta.title || '智慧健康社区';
 
   // 6. 清理社区页面样式（保持原有逻辑）
   if (from.path === '/community') {

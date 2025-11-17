@@ -16,9 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.health.controller")
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -69,7 +68,18 @@ public class GlobalExceptionHandler {
 
     // ================== 系统异常 ==================
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Result<Void>> handleException(Exception e) {
+    public ResponseEntity<Result<Void>> handleException(Exception e, HttpServletRequest request) {
+        // 排除静态资源请求，让Spring的静态资源处理器处理
+        String requestPath = request.getRequestURI();
+        if (requestPath != null && (requestPath.startsWith("/files/") || requestPath.startsWith("/upload/"))) {
+            log.debug("静态资源请求异常，不处理，交由Spring处理: {}", requestPath);
+            // 对于静态资源请求，返回404 JSON
+            return new ResponseEntity<>(
+                    Result.error("404", "文件不存在"),
+                    HttpStatus.NOT_FOUND
+            );
+        }
+        
         log.error("系统异常: ", e);
         // 使用 Result 的 serverError 方法（code=500）
         return new ResponseEntity<>(

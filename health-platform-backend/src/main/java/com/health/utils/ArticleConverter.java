@@ -29,6 +29,7 @@ public class ArticleConverter {
         dto.setLikeCount(article.getLikeCount());
         dto.setCommentCount(article.getCommentCount());
         dto.setViewCount(article.getViewCount());
+        dto.setCollection(article.getCollection());
         dto.setCreatedAt(article.getCreatedAt());
         dto.setUpdatedAt(article.getUpdatedAt());
 
@@ -59,6 +60,9 @@ public class ArticleConverter {
             authorDTO.setId(author.getId());
             authorDTO.setNickname(author.getNickname());
             authorDTO.setAvatar(author.getAvatar());
+            // 映射粉丝数/关注数，确保前端能拿到最新粉丝数
+            authorDTO.setFollowerCount(author.getFollowerCount());
+            authorDTO.setFollowingCount(author.getFollowingCount());
             dto.setAuthor(authorDTO);
         }
 

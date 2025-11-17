@@ -115,11 +115,36 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
 
     // 新增：根据标签筛选文章
     @Query("SELECT DISTINCT a FROM Articles a " +
-            "LEFT JOIN FETCH a.tags t " +
+            "INNER JOIN FETCH a.tags t " +
             "LEFT JOIN FETCH a.media " +
             "LEFT JOIN FETCH a.author " +
-            "WHERE (:tagName IS NULL OR t.name = :tagName)")
+            "WHERE t.name = :tagName")
     Page<Articles> findArticlesByTag(@Param("tagName") String tagName, Pageable pageable);
+    
+    /**
+     * 统计指定时间范围内创建的文章数量
+     */
+    @Query("SELECT COUNT(a) FROM Articles a WHERE a.createdAt BETWEEN :startTime AND :endTime")
+    Long countByCreatedAtBetween(@Param("startTime") LocalDateTime startTime, 
+                                 @Param("endTime") LocalDateTime endTime);
+    
+    /**
+     * 按日期分组统计文章数量（最近7天）
+     */
+    @Query(value = "SELECT DATE_FORMAT(created_at, '%m-%d') as date, COUNT(*) as count " +
+           "FROM articles " +
+           "WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) " +
+           "GROUP BY DATE(created_at) " +
+           "ORDER BY DATE(created_at) ASC", nativeQuery = true)
+    List<Object[]> countArticlesGroupByDate();
+    
+    /**
+     * 获取Top N文章（按阅读量+点赞数排序）
+     */
+    @Query("SELECT a FROM Articles a " +
+           "WHERE (a.viewCount > 0 OR a.likeCount > 0) " +
+           "ORDER BY (COALESCE(a.viewCount, 0) + COALESCE(a.likeCount, 0)) DESC")
+    List<Articles> findTopArticlesByViewsAndLikes(Pageable pageable);
     // 在 ArticleRepository 中替换原 getArticlesById 方法
     @Query("SELECT DISTINCT a FROM Articles a " +
             "LEFT JOIN FETCH a.tags t " +  // 加载文章标签

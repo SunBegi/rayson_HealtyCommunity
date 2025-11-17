@@ -1,15 +1,17 @@
 // src/api/chat.js
-import axios from 'axios';
-import { ElMessage } from 'element-plus';
+import axios from 'axios'
+import { ElMessage } from 'element-plus'
+import { getApiBaseURL } from '@/utils/apiBase'
 
 // 创建AI模块API实例
+const aiBaseURL = getApiBaseURL();
 const aiApi = axios.create({
-    baseURL: 'http://localhost:8080/api/ai',
-    timeout: 60000, // 延长至60秒（根据实际响应时间调整）
-    headers: {
-        'Content-Type': 'application/json'
-    }
-});
+  baseURL: `${aiBaseURL}/ai`,
+  timeout: 60000, // 延长至60秒（根据实际响应时间调整）
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
 // 响应拦截器优化（区分HTTP错误和业务错误）
 aiApi.interceptors.response.use(
     response => {

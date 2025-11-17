@@ -422,6 +422,12 @@
 }
 
 @media (max-width: 768px) {
+  .article-item {
+    padding: 16px 14px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+  }
+
   .article-cover,
   .article-content,
   .article-footer {
@@ -429,17 +435,225 @@
   }
 
   .article-meta {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    margin-bottom: 14px;
   }
 
   .article-meta .author-avatar {
-    margin-bottom: 0.5rem;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 0;
+    margin-right: 0;
+  }
+
+  .article-meta .author-info {
+    flex: 1;
+  }
+
+  .article-meta .author-name {
+    font-size: 15px;
+  }
+
+  .article-meta .post-time {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  .article-meta .article-actions {
+    margin-left: auto;
+    padding-left: 0;
+  }
+
+  .article-title {
+    font-size: 18px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+    padding: 0;
+  }
+
+  .article-content {
+    margin-bottom: 14px;
+  }
+
+  .content-preview {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .media-grid {
+    margin: 14px 0;
+    gap: 8px;
+  }
+
+  .media-grid .media-item:not(.is-expanded) {
+    width: calc(50% - 4px) !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    min-height: 120px;
+  }
+
+  .media-grid .media-item.is-expanded {
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    max-height: 70vh;
+    position: relative;
+    top: 0;
+  }
+
+  .media-grid .media-item.is-video {
+    width: 100% !important;
+    height: 240px !important;
+  }
+
+  .expanded-image-container {
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .expanded-image-container .expanded-image {
+    max-height: 60vh;
+  }
+
+  .thumbnail-nav {
+    padding: 12px 0;
+    gap: 8px;
+  }
+
+  .thumbnail-nav .thumbnail-item {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .thumbnail-nav button {
+    padding: 6px;
+    min-width: 36px;
+    min-height: 36px;
   }
 
   .article-footer {
-    flex-direction: column;
-    gap: 1rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 0;
+    margin-top: 14px;
+  }
+
+  .article-footer .like-btn,
+  .article-footer .collect-btn,
+  .article-footer .comment-btn {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .article-footer .like-icon,
+  .article-footer .collect-icon,
+  .article-footer .comment-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .article-footer .like-count,
+  .article-footer .view-count-text,
+  .article-footer .comment-count {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  .article-item {
+    padding: 14px 12px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+  }
+
+  .article-meta {
+    padding: 8px;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .article-meta .author-avatar {
+    width: 40px;
+    height: 40px;
+  }
+
+  .article-meta .author-name {
+    font-size: 14px;
+  }
+
+  .article-meta .post-time {
+    font-size: 12px;
+  }
+
+  .article-title {
+    font-size: 16px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+
+  .content-preview {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .media-grid {
+    gap: 6px;
+    margin: 12px 0;
+  }
+
+  .media-grid .media-item:not(.is-expanded) {
+    width: calc(50% - 3px) !important;
+    min-height: 100px;
+  }
+
+  .media-grid .media-item.is-video {
+    height: 200px !important;
+  }
+
+  .expanded-image-container {
+    padding: 10px;
+  }
+
+  .expanded-image-container .expanded-image {
+    max-height: 50vh;
+  }
+
+  .thumbnail-nav {
+    padding: 10px 0;
+  }
+
+  .thumbnail-nav .thumbnail-item {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .article-footer {
+    gap: 10px;
+    padding: 10px 0;
+  }
+
+  .article-footer .like-btn,
+  .article-footer .collect-btn,
+  .article-footer .comment-btn {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .article-footer .like-icon,
+  .article-footer .collect-icon,
+  .article-footer .comment-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .article-footer .like-count,
+  .article-footer .view-count-text,
+  .article-footer .comment-count {
+    font-size: 12px;
   }
 }
 
@@ -645,6 +859,24 @@
 }
 
 .article-footer .like-count {
+  font-size: 14px;
+  color: #454749;
+}
+
+.article-footer .view-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #666;
+  font-size: 14px;
+}
+
+.article-footer .view-count .el-icon {
+  font-size: 16px;
+  color: #999;
+}
+
+.article-footer .view-count-text {
   font-size: 14px;
   color: #454749;
 }

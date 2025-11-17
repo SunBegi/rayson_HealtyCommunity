@@ -23,7 +23,6 @@
 
         <!-- 优化的菜单 -->
         <el-menu
-            router
             :default-active="currentPath"
             :collapse="sidebarCollapsed"
             :unique-opened="true"
@@ -55,15 +54,15 @@
           </template>
             <el-menu-item index="/admin/article-manage" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><List /></el-icon>
+<!--                <el-icon><List /></el-icon>-->
                 <span>管理中心</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/article-hot" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon>
+<!--                <el-icon>
                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 15V6C8 4.89543 8.89543 4 10 4H38C39.1046 4 40 4.89543 40 6V42C40 43.1046 39.1046 44 38 44H10C8.89543 44 8 43.1046 8 42V33" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 15H34" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M28 23H34" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M28 31H34" stroke="#333" stroke-width="4" stroke-linecap="round"/><rect x="4" y="15" width="18" height="18" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21L16 27" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 21L10 27" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </el-icon>
+                </el-icon>-->
                 <span>热门文章</span>
               </div>
             </el-menu-item>
@@ -75,54 +74,26 @@
             </el-menu-item>-->
             <el-menu-item index="/admin/comment-audit" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><ChatLineSquare /></el-icon>
+<!--                <el-icon><ChatLineSquare /></el-icon>-->
                 <span>评论审核</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/audit-history" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><Clock /></el-icon>
+<!--                <el-icon><Clock /></el-icon>-->
                 <span>审核历史</span>
+              </div>
+            </el-menu-item>
+            <el-menu-item index="/admin/health-science" class="sub-menu-item">
+              <div class="sub-menu-content">
+<!--                <el-icon>
+                  <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M16 24L22 30L32 18" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </el-icon>-->
+                <span>健康科普管理</span>
               </div>
             </el-menu-item>
           </el-sub-menu>
 
-          <!-- 健康管理 -->
-          <el-sub-menu index="health" class="sub-menu-enhanced">
-            <template #title>
-              <div class="menu-item-content">
-                <el-icon class="menu-icon">
-                  <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 33V39C6 40.6569 7.34315 42 9 42H15" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 42H39C40.6569 42 42 40.6569 42 39V33" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 15V9C42 7.34315 40.6569 6 39 6H33" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 15V9C6 7.34315 7.34315 6 9 6H15" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 24.0001L24 34.0001C24 34.0001 15.0002 25.0001 14 24.0001C12.9998 23.0001 12.5 21.0001 14 19.0001C15.5 17.0001 18.5 17.0001 20 18.0001C21.5001 19.0001 22.0001 20.0001 24 20.0001C26 20.0001 26.5001 19.0001 28 18.0001C29.5 17.0001 32.5003 17.0001 34.0003 19.0001C35.5003 21.0001 35 23.0001 34 24.0001Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </el-icon>
-                <span class="menu-text">健康管理</span>
-                <div class="menu-indicator"></div>
-              </div>
-            </template>
-            <el-menu-item index="/admin/health/data" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <el-icon><DataAnalysis /></el-icon>
-                <span>健康数据</span>
-              </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/health/records" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <el-icon><Notebook /></el-icon>
-                <span>健康记录</span>
-              </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/health/reports" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <el-icon><Document /></el-icon>
-                <span>健康报告</span>
-              </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/health/reminders" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <el-icon><AlarmClock /></el-icon>
-                <span>健康提醒</span>
-              </div>
-            </el-menu-item>
-          </el-sub-menu>
 
           <!-- 用户管理 -->
           <el-sub-menu index="user" class="sub-menu-enhanced">
@@ -135,29 +106,29 @@
             </template>
             <el-menu-item index="/admin/user-management" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><UserFilled /></el-icon>
+<!--                <el-icon><UserFilled /></el-icon>-->
                 <span>用户基本信息</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/user/healthData" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon >
+<!--                <el-icon >
                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M36 8H9C7.34315 8 6 9.34315 6 11V39C6 40.6569 7.34315 42 9 42H39C40.6569 42 42 40.6569 42 39V25V18" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.2427 12.4854L36.4853 8.24271L32.2427 4.00007" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 17V34" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 24V34" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 24V34" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </el-icon>
+                </el-icon>-->
                 <span>用户健康数据</span>
               </div>
             </el-menu-item>
-            <el-menu-item index="/admin/user/comments" class="sub-menu-item">
+<!--            <el-menu-item index="/admin/user/comments" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><ChatLineSquare /></el-icon>
+&lt;!&ndash;                <el-icon><ChatLineSquare /></el-icon>&ndash;&gt;
                 <span>用户评论</span>
               </div>
-            </el-menu-item>
+            </el-menu-item>-->
             <el-menu-item index="/admin/user/feedback" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon>
+<!--                <el-icon>
                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 20C22.866 20 26 16.866 26 13C26 9.13401 22.866 6 19 6C15.134 6 12 9.13401 12 13C12 16.866 15.134 20 19 20Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 8C33 8 35.25 12.5 33 18" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 4C40 4 44.5 12.1 40 22" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 40.8V42H34V40.8C34 36.3196 34 34.0794 33.1281 32.3681C32.3611 30.8628 31.1372 29.6389 29.6319 28.8719C27.9206 28 25.6804 28 21.2 28H16.8C12.3196 28 10.0794 28 8.36808 28.8719C6.86278 29.6389 5.63893 30.8628 4.87195 32.3681C4 34.0794 4 36.3196 4 40.8Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </el-icon>
+                </el-icon>-->
                 <span>用户反馈</span>
               </div>
             </el-menu-item>
@@ -174,16 +145,24 @@
             </template>
             <el-menu-item index="/admin/system-settings" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><Setting /></el-icon>
+<!--                <el-icon><Setting /></el-icon>-->
                 <span>系统设置</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/admin-management" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><User /></el-icon>
+<!--                <el-icon><User /></el-icon>-->
                 <span>管理员管理</span>
               </div>
             </el-menu-item>
+<!--            <el-menu-item index="/admin/admin-center" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <el-icon>
+                  <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 20C28.4183 20 32 16.4183 32 12C32 7.58172 28.4183 4 24 4C19.5817 4 16 7.58172 16 12C16 16.4183 19.5817 20 24 20Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 44C10 35.1634 16.268 28 24 28C31.732 28 38 35.1634 38 44" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 8L35 6L37 8" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 12L43 10L45 12" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 20L43 18L45 20" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </el-icon>
+                <span>管理员中心</span>
+              </div>
+            </el-menu-item>-->
 <!--            <el-menu-item index="/admin/system/roles" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon><Key /></el-icon>
@@ -192,7 +171,7 @@
             </el-menu-item>-->
             <el-menu-item index="/admin/system-logs" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><Document /></el-icon>
+<!--                <el-icon><Document /></el-icon>-->
                 <span>操作日志</span>
               </div>
             </el-menu-item>
@@ -208,38 +187,47 @@
           <el-sub-menu index="ai" class="sub-menu-enhanced">
             <template #title>
               <div class="menu-item-content">
-                <el-icon class="menu-icon"><Robot /></el-icon>
+                <el-icon class="menu-icon"><svg t="1761100393828" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1844" width="200" height="200"><path d="M512 85.333333a85.333333 85.333333 0 0 1 85.333333 85.333334c0 31.573333-17.066667 59.306667-42.666666 73.813333V298.666667h42.666666a298.666667 298.666667 0 0 1 298.666667 298.666666h42.666667a42.666667 42.666667 0 0 1 42.666666 42.666667v128a42.666667 42.666667 0 0 1-42.666666 42.666667h-42.666667v42.666666a85.333333 85.333333 0 0 1-85.333333 85.333334H213.333333a85.333333 85.333333 0 0 1-85.333333-85.333334v-42.666666H85.333333a42.666667 42.666667 0 0 1-42.666666-42.666667v-128a42.666667 42.666667 0 0 1 42.666666-42.666667h42.666667a298.666667 298.666667 0 0 1 298.666667-298.666666h42.666666V244.48c-25.6-14.506667-42.666667-42.24-42.666666-73.813333a85.333333 85.333333 0 0 1 85.333333-85.333334M320 554.666667A106.666667 106.666667 0 0 0 213.333333 661.333333 106.666667 106.666667 0 0 0 320 768a106.666667 106.666667 0 0 0 106.666667-106.666667A106.666667 106.666667 0 0 0 320 554.666667m384 0a106.666667 106.666667 0 0 0-106.666667 106.666666 106.666667 106.666667 0 0 0 106.666667 106.666667 106.666667 106.666667 0 0 0 106.666667-106.666667 106.666667 106.666667 0 0 0-106.666667-106.666666z" fill="#8a8a8a" p-id="1845"></path></svg></el-icon>
                 <span class="menu-text">AI 助手</span>
                 <div class="menu-indicator"></div>
               </div>
             </template>
             <el-menu-item index="/admin/ai-hotQuestions" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon>
+<!--                <el-icon>
                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M44 8H4V38H19L24 43L29 38H44V8Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15L20 32" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M28 15L27 32" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M33 20L16 20" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M32 27L15 27" stroke="#333" stroke-width="4" stroke-linecap="round"/></svg>
-                </el-icon>
+                </el-icon>-->
                 <span>热门问题管理</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/ai-chatConfig" class="sub-menu-item">
               <div class="sub-menu-content">
-                <el-icon><Tickets /></el-icon>
+<!--                <el-icon><Tickets /></el-icon>-->
                 <span>AI问答配置</span>
               </div>
             </el-menu-item>
           </el-sub-menu>
 
           <!-- 数据分析 -->
-          <el-menu-item index="/admin/analytics" class="menu-item-enhanced">
+          <el-menu-item index="/admin/data-analytics" class="menu-item-enhanced">
             <div class="menu-item-content">
-              <el-icon class="menu-icon"><DataAnalysis /></el-icon>
-              <span class="menu-text">数据分析</span>
+              <el-icon class="menu-icon">
+                <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="6" y="6" width="36" height="36" rx="3" ry="3" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+                  <path d="M14 34L20 28L26 32L34 20" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="14" cy="34" r="2" fill="currentColor"/>
+                  <circle cx="20" cy="28" r="2" fill="currentColor"/>
+                  <circle cx="26" cy="32" r="2" fill="currentColor"/>
+                  <circle cx="34" cy="20" r="2" fill="currentColor"/>
+                </svg>
+              </el-icon>
+              <span class="menu-text">数据分析中心</span>
               <div class="menu-indicator"></div>
             </div>
           </el-menu-item>
 
           <!-- 帮助中心 -->
-          <el-menu-item index="/admin/help" class="menu-item-enhanced">
+          <el-menu-item index="/admin/help-center" class="menu-item-enhanced">
             <div class="menu-item-content">
               <el-icon class="menu-icon">
                 <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C29.5228 44 34.5228 41.7614 38.1421 38.1421C41.7614 34.5228 44 29.5228 44 24C44 18.4772 41.7614 13.4772 38.1421 9.85786C34.5228 6.23858 29.5228 4 24 4C18.4772 4 13.4772 6.23858 9.85786 9.85786C6.23858 13.4772 4 18.4772 4 24C4 29.5228 6.23858 34.5228 9.85786 38.1421C13.4772 41.7614 18.4772 44 24 44Z" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M24 28.6248V24.6248C27.3137 24.6248 30 21.9385 30 18.6248C30 15.3111 27.3137 12.6248 24 12.6248C20.6863 12.6248 18 15.3111 18 18.6248" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" clip-rule="evenodd" d="M24 37.6248C25.3807 37.6248 26.5 36.5055 26.5 35.1248C26.5 33.7441 25.3807 32.6248 24 32.6248C22.6193 32.6248 21.5 33.7441 21.5 35.1248C21.5 36.5055 22.6193 37.6248 24 37.6248Z" fill="#333"/></svg>
@@ -260,10 +248,7 @@
           <div class="sidebar-toggle-mobile" @click="toggleSidebar">
             <i class="fas fa-bars"></i>
           </div>
-          <div class="header-title">
-            <h1>健康管理系统</h1>
-            <span class="subtitle">管理后台</span>
-          </div>
+
         </div>
 
         <!-- 优化的搜索栏 -->
@@ -295,11 +280,7 @@
         <div class="header-right">
           <!-- 快捷操作 -->
           <div class="quick-actions">
-            <el-tooltip content="数据统计" placement="bottom">
-              <div class="header-action" @click="goToAnalytics">
-                <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M44 5H3.99998V17H44V5Z" fill="#2F88FF" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M3.99998 41.0301L16.1756 28.7293L22.7549 35.0301L30.7982 27L35.2786 31.368" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 16.1719V42.1719" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M3.99998 16.1719V30.1719" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M13.0155 43H44" stroke="#333" stroke-width="4" stroke-linecap="round"/><path d="M17 11H38" stroke="#FFF" stroke-width="4" stroke-linecap="round"/><path d="M9.99998 10.9966H11" stroke="#FFF" stroke-width="4" stroke-linecap="round"/></svg>
-              </div>
-            </el-tooltip>
+
 
             <el-tooltip content="系统设置" placement="bottom">
               <div class="header-action" @click="goToSettings">
@@ -314,33 +295,6 @@
             </el-tooltip>
           </div>
 
-          <!-- 通知中心 -->
-          <div class="header-action notification-action" @click="toggleNotifications">
-            <i class="fas fa-bell"></i>
-            <div class="badge" v-if="notificationCount > 0">{{ notificationCount }}</div>
-            <transition name="dropdown">
-              <div v-show="showNotifications" class="notification-dropdown">
-                <div class="dropdown-header">
-                  <h3>通知中心</h3>
-                  <span @click.stop="markAllAsRead">全部标为已读</span>
-                </div>
-                <div class="dropdown-content">
-                  <div v-for="(n, i) in notifications" :key="i" class="notification-item" :class="{'unread': !n.read}">
-                    <div class="item-icon" :class="n.type">
-                      <i :class="getNotificationIcon(n.type)"></i>
-                    </div>
-                    <div class="item-content">
-                      <p>{{ n.message }}</p>
-                      <span class="time">{{ n.time }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="dropdown-footer" v-if="notifications.length > 0">
-                  <a href="#" @click.prevent="viewAllNotifications">查看全部通知</a>
-                </div>
-              </div>
-            </transition>
-          </div>
 
           <!-- 优化的用户信息 -->
           <div class="user-info" @click="toggleUserMenu">
@@ -378,38 +332,23 @@
 
                 <div class="dropdown-section">
                   <h4>账户管理</h4>
-                  <a href="#" class="dropdown-item" @click.prevent="viewProfile">
-                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="11" r="7" fill="#619be2" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 41C4 32.1634 12.0589 25 22 25" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="27" y="31" width="14" height="10" fill="#619be2" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 31V28C37 26.3431 35.6569 25 34 25C32.3431 25 31 26.3431 31 28V31" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>个人资料</span>
-                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="#2F88FF" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M14.4917 24.5H32.4917" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.4917 15.5L32.4917 24.5L23.4917 33.5" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </a>
-                  <a href="#" class="dropdown-item" @click.prevent="accountSettings">
-                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M34.0003 41L44 24L34.0003 7H14.0002L4 24L14.0002 41H34.0003Z" fill="#619be2" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M24 29C26.7614 29 29 26.7614 29 24C29 21.2386 26.7614 19 24 19C21.2386 19 19 21.2386 19 24C19 26.7614 21.2386 29 24 29Z" fill="#43CCF8" stroke="#FFF" stroke-width="4" stroke-linejoin="round"/></svg>
-                    <span>账户设置</span>
-                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="#2F88FF" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M14.4917 24.5H32.4917" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.4917 15.5L32.4917 24.5L23.4917 33.5" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </a>
-                  <a href="#" class="dropdown-item" @click.prevent="securitySettings">
-                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 8.25564L24.0086 3L42 8.25564V19.0337C42 30.3622 34.7502 40.4194 24.0026 44.0005C13.2521 40.4195 6 30.36 6 19.0287V8.25564Z" fill="#619be2" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M23.9497 14.9497V30.9497" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.9497 22.9497H31.9497" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>安全设置</span>
+                  <a href="#" class="dropdown-item" @click.prevent="accountManagement">
+                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 20C28.4183 20 32 16.4183 32 12C32 7.58172 28.4183 4 24 4C19.5817 4 16 7.58172 16 12C16 16.4183 19.5817 20 24 20Z" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 44C10 35.1634 16.268 28 24 28C31.732 28 38 35.1634 38 44" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 8L35 6L37 8" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 12L43 10L45 12" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 20L43 18L45 20" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>管理中心</span>
                     <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="#2F88FF" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M14.4917 24.5H32.4917" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.4917 15.5L32.4917 24.5L23.4917 33.5" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </a>
                 </div>
 
                 <div class="dropdown-divider"></div>
 
-                <div class="dropdown-section">
+<!--                <div class="dropdown-section">
                   <h4>系统</h4>
-                  <a href="#" class="dropdown-item" @click.prevent="systemPreferences">
-                   <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M41.5 10H35.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 6V14" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 10L5.5 10" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 24H5.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21.5 20V28" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M43.5 24H21.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M41.5 38H35.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 34V42" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 38H5.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>偏好设置</span>
+                  <a href="#" class="dropdown-item" @click.prevent="systemSettings">
+                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.2838 43.1713C14.9327 42.1736 11.8637 40.4571 9.37258 38.1552C6.95467 35.9167 5.17563 33.1895 4.17024 30.1655C-0.0573434 17.8736 7.97078 4.8052 20.2627 0.57264C32.5546 -3.65992 45.6231 4.37314 49.8556 16.6651C54.0881 28.957 46.0571 42.0255 33.7651 46.258C27.6221 48.374 21.0358 47.6714 15.4724 44.7464L14.0661 47.2971C13.3934 48.8387 11.6001 49.5468 10.0585 48.8741C8.51689 48.2014 7.80882 46.4081 8.48149 44.8665L9.88779 42.3158C12.2926 43.9421 15.0128 45.1296 17.9297 45.7862L18.2838 43.1713Z" fill="#2F88FF" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M24 36C30.6274 36 36 30.6274 36 24C36 17.3726 30.6274 12 24 12C17.3726 12 12 17.3726 12 24C12 30.6274 17.3726 36 24 36Z" fill="#43CCF8" stroke="#FFF" stroke-width="4" stroke-linejoin="round"/></svg>
+                    <span>系统设置</span>
                     <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M14.4917 24.5H32.4917" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.4917 15.5L32.4917 24.5L23.4917 33.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </a>
-                  <a href="#" class="dropdown-item" @click.prevent="helpCenter">
-                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M39 6H9C7.34315 6 6 7.34315 6 9V39C6 40.6569 7.34315 42 9 42H39C40.6569 42 42 40.6569 42 39V9C42 7.34315 40.6569 6 39 6Z" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M24 28.625V24.625C27.3137 24.625 30 21.9387 30 18.625C30 15.3113 27.3137 12.625 24 12.625C20.6863 12.625 18 15.3113 18 18.625" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" clip-rule="evenodd" d="M24 37.625C25.3807 37.625 26.5 36.5057 26.5 35.125C26.5 33.7443 25.3807 32.625 24 32.625C22.6193 32.625 21.5 33.7443 21.5 35.125C21.5 36.5057 22.6193 37.625 24 37.625Z" fill="#333"/></svg>
-                    <span>帮助中心</span>
-                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 44C35.0457 44 44 35.0457 44 24C44 12.9543 35.0457 4 24 4C12.9543 4 4 12.9543 4 24C4 35.0457 12.9543 44 24 44Z" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M14.4917 24.5H32.4917" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.4917 15.5L32.4917 24.5L23.4917 33.5" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </a>
-                </div>
+                </div>-->
 
                 <div class="dropdown-divider"></div>
                 <a href="#" class="dropdown-item logout" @click.prevent="logout">
@@ -423,11 +362,17 @@
       </div>
 
       <!-- 路由视图 - 显示子页面内容 -->
-      <div class="content">
-        <router-view v-slot="{ Component, route }">
-          <transition name="page" mode="out-in">
-            <component :is="Component" :key="route.path" />
-          </transition>
+      <div class="content" :class="{ 'loading': isPageLoading }">
+        <!-- 页面加载指示器 -->
+        <div v-if="isPageLoading" class="page-loading-overlay">
+          <div class="loading-spinner">
+            <div class="spinner-ring"></div>
+            <div class="loading-text">页面加载中...</div>
+          </div>
+        </div>
+
+        <router-view v-slot="{ Component }">
+          <component :is="Component" v-if="!isPageLoading" />
         </router-view>
       </div>
 
@@ -454,6 +399,15 @@ import { useRouter, useRoute } from 'vue-router';
 import { gsap } from 'gsap';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import adminAxios, { adminApi } from '@/utils/adminAxios.js';
+
+// 调试：组件创建时打印日志
+const componentId = Math.random().toString(36).substr(2, 9);
+console.log('🔄 AdminLayout 组件被创建！ID:', componentId, '时间:', new Date().toLocaleTimeString());
+
+// 在组件卸载时也打印日志
+onBeforeUnmount(() => {
+  console.log('💀 AdminLayout 组件被卸载！ID:', componentId, '时间:', new Date().toLocaleTimeString());
+});
 import {
   House,
   User,
@@ -516,11 +470,12 @@ const menuItems = ref([
   { name: '评论审核', path: '/admin/comment-audit', icon: 'fas fa-shield-alt' },
   { name: '审核历史', path: '/admin/audit-history', icon: 'fas fa-history' },
   { name: '健康管理', path: '/admin/health', icon: 'fas fa-heartbeat' },
+  { name: '健康科普管理', path: '/admin/health-science', icon: 'fas fa-heartbeat' },
   { name: '用户管理', path: '/admin/user', icon: 'fas fa-users' },
   { name: '系统管理', path: '/admin/system', icon: 'fas fa-cogs' },
   { name: 'AI助手', path: '/admin/ai', icon: 'fas fa-robot' },
   { name: '数据分析', path: '/admin/analytics', icon: 'fas fa-chart-bar' },
-  { name: '帮助中心', path: '/admin/help', icon: 'fas fa-question-circle' }
+  { name: '帮助中心', path: '/admin/help-center', icon: 'fas fa-hands-helping' }
 ]);
 
 // 获取当前路由路径
@@ -556,15 +511,42 @@ const handleLogoClick = () => {
   }
 };
 
+// 添加页面加载状态
+const isPageLoading = ref(false);
+
 // 菜单选择处理
-const handleMenuSelect = (index) => {
-  // 添加菜单选择动画
-  const menuItem = document.querySelector(`[index="${index}"]`);
-  if (menuItem) {
-    gsap.fromTo(menuItem,
-      { scale: 0.95 },
-      { scale: 1, duration: 0.2, ease: "back.out(1.7)" }
-    );
+const handleMenuSelect = async (index) => {
+  console.log('🎯 菜单点击:', index, '当前路径:', currentPath.value, '组件ID:', componentId);
+
+  // 如果点击的是当前页面，不进行跳转
+  if (index === currentPath.value) {
+    console.log('⏭️ 跳过：点击的是当前页面');
+    return;
+  }
+
+  // 显示加载状态
+  isPageLoading.value = true;
+  console.log('⏳ 开始路由跳转...');
+
+  try {
+    // 直接进行路由跳转
+    await router.push(index);
+    console.log('✅ 路由跳转成功');
+
+  } catch (error) {
+    console.error('❌ 路由跳转失败:', error);
+    ElMessage.error('页面跳转失败，请重试');
+  } finally {
+    // 短暂延迟后移除加载状态
+    setTimeout(() => {
+      isPageLoading.value = false;
+      console.log('🏁 加载状态已清除');
+    }, 150);
+  }
+
+  // 在移动端自动收起侧边栏
+  if (isMobile.value) {
+    sidebarCollapsed.value = false;
   }
 };
 
@@ -603,28 +585,15 @@ const toggleUserMenu = () => {
   if (showNotifications.value) showNotifications.value = false;
 };
 
-const viewProfile = () => {
-  router.push('/admin/profile');
+// 账户管理 - 跳转到管理员中心
+const accountManagement = () => {
+  router.push('/admin/admin-center');
   showUserMenu.value = false;
 };
 
-const accountSettings = () => {
-  router.push('/admin/account-settings');
-  showUserMenu.value = false;
-};
-
-const securitySettings = () => {
-  router.push('/admin/security-settings');
-  showUserMenu.value = false;
-};
-
-const systemPreferences = () => {
-  router.push('/admin/preferences');
-  showUserMenu.value = false;
-};
-
-const helpCenter = () => {
-  router.push('/admin/help');
+// 系统设置 - 合并原来的偏好设置和帮助中心
+const systemSettings = () => {
+  router.push('/admin/system-settings');
   showUserMenu.value = false;
 };
 
@@ -1099,35 +1068,78 @@ body {
     position: relative;
     overflow: hidden;
 
-    &:hover {
+    &:hover:not(.is-active) {
       background: linear-gradient(135deg,
-        rgba(82, 196, 26, 0.08) 0%,
-        rgba(24, 144, 255, 0.08) 100%
+        rgba(56, 158, 13, 0.08) 0%,
+        rgba(82, 196, 26, 0.08) 50%,
+        rgba(135, 208, 104, 0.08) 100%
       ) !important;
-      transform: translateX(2px);
+      color: #16a34a !important;
+      transform: translateX(3px);
+      border-radius: var(--radius-md);
+      box-shadow: 0 2px 8px rgba(56, 158, 13, 0.15);
 
       .menu-indicator {
         width: 3px;
-        opacity: 1;
+        opacity: 0.8;
+        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+      }
+
+      .menu-item-content {
+        .menu-icon {
+          transform: scale(1.05);
+          color: #16a34a !important;
+        }
+
+        .menu-text {
+          color: #16a34a !important;
+          font-weight: 600;
+        }
+      }
+
+      .el-icon {
+        color: #16a34a !important;
       }
     }
 
     &.is-active {
       background: linear-gradient(135deg,
-        rgba(82, 196, 26, 0.15) 0%,
-        rgba(24, 144, 255, 0.15) 100%
+        rgba(56, 158, 13, 0.15) 0%,
+        rgba(82, 196, 26, 0.15) 50%,
+        rgba(135, 208, 104, 0.15) 100%
       ) !important;
-      color: var(--primary-color) !important;
-      font-weight: 600;
+      color: #1a5f0a !important;
+      font-weight: 700 !important;
+      border-radius: var(--radius-md) !important;
+      box-shadow: 0 6px 16px rgba(56, 158, 13, 0.25) !important;
+      transform: translateX(6px) !important;
+      border: 2px solid rgba(56, 158, 13, 0.4) !important;
 
       .menu-indicator {
-        width: 3px;
+        width: 5px;
         opacity: 1;
-        background: var(--primary-color);
+        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+        box-shadow: 0 0 12px rgba(22, 163, 74, 0.6);
+      }
+
+      .menu-item-content {
+        .menu-icon {
+          background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+          color: #ffffff !important;
+          box-shadow: 0 6px 12px rgba(22, 163, 74, 0.4);
+          transform: scale(1.15);
+        }
+
+        .menu-text {
+          color: #1a5f0a !important;
+          text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+          font-weight: 800 !important;
+        }
       }
 
       .el-icon {
-        color: var(--primary-color) !important;
+        color: #1a5f0a !important;
+        font-weight: 900 !important;
       }
     }
   }
@@ -2178,21 +2190,19 @@ body {
 }
 
 .page-enter-active {
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.2s ease-out;
 }
 
 .page-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.6, 1);
+  transition: opacity 0.1s ease-in;
 }
 
 .page-enter-from {
   opacity: 0;
-  transform: translateX(20px);
 }
 
 .page-leave-to {
   opacity: 0;
-  transform: translateX(-20px);
 }
 
 /* 舒适绿色主题内容区域 */
@@ -2205,6 +2215,10 @@ body {
   position: relative;
   width: 100%;
   box-sizing: border-box;
+
+  &.loading {
+    pointer-events: none;
+  }
 
   /* 自定义滚动条 */
   &::-webkit-scrollbar {
@@ -2223,6 +2237,54 @@ body {
       background: rgba(82, 196, 26, 0.3);
     }
   }
+}
+
+/* 页面加载指示器 */
+.page-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.loading-spinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.spinner-ring {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #16a34a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.loading-text {
+  font-size: 14px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* 页脚样式 */
@@ -2437,4 +2499,6 @@ body {
     background: rgba(26, 32, 44, 0.95);
   }
 }
+
+
 </style>

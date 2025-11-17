@@ -8,15 +8,26 @@ spring:
     multipart:
       max-file-size: 100MB
       max-request-size: 100MB
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
   server:
     tomcat:
       connection-timeout: 60000
+      uri-encoding: UTF-8
+      # 注意：relaxed-query-chars 和 relaxed-path-chars 在 TomcatConfig.java 中配置
   jpa:
     hibernate.ddl-auto: update
-    show-sql: true
+    show-sql: false  # 关闭SQL日志输出
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false  # 关闭SQL格式化
+        # 关闭Hibernate详细日志
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
     database-platform: org.hibernate.dialect.MySQLDialect
     open-in-view: true
   data:
@@ -25,6 +36,13 @@ spring:
       port: 6379
       password: 123456
       database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
   rabbitmq:
     host: localhost
     port: 5672
@@ -79,11 +97,28 @@ spring:
         # 添加死信队列配置
         dead-letter-exchange: dlx.exchange
         dead-letter-routing-key: dlx.routing.key
-
+  # QQ邮箱SMTP配置
+  mail:
+    host: smtp.qq.com
+    port: 587
+    username: 2225263962@qq.com  # 替换为你的QQ邮箱
+    password: jxvuauedfvxaebag  # 替换为QQ邮箱授权码（不是QQ密码）
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+      nickname: 智慧健康社区  # 发件人昵称
 
 file:
   upload:
-    path: /data/uploads
+    dir: files  # 文件存储目录（相对于项目根目录）
+    path: /data/uploads  # 保留用于其他用途
     maxSize: 5242880  # 5MB
     allowedTypes:
       - image/jpeg
@@ -95,20 +130,24 @@ jwt:
   expiration: 604800000   # 24小时 86400000
 
 logging:
- # level:
-    # root: DEBUG
   level:
-   # org.springframework.security: ERROR
-  #  org.springframework.boot.autoconfigure.orm.jpa.JpaBaseConfiguration: ERROR
-    com.health: DEBUG
-    com:health:service:ai: DEBUG
-  #  com.health.mq: DEBUG
-  #  org.springframework.amqp: DEBUG
-  #  org.hibernate.SQL: DEBUG
-  #  org.hibernate.type: TRACE
-  #  org.springframework.web.socket: DEBUG
-  #  org.springframework.security: DEBUG
-  #  org.springframework.amqp.rabbit.listener: DEBUG
+    root: INFO  # 根日志级别设为INFO，减少DEBUG日志
+    com.health: INFO  # 应用日志级别设为INFO，保留关键日志
+    # 关闭Hibernate相关日志
+    org.hibernate: WARN
+    org.hibernate.SQL: OFF
+    org.hibernate.type.descriptor.sql.BasicBinder: OFF
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: OFF
+    # 关闭Spring框架详细日志
+    org.springframework: WARN
+    org.springframework.web: INFO
+    org.springframework.security: WARN
+    org.springframework.data.jpa: WARN
+    # 关闭数据库连接池日志
+    com.zaxxer.hikari: WARN
+    # 关闭RabbitMQ详细日志
+    org.springframework.amqp: WARN
+    org.springframework.amqp.rabbit: WARN
   group-configs:
     - group: 'default'
       packages-to-scan: com.health.controller  # 替换为实际包路径
@@ -120,9 +159,7 @@ clarifai:
 usda:
   api-key: "qAy1wWXTnIVaX8ABuzLNEnfKcTT2ZnUYnohe3SHs"
 
-# 百度AI审核配置
-
-
+# 百度AI审核配
 edamam:
   nutrition:
     app-id: "1eb59601"
@@ -159,7 +196,16 @@ aliyun:
     api-key: sk-86d42509b9c3489ea6607473d5c0995c  # 从环境变量获取，或使用默认值
     base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
     connect-timeout: 30  # 连接超时时间(秒)
-    read-timeout: 60     # 读取超时时间(秒
+    read-timeout: 60     # 读取超时时间(秒)
+  # 阿里云短信服务配置
+  sms:
+    enabled: true  # true=使用真实短信，false=使用模拟短信
+    use-sms-auth: true  # true=使用短信认证服务API(号码认证服务), false=使用传统短信服务API
+    access-key-id: LTAI5tB2PcvozhU6DuCH82PL  # 替换为你的AccessKey ID（从阿里云控制台AccessKey管理获取）
+    access-key-secret: 4XkS05SJQ10x4Z7BAClYdOUkEB5qdt  # 替换为你的AccessKey Secret（从阿里云控制台AccessKey管理获取）
+    sign-name: 速通互联验证码  # 短信认证服务平台提供的签名（从快速测试页面获取）
+    template-code: 100001  # 短信认证服务平台提供的模板CODE（从快速测试页面获取）
+    scheme-name: 智慧健康社区  # 号码认证方案名称（从号码认证方案管理页面获取）
 
 langchain4j:
   community:
@@ -167,5 +213,6 @@ langchain4j:
       streaming-chat-model:
       model-name: qwen-plus
       api-key: sk-86d42509b9c3489ea6607473d5c0995c
-server:
-  port: 8080
+
+
+

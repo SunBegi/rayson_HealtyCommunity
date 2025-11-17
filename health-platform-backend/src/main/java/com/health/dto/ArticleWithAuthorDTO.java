@@ -1,6 +1,7 @@
 package com.health.dto;
 
-public record ArticleWithAuthorDTO(
+public
+record ArticleWithAuthorDTO(
     Long id,
     String title,
     Long authorId,

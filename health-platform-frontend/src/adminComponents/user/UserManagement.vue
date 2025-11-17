@@ -180,6 +180,7 @@
           <thead>
             <tr>
               <th style="width: 80px;">头像</th>
+              <th style="width: 70px;">ID</th>
               <th style="width: 120px;">昵称</th>
               <th style="width: 140px;">手机号</th>
 <!--              <th style="width: 80px;">性别</th>
@@ -198,6 +199,9 @@
                 <div class="user-avatar">
                   <img :src="user.avatar || defaultAvatar" :alt="user.nickname" />
                 </div>
+              </td>
+              <td class="id-cell">
+                <span class="user-id">{{ user.id }}</span>
               </td>
               <td class="name-cell">
                 <div class="user-name">{{ user.nickname }}</div>
@@ -388,7 +392,16 @@
             </div>
             <div class="form-group">
               <label>手机号 <span class="required">*</span></label>
-              <input v-model="userForm.phone" type="tel" class="form-control" placeholder="请输入手机号" required maxlength="11">
+              <input
+                v-model="userForm.phone"
+                type="tel"
+                class="form-control"
+                placeholder="请输入手机号"
+                required
+                maxlength="11"
+                :disabled="isEditing"
+                :title="isEditing ? '已禁止在编辑模式下修改手机号' : ''"
+              >
             </div>
             <div class="form-group" v-if="!isEditing">
               <label>密码 <span class="required">*</span></label>
@@ -397,6 +410,19 @@
             <div class="form-group">
               <label>头像URL</label>
               <input v-model="userForm.avatar" type="url" class="form-control" placeholder="请输入头像URL（可选）">
+            </div>
+            <div class="form-group">
+              <label>上传头像（图片）</label>
+              <div style="display: flex; gap: 12px; align-items: center;">
+                <input ref="avatarFileInput" type="file" accept="image/*" @change="handleAvatarSelect" style="display: none;">
+                <button type="button" class="btn btn-secondary" @click="$refs.avatarFileInput.click()">选择图片</button>
+                <button type="button" class="btn btn-primary" @click="uploadAvatar" :disabled="!isEditing || !selectedAvatarFile">上传并更新</button>
+              </div>
+              <div v-if="avatarPreview" style="margin-top: 10px; display:flex; align-items:center; gap:10px;">
+                <img :src="avatarPreview" alt="预览" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0;"/>
+                <span style="color:#6b7280; font-size:12px;">预览</span>
+              </div>
+              <p v-if="!isEditing" style="margin-top:8px; color:#6b7280; font-size:12px;">提示：需要先创建用户后，方可通过文件上传方式更新头像</p>
             </div>
           </form>
         </div>
@@ -414,6 +440,7 @@
 
 <script>
 import adminAxios from '@/utils/adminAxios'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 export default {
   name: 'UserManagement',
@@ -454,6 +481,8 @@ export default {
         password: '',
         avatar: ''
       },
+      selectedAvatarFile: null,
+      avatarPreview: '',
       
       // 编辑状态
       isEditing: false,
@@ -765,40 +794,122 @@ export default {
       }
     },
 
-    // 重置密码
-    async resetPassword(user) {
-      const confirmed = confirm(`确定要重置用户"${user.nickname}"的密码吗？\n\n将为用户生成新的随机密码，请及时通知用户。`)
-      if (!confirmed) return
+    // 选择头像文件
+    handleAvatarSelect(e) {
+      const file = e.target.files && e.target.files[0]
+      if (!file) return
+      if (!file.type.startsWith('image/')) {
+        this.$message?.error('请选择图片文件') || alert('请选择图片文件')
+        return
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        this.$message?.error('图片大小不能超过5MB') || alert('图片大小不能超过5MB')
+        return
+      }
+      this.selectedAvatarFile = file
+      const reader = new FileReader()
+      reader.onload = (ev) => {
+        this.avatarPreview = ev.target?.result
+      }
+      reader.readAsDataURL(file)
+    },
 
+    // 上传头像（仅编辑模式可用）
+    async uploadAvatar() {
+      if (!this.isEditing) {
+        this.$message?.warning('请先创建用户后再上传头像') || alert('请先创建用户后再上传头像')
+        return
+      }
+      if (!this.userForm.id) {
+        this.$message?.error('缺少用户ID，无法上传头像') || alert('缺少用户ID，无法上传头像')
+        return
+      }
+      if (!this.selectedAvatarFile) {
+        this.$message?.warning('请先选择图片文件') || alert('请先选择图片文件')
+        return
+      }
       try {
-        const response = await adminAxios.put(`/api/admin/users/${user.id}/reset-password`)
-        if (response && response.success) {
-          this.$message?.success(`用户"${user.nickname}"密码重置成功，新密码：${response.data.newPassword}`) ||
-            alert(`用户"${user.nickname}"密码重置成功，新密码：${response.data.newPassword}`)
+        const fd = new FormData()
+        fd.append('avatar', this.selectedAvatarFile)
+        const res = await adminAxios.post(`/api/admin/users/${this.userForm.id}/avatar`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+        if (res && (res.success || res.data?.success)) {
+          const avatarUrl = res.data?.data || res.data || ''
+          this.userForm.avatar = avatarUrl
+          this.$message?.success('头像上传成功') || alert('头像上传成功')
+        } else {
+          const msg = res?.message || res?.data?.message || '上传失败'
+          this.$message?.error(msg) || alert(msg)
         }
       } catch (error) {
+        console.error('上传头像失败:', error)
+        this.$message?.error('上传头像失败：' + (error.response?.data?.message || error.message)) || alert('上传头像失败')
+      }
+    },
+
+    // 重置密码
+    async resetPassword(user) {
+      try {
+        await ElMessageBox.confirm(
+          `确定要重置用户"${user.nickname}"的密码吗？\n\n将为用户生成新的随机密码，请及时通知用户。`,
+          '确认重置密码',
+          {
+            confirmButtonText: '确定重置',
+            cancelButtonText: '取消',
+            type: 'warning',
+            center: true
+          }
+        )
+
+        const response = await adminAxios.put(`/api/admin/users/${user.id}/reset-password`)
+        if (response && response.success) {
+          ElMessage.success({
+            message: `用户"${user.nickname}"密码重置成功，新密码：${response.data.newPassword}`,
+            duration: 5000,
+            showClose: true
+          })
+        }
+      } catch (error) {
+        if (error === 'cancel') {
+          ElMessage.info('已取消重置密码')
+          return
+        }
         console.error('重置密码失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '重置密码失败'
-        this.$message?.error('重置密码失败：' + errorMessage) || alert('重置密码失败：' + errorMessage)
+        ElMessage.error('重置密码失败：' + errorMessage)
       }
     },
 
     // 删除用户
     async deleteUser(user) {
-      const confirmed = confirm(`确定要删除用户"${user.nickname}"吗？\n\n⚠️ 警告：删除后用户的所有数据将被清除，此操作不可恢复！\n\n用户信息：\n- ID: ${user.id}\n- 昵称: ${user.nickname}\n- 手机号: ${user.phone}`)
-      if (!confirmed) return
-
       try {
+        await ElMessageBox.confirm(
+          `确定要删除用户"${user.nickname}"吗？\n\n⚠️ 警告：删除后用户的所有数据将被清除，此操作不可恢复！\n\n用户信息：\n- ID: ${user.id}\n- 昵称: ${user.nickname}\n- 手机号: ${user.phone}`,
+          '确认删除用户',
+          {
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消',
+            type: 'error',
+            center: true,
+            dangerouslyUseHTMLString: false
+          }
+        )
+
         const response = await adminAxios.delete(`/api/admin/users/${user.id}`)
         if (response && response.success) {
-          this.$message?.success(`用户"${user.nickname}"删除成功`) || alert(`用户"${user.nickname}"删除成功`)
+          ElMessage.success(`用户"${user.nickname}"删除成功`)
           await this.loadUsers()
           await this.loadStatistics()
         }
       } catch (error) {
+        if (error === 'cancel') {
+          ElMessage.info('已取消删除')
+          return
+        }
         console.error('删除用户失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '删除失败'
-        this.$message?.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
+        ElMessage.error('删除失败：' + errorMessage)
       }
     },
 
@@ -1379,6 +1490,13 @@ export default {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.user-id {
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-weight: 600;
+  color: #6366f1;
+  font-size: 13px;
 }
 
 .user-name {
@@ -2073,5 +2191,163 @@ body .modal-content {
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Element Plus MessageBox 自定义样式 - 与弹窗样式保持一致 */
+:deep(.el-message-box) {
+  border-radius: 20px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3) !important;
+  border: none !important;
+  overflow: hidden !important;
+  background: white !important;
+  max-width: 500px !important;
+  width: 90% !important;
+  animation: modal-appear 0.3s ease !important;
+  position: relative !important;
+}
+
+:deep(.el-message-box::before) {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
+  border-radius: 20px 20px 0 0;
+  z-index: 1;
+}
+
+:deep(.el-message-box__header) {
+  padding: 28px 28px 20px 28px !important;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%) !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  position: relative;
+}
+
+:deep(.el-message-box__title) {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  background: linear-gradient(135deg, #1f2937 0%, #16a34a 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:deep(.el-message-box__headerbtn) {
+  width: 36px !important;
+  height: 36px !important;
+  border: 2px solid #e5e7eb !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+  border-radius: 12px !important;
+  top: 24px !important;
+  right: 24px !important;
+  transition: all 0.3s ease !important;
+}
+
+:deep(.el-message-box__headerbtn:hover) {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  border-color: #ef4444 !important;
+  transform: scale(1.1) rotate(90deg) !important;
+}
+
+:deep(.el-message-box__headerbtn .el-message-box__close) {
+  color: #6b7280 !important;
+  font-size: 14px !important;
+}
+
+:deep(.el-message-box__headerbtn:hover .el-message-box__close) {
+  color: white !important;
+}
+
+:deep(.el-message-box__content) {
+  padding: 28px !important;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #374151 !important;
+  font-size: 15px !important;
+  line-height: 1.6 !important;
+}
+
+:deep(.el-message-box__message) {
+  color: #374151 !important;
+  font-size: 15px !important;
+  line-height: 1.8 !important;
+  white-space: pre-line !important;
+}
+
+:deep(.el-message-box__message p) {
+  margin: 0 0 8px 0 !important;
+}
+
+:deep(.el-message-box__btns) {
+  padding: 20px 28px 28px 28px !important;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%) !important;
+  border-top: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  gap: 12px !important;
+  justify-content: flex-end !important;
+}
+
+:deep(.el-message-box__btns .el-button) {
+  padding: 12px 24px !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  transition: all 0.3s ease !important;
+  border: 2px solid transparent !important;
+  min-width: 100px !important;
+}
+
+:deep(.el-message-box__btns .el-button--primary) {
+  background: linear-gradient(135deg, #16a34a 0%, #059669 100%) !important;
+  border-color: #16a34a !important;
+  color: white !important;
+}
+
+:deep(.el-message-box__btns .el-button--primary:hover) {
+  transform: translateY(-2px) scale(1.02) !important;
+  box-shadow: 0 8px 25px rgba(22, 163, 74, 0.4) !important;
+}
+
+:deep(.el-message-box__btns .el-button--default) {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%) !important;
+  border-color: #d1d5db !important;
+  color: #374151 !important;
+}
+
+:deep(.el-message-box__btns .el-button--default:hover) {
+  background: linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%) !important;
+  transform: translateY(-2px) scale(1.02) !important;
+}
+
+/* 删除操作的特殊样式 */
+:deep(.el-message-box--error .el-message-box__header::before) {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #f87171 100%) !important;
+}
+
+:deep(.el-message-box--error .el-message-box__btns .el-button--primary) {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  border-color: #ef4444 !important;
+}
+
+:deep(.el-message-box--error .el-message-box__btns .el-button--primary:hover) {
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4) !important;
+}
+
+/* 警告类型的特殊样式 */
+:deep(.el-message-box--warning .el-message-box__header::before) {
+  background: linear-gradient(90deg, #f59e0b 0%, #d97706 50%, #fbbf24 100%) !important;
+}
+
+:deep(.el-message-box--warning .el-message-box__btns .el-button--primary) {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  border-color: #f59e0b !important;
+}
+
+:deep(.el-message-box--warning .el-message-box__btns .el-button--primary:hover) {
+  box-shadow: 0 8px 25px rgba(245, 158, 11, 0.4) !important;
 }
 </style>

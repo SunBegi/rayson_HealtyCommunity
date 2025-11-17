@@ -5,8 +5,6 @@ import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.orm.hibernate5.support.OpenSessionInViewFilter;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -57,11 +55,26 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // 统一使用Linux路径分隔符（Docker容器中）
+        String filePath = uploadDir.endsWith("/") ? uploadDir : uploadDir + "/";
+        
+        // 配置文件访问，支持中文文件名
+        // /files/** 路径映射到文件目录
         registry.addResourceHandler("/files/**")
-                    .addResourceLocations("file:" + uploadDir + "\\"); // Linux/Mac 用 "file:" + uploadDir + "/"
-
+                    .addResourceLocations("file:" + filePath)
+                    .setCachePeriod(3600); // 缓存1小时
+        
+        // /upload/** 路径向后兼容（已统一使用 /files/）
+        // 映射到 files 目录，以兼容旧的路径
+        // 注意：新上传的文件统一使用 /files/ 路径
+        registry.addResourceHandler("/upload/**")
+                    .addResourceLocations("file:" + filePath)  // 映射到 files 目录
+                    .setCachePeriod(3600); // 缓存1小时
+        
         registry.addResourceHandler("/sockjs-node/**")
                     .addResourceLocations("classpath:/META-INF/resources/webjars/sockjs-client/");
+        
+        log.info("文件服务配置完成，文件目录: {}，主要路径: /files/，兼容路径: /upload/", filePath);
 
 
 

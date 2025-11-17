@@ -15,7 +15,11 @@
       <div v-if="showList" class="notification-list" @click.stop>
         <div class="list-header">
           <span>通知中心</span>
-          <el-icon class="close-btn" @click="showList = false"><Close /></el-icon>
+          <div class="header-actions">
+            <el-button size="small" type="success" plain @click.stop="markAllAsRead">全部已读</el-button>
+            <el-button size="small" type="danger" plain @click.stop="clearAllNotifications">清空通知</el-button>
+            <el-icon class="close-btn" @click="showList = false"><Close /></el-icon>
+          </div>
         </div>
         <div v-if="notifications.length === 0" class="empty-tip">
           <i class="el-icon-bell"></i> 暂无新通知
@@ -71,6 +75,7 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { Message, Close } from '@element-plus/icons-vue'
 import request from "@/utils/request.js";
+import { getApiBaseURL } from '@/utils/apiBase'
 import message from "@/assets/picture/icon/message.png";
 import wsManager from '@/utils/websocket.js';  // 直接导入单例实例
 
@@ -249,9 +254,13 @@ const generateNotificationMessage = (notification) => {
         return `收藏了你的文章《${eventData.articleTitle || '未知文章'}》`;
       case 'ARTICLE_PUBLISH':
          return `发布了新文章《${eventData.title || '未知文章'}》`; // 显示文章标题
-     /* default:
+      case 'DIRECT_MESSAGE':
+        // 私信消息，显示消息预览
+        const content = eventData.contentPreview || eventData.content || '发送了一条消息'
+        return `发送了一条消息: ${content}`
+      default:
         // 如果 eventData 中有 message 字段，可能是旧数据格式或系统通知
-        return eventData.message || notification.message || '系统通知';*/
+        return eventData.message || notification.message || '系统通知'
     }
   } catch (error) {
     log('生成通知消息错误或解析eventData失败:', error, notification);
@@ -284,7 +293,7 @@ const handleNotificationClick = async (notification) => {
   // 仅当通知未读且有ID时发送请求
   if (!notification.read && notification.id) {
     try {
-      const response = await fetch(`http://localhost:8080/api/notifications/${notification.id}/read`, {
+      const response = await fetch(`${getApiBaseURL()}/notifications/${notification.id}/read`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token.value}`
@@ -318,15 +327,19 @@ const handleNotificationClick = async (notification) => {
   if (notification.type === 'COMMENT' && eventData.articleId && eventData.commentId) { // 使用大写的 COMMENT
     log('跳转到文章评论区:', eventData.articleId, eventData.commentId);
     router.push({
-      name: 'ArticleDetail',
+      name: 'ArticleDetailPage',
       params: { id: eventData.articleId },
-      query: { commentId: eventData.commentId }
+      query: { commentId: eventData.commentId, from: router.currentRoute.value.path }
     });
   }
   // 其他类型可后续补充，例如点击文章类通知跳转到文章详情页
   if (['LIKE', 'COLLECT', 'ARTICLE_PUBLISH'].includes(notification.type) && eventData.articleId) {
        log('跳转到文章详情页:', eventData.articleId);
-       router.push({ name: 'ArticleDetail', params: { id: eventData.articleId } });
+       router.push({ 
+         name: 'ArticleDetailPage', 
+         params: { id: eventData.articleId },
+         query: { from: router.currentRoute.value.path }
+       });
    }
 };
 
@@ -383,6 +396,46 @@ const goToUserProfile = (userId) => {
     });
   } else {
      log('用户ID缺失，无法跳转到用户主页');
+  }
+};
+
+// 全部已读
+const markAllAsRead = async () => {
+  try {
+    const res = await request('api/notifications/markAllRead', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    });
+    if (res?.code === '200' || res?.success) {
+      notifications.value = notifications.value.map(n => ({ ...n, read: true }));
+      notificationCount.value = 0;
+      ElMessage.success('已全部标记为已读');
+    } else {
+      ElMessage.error(res?.message || '操作失败');
+    }
+  } catch (e) {
+    log('全部已读失败', e);
+    ElMessage.error('网络错误，稍后重试');
+  }
+};
+
+// 清空通知
+const clearAllNotifications = async () => {
+  try {
+    const res = await request('api/notifications/clear', {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token.value}` }
+    });
+    if (res?.code === '200' || res?.success) {
+      notifications.value = [];
+      notificationCount.value = 0;
+      ElMessage.success('已清空通知');
+    } else {
+      ElMessage.error(res?.message || '操作失败');
+    }
+  } catch (e) {
+    log('清空通知失败', e);
+    ElMessage.error('网络错误，稍后重试');
   }
 };
 </script>
@@ -460,6 +513,11 @@ const goToUserProfile = (userId) => {
   font-size: 16px;
   color: #333;
   background: #f8fafd;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .close-btn {
   cursor: pointer;
@@ -560,10 +618,7 @@ const goToUserProfile = (userId) => {
   transform: translateY(-20px);
 }
 @media (max-width: 768px) {
-  .notification-badge {
-    /* 移除固定定位，让其在父容器中 */
-    /* right: 8px; */
-  }
+  .notification-badge { right: auto; }
   .notification-list {
     /* 移除固定定位 */
     /* right: 8px; */

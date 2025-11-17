@@ -269,8 +269,8 @@ public class AdminArticleController {
         PageResult<ArticleDTO> articles;
 
         if (tagName != null && !tagName.trim().isEmpty()) {
-            // 根据标签筛选文章
-            articles = articleService.getArticlesByTag(page, size, sortField, sortDirection, tagName);
+            // 根据标签筛选文章（暂时不传递userId，因为这是管理端接口）
+            articles = articleService.getArticlesByTag(page, size, sortField, sortDirection, tagName, null);
         } else {
             // 获取所有文章
             articles = articleService.getAllArticlesForManagement(page, size, sortField, sortDirection);

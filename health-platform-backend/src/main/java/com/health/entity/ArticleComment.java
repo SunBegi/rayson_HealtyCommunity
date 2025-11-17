@@ -7,8 +7,9 @@ package com.health.entity;
  * @Date: 2025-05-12 21:35
  * @Version: 1.0
  */
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.health.enums.CommentAuditStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -48,11 +49,11 @@ public class ArticleComment {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
-    @JsonIgnore // 避免循环引用
+    @JsonBackReference // 避免循环引用，表示关系的反向部分
     private ArticleComment parentComment;
 
     @OneToMany(mappedBy = "parentComment", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonIgnore // 避免循环引用
+    @JsonManagedReference // 表示关系的正向部分，会序列化replies
     private List<ArticleComment> replies = new ArrayList<>();
 
     @Column(name = "location")

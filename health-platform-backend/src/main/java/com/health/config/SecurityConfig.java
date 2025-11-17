@@ -19,7 +19,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
-import java.util.List;
 
 /**
  * @Author: 黄日盛
@@ -61,13 +60,16 @@ public class SecurityConfig {
                                 "/webjars/**",            // 前端依赖
 
                                 "/api/auth/**",         // 认证相关
-                                "/api/admin/**",         // 管理员认证相关（登录、注册等）
-                                "/api/HealthScience/**",
+                                "/api/admin/login",     // 管理员登录
+                                "/api/admin/register",  // 管理员注册
+                                "/api/health",         // 健康检查端点
+                                "/api/HealthScience/**", // 健康科普所有接口
                                 "/api/admin/audit/**",            //审核评论相关
                                 "/api/admin/audit/pending-human", //审核评论
-                                "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
                                 "/manager/home",        // 管理首页
-                                "/api/article/**",      // 文章查询类接口
+                                "/api/article/getAllArticles",  // 获取文章列表（公共接口，必须放在前面）
+                                "/api/article/getAuthorArticles", // 获取作者文章（公共接口）
+                                "/api/article/**",      // 其他文章查询类接口
                                 "/api/upload",          // 上传入口
                                 "/files/**",            // 文件访问
                                 "/upload/**",           // 上传目录
@@ -88,10 +90,19 @@ public class SecurityConfig {
                                 "/api/ai/hotQuestions",
                                 "/api/ai/chat",
                                 "/api/face/login",
+                                "/api/face/**",
                                 "/api/face/register",
+                                "/api/admin/auth/faceLogin",  // 管理员人脸登录接口
+                                "/api/admin/auth/sendEmailCode",  // 管理员发送邮箱验证码接口
+                                "/api/admin/auth/resetPasswordByEmail",  // 管理员通过邮箱重置密码接口
                                 "/api/admin/article/**",
+                                "/api/feedback/list",   // 获取反馈列表（公共）
+                                "/api/feedback/stats",  // 获取反馈统计（公共）
                                 "/error"                // 错误页面
                         ).permitAll()
+
+                        // 管理员接口需要认证
+                        .requestMatchers("/api/admin/**").authenticated()
 
                         // 需要认证的敏感操作（精确匹配）
                         .requestMatchers(

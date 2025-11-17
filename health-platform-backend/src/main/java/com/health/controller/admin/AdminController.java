@@ -68,7 +68,7 @@ public class AdminController {
         recordAfter = true
     )
     public ResponseEntity<?> register(@RequestBody @Valid RegisterRequest request) {
-        log.info("收到注册请求，手机号：{}，密码：{}", request.getPhone(), request.getPassword()); // 详细日志
+        log.info("收到管理员注册请求，手机号：{}", request.getPhone()); // 不记录密码，避免安全风险
         try {
             // 原有注册逻辑
             Admin admin = adminService.register(request);

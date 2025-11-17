@@ -67,12 +67,30 @@ public class EdamamMealPlannerService {
                         handleErrorResponse(response.code(), responseBody);
                     }
 
-                    return parseMealPlan(responseBody, request.getPlan().getSections());
+                    // 检查是否返回INCOMPLETE状态
+                    MealPlan mealPlan = parseMealPlan(responseBody, request.getPlan().getSections());
+                    if (mealPlan.getDays().isEmpty()) {
+                        // 如果返回INCOMPLETE或空结果，尝试减少条件重试
+                        JsonObject responseJson = JsonParser.parseString(responseBody).getAsJsonObject();
+                        if (responseJson.has("status") && "INCOMPLETE".equals(responseJson.get("status").getAsString())) {
+                            log.warn("API返回INCOMPLETE状态，尝试减少筛选条件后重试");
+                            JsonObject relaxedRequestBody = buildRelaxedRequestBody(request);
+                            if (relaxedRequestBody != null) {
+                                jsonBody = relaxedRequestBody.toString();
+                                log.debug("使用放宽条件后的请求体重试，请求体长度: {}字符", jsonBody.length());
+                                retries = 0; // 重置重试计数
+                                continue; // 使用放宽后的条件重试
+                            }
+                        }
+                    }
+                    
+                    return mealPlan;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new EdamamApiException("请求被中断", 500, e.getMessage());
                 } catch (IOException e) {
-                    throw new EdamamApiException("HTTP请求失败", e.hashCode(), e.getMessage());
+                    // 网络错误使用503（服务不可用）状态码，而不是hashCode
+                    throw new EdamamApiException("HTTP请求失败: " + e.getMessage(), 503, e.getMessage());
                 }
             }
         });
@@ -100,19 +118,34 @@ public class EdamamMealPlannerService {
         JsonObject planJson = new JsonObject();
 
         // 处理全局筛选条件
-        if (request.getPlan().getAccept() != null) {
+        if (request.getPlan().getAccept() != null && request.getPlan().getAccept().getAll() != null) {
             JsonObject acceptJson = new JsonObject();
             JsonArray allConditions = new JsonArray();
 
-            MealAcceptItem acceptItem = request.getPlan().getAccept().getAll().get(0); // 假设只有一个条件集合
+            // 合并所有acceptItem的字段（前端可能传多个item，每个item包含不同的字段）
+            List<String> mealList = new ArrayList<>();
+            List<String> dishList = new ArrayList<>();
+            List<String> dietList = new ArrayList<>();
+            List<String> healthList = new ArrayList<>();
+            List<String> cautionList = new ArrayList<>();
+            List<String> cuisineList = new ArrayList<>();
 
-            // 添加各种类型的筛选条件
-            addConditionIfNotNull(allConditions, "dish", acceptItem.getDish());
-            addConditionIfNotNull(allConditions, "meal", acceptItem.getMeal());
-            addConditionIfNotNull(allConditions, "health", acceptItem.getHealth());
-            addConditionIfNotNull(allConditions, "diet", acceptItem.getDiet());
-            addConditionIfNotNull(allConditions, "cuisine", acceptItem.getCuisine());
-            addConditionIfNotNull(allConditions, "caution", acceptItem.getCaution());
+            for (MealAcceptItem acceptItem : request.getPlan().getAccept().getAll()) {
+                if (acceptItem.getMeal() != null) mealList.addAll(acceptItem.getMeal());
+                if (acceptItem.getDish() != null) dishList.addAll(acceptItem.getDish());
+                if (acceptItem.getDiet() != null) dietList.addAll(acceptItem.getDiet());
+                if (acceptItem.getHealth() != null) healthList.addAll(acceptItem.getHealth());
+                if (acceptItem.getCaution() != null) cautionList.addAll(acceptItem.getCaution());
+                if (acceptItem.getCuisine() != null) cuisineList.addAll(acceptItem.getCuisine());
+            }
+
+            // 添加各种类型的筛选条件（按API要求的顺序，并验证格式）
+            addConditionIfNotNull(allConditions, "meal", mealList.isEmpty() ? null : mealList);
+            addConditionIfNotNull(allConditions, "dish", dishList.isEmpty() ? null : dishList);
+            addConditionIfNotNull(allConditions, "diet", dietList.isEmpty() ? null : dietList);
+            addConditionIfNotNull(allConditions, "health", healthList.isEmpty() ? null : healthList);
+            addConditionIfNotNull(allConditions, "caution", cautionList.isEmpty() ? null : cautionList);
+            addConditionIfNotNull(allConditions, "cuisine", cuisineList.isEmpty() ? null : cuisineList);
 
             if (!allConditions.isEmpty()) {
                 acceptJson.add("all", allConditions);
@@ -120,13 +153,22 @@ public class EdamamMealPlannerService {
             }
         }
 
-        // 处理全局营养限制
-        if (request.getPlan().getFit() != null) {
+        // 处理全局营养限制（验证营养代码是否有效）
+        if (request.getPlan().getFit() != null && !request.getPlan().getFit().isEmpty()) {
             JsonObject fitJson = new JsonObject();
             request.getPlan().getFit().forEach((nutrient, range) -> {
+                // 验证营养代码格式（应该是大写字母和数字，如 ENERC_KCAL）
+                if (nutrient != null && range != null && 
+                    (range.getMin() != null || range.getMax() != null)) {
+                    // 只添加有效的营养范围（min和max至少有一个不为null）
+                    if (range.getMin() != null || range.getMax() != null) {
                 fitJson.add(nutrient, buildRangeObject(range));
+                    }
+                }
             });
+            if (fitJson.size() > 0) {
             planJson.add("fit", fitJson);
+            }
         }
 
         // 处理餐段配置
@@ -137,6 +179,128 @@ public class EdamamMealPlannerService {
         root.add("plan", planJson);
         log.debug("构建的请求体: {}", root);
         return root;
+    }
+
+    /**
+     * 构建放宽条件的请求体（当API返回INCOMPLETE时使用）
+     * 策略：减少health和diet标签数量，只保留最基础的几个
+     */
+    private JsonObject buildRelaxedRequestBody(MealPlanRequest request) {
+        try {
+            JsonObject root = new JsonObject();
+            root.addProperty("size", request.getSize());
+
+            JsonObject planJson = new JsonObject();
+
+            // 处理全局筛选条件 - 减少health和diet标签
+            if (request.getPlan().getAccept() != null && request.getPlan().getAccept().getAll() != null) {
+                JsonObject acceptJson = new JsonObject();
+                JsonArray allConditions = new JsonArray();
+
+                List<String> mealList = new ArrayList<>();
+                List<String> dishList = new ArrayList<>();
+                List<String> dietList = new ArrayList<>();
+                List<String> healthList = new ArrayList<>();
+                List<String> cautionList = new ArrayList<>();
+                List<String> cuisineList = new ArrayList<>();
+
+                for (MealAcceptItem acceptItem : request.getPlan().getAccept().getAll()) {
+                    if (acceptItem.getMeal() != null) mealList.addAll(acceptItem.getMeal());
+                    if (acceptItem.getDish() != null) dishList.addAll(acceptItem.getDish());
+                    if (acceptItem.getDiet() != null) dietList.addAll(acceptItem.getDiet());
+                    if (acceptItem.getHealth() != null) healthList.addAll(acceptItem.getHealth());
+                    if (acceptItem.getCaution() != null) cautionList.addAll(acceptItem.getCaution());
+                    if (acceptItem.getCuisine() != null) cuisineList.addAll(acceptItem.getCuisine());
+                }
+
+                // 放宽策略：只保留最基础的标签
+                // diet: 只保留balanced（最基础的）
+                List<String> relaxedDietList = dietList.isEmpty() ? Collections.emptyList() : List.of("balanced");
+                // health: 只保留前3个（如果有很多的话）
+                List<String> relaxedHealthList = healthList.isEmpty() ? Collections.emptyList() : 
+                    healthList.size() > 3 ? healthList.subList(0, 3) : healthList;
+                
+                // 过滤并添加条件
+                addConditionIfNotNull(allConditions, "meal", mealList.isEmpty() ? null : mealList);
+                addConditionIfNotNull(allConditions, "dish", dishList.isEmpty() ? null : dishList);
+                addConditionIfNotNull(allConditions, "diet", relaxedDietList.isEmpty() ? null : relaxedDietList);
+                addConditionIfNotNull(allConditions, "health", relaxedHealthList.isEmpty() ? null : relaxedHealthList);
+                // caution和cuisine不添加（减少条件）
+
+                if (!allConditions.isEmpty()) {
+                    acceptJson.add("all", allConditions);
+                    planJson.add("accept", acceptJson);
+                }
+            }
+
+            // 保留营养限制
+            if (request.getPlan().getFit() != null && !request.getPlan().getFit().isEmpty()) {
+                JsonObject fitJson = new JsonObject();
+                request.getPlan().getFit().forEach((nutrient, range) -> {
+                    if (nutrient != null && range != null && 
+                        (range.getMin() != null || range.getMax() != null)) {
+                        if (range.getMin() != null || range.getMax() != null) {
+                            fitJson.add(nutrient, buildRangeObject(range));
+                        }
+                    }
+                });
+                if (fitJson.size() > 0) {
+                    planJson.add("fit", fitJson);
+                }
+            }
+
+            // 保留餐段配置（但减少dish条件）
+            if (request.getPlan().getSections() != null) {
+                planJson.add("sections", buildRelaxedSections(request.getPlan().getSections()));
+            }
+
+            root.add("plan", planJson);
+            log.debug("构建放宽条件后的请求体完成");
+            return root;
+        } catch (Exception e) {
+            log.error("构建放宽条件请求体失败: {}", e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
+     * 构建放宽条件的餐段配置
+     */
+    private JsonObject buildRelaxedSections(Map<String, MealSection> sectionsMap) {
+        JsonObject sectionsJson = new JsonObject();
+
+        if (sectionsMap == null) {
+            return sectionsJson;
+        }
+
+        sectionsMap.forEach((sectionName, sectionConfig) -> {
+            JsonObject sectionJson = new JsonObject();
+
+            // 处理筛选条件 - 只保留meal，移除dish等其他条件
+            if (sectionConfig.getAccept() != null && sectionConfig.getAccept().getAll() != null) {
+                JsonObject acceptJson = new JsonObject();
+                JsonArray allConditions = new JsonArray();
+
+                List<String> mealList = new ArrayList<>();
+
+                for (MealAcceptItem acceptItem : sectionConfig.getAccept().getAll()) {
+                    if (acceptItem.getMeal() != null) mealList.addAll(acceptItem.getMeal());
+                    // 不添加dish、diet、health等条件，减少限制
+                }
+
+                // 只添加meal条件
+                addConditionIfNotNull(allConditions, "meal", mealList.isEmpty() ? null : mealList);
+
+                if (!allConditions.isEmpty()) {
+                    acceptJson.add("all", allConditions);
+                    sectionJson.add("accept", acceptJson);
+                }
+            }
+
+            sectionsJson.add(sectionName, sectionJson);
+        });
+
+        return sectionsJson;
     }
 
     /**
@@ -153,18 +317,34 @@ public class EdamamMealPlannerService {
             JsonObject sectionJson = new JsonObject();
 
             // 处理筛选条件
-            if (sectionConfig.getAccept() != null) {
+            if (sectionConfig.getAccept() != null && sectionConfig.getAccept().getAll() != null) {
                 JsonObject acceptJson = new JsonObject();
                 JsonArray allConditions = new JsonArray();
 
-                MealAcceptItem acceptItem = sectionConfig.getAccept().getAll().get(0); // 假设只有一个条件集合
+                // 合并所有acceptItem的字段（前端可能传多个item，每个item包含不同的字段）
+                List<String> mealList = new ArrayList<>();
+                List<String> dishList = new ArrayList<>();
+                List<String> dietList = new ArrayList<>();
+                List<String> healthList = new ArrayList<>();
+                List<String> cautionList = new ArrayList<>();
+                List<String> cuisineList = new ArrayList<>();
 
-                addConditionIfNotNull(allConditions, "dish", acceptItem.getDish());
-                addConditionIfNotNull(allConditions, "meal", acceptItem.getMeal());
-                addConditionIfNotNull(allConditions, "health", acceptItem.getHealth());
-                addConditionIfNotNull(allConditions, "diet", acceptItem.getDiet());
-                addConditionIfNotNull(allConditions, "cuisine", acceptItem.getCuisine());
-                addConditionIfNotNull(allConditions, "caution", acceptItem.getCaution());
+                for (MealAcceptItem acceptItem : sectionConfig.getAccept().getAll()) {
+                    if (acceptItem.getMeal() != null) mealList.addAll(acceptItem.getMeal());
+                    if (acceptItem.getDish() != null) dishList.addAll(acceptItem.getDish());
+                    if (acceptItem.getDiet() != null) dietList.addAll(acceptItem.getDiet());
+                    if (acceptItem.getHealth() != null) healthList.addAll(acceptItem.getHealth());
+                    if (acceptItem.getCaution() != null) cautionList.addAll(acceptItem.getCaution());
+                    if (acceptItem.getCuisine() != null) cuisineList.addAll(acceptItem.getCuisine());
+                }
+
+                // 添加各种类型的筛选条件（按API要求的顺序，并验证格式）
+                addConditionIfNotNull(allConditions, "meal", mealList.isEmpty() ? null : mealList);
+                addConditionIfNotNull(allConditions, "dish", dishList.isEmpty() ? null : dishList);
+                addConditionIfNotNull(allConditions, "diet", dietList.isEmpty() ? null : dietList);
+                addConditionIfNotNull(allConditions, "health", healthList.isEmpty() ? null : healthList);
+                addConditionIfNotNull(allConditions, "caution", cautionList.isEmpty() ? null : cautionList);
+                addConditionIfNotNull(allConditions, "cuisine", cuisineList.isEmpty() ? null : cuisineList);
 
                 if (!allConditions.isEmpty()) {
                     acceptJson.add("all", allConditions);
@@ -199,13 +379,202 @@ public class EdamamMealPlannerService {
 
     /**
      * 添加条件到JSON数组（如果不为空）
+     * 兜底策略：如果用户选择了选项但全部被过滤，自动添加一个基础的、确定支持的选项，确保有结果输出
      */
     private void addConditionIfNotNull(JsonArray conditions, String key, List<String> values) {
         if (values != null && !values.isEmpty()) {
+            // 验证和过滤标签
+            List<String> filteredValues = filterValidLabels(key, values);
+            // 只在DEBUG级别记录过滤详情，减少日志量
+            if (filteredValues.size() < values.size()) {
+                log.debug("过滤{}标签: 原始{}个 -> 过滤后{}个", key, values.size(), filteredValues.size());
+            }
+            
+            // 兜底策略：如果用户选择了选项但全部被过滤，添加一个基础的、确定支持的选项
+            if (filteredValues.isEmpty() && !values.isEmpty()) {
+                List<String> fallbackValues = getFallbackLabels(key);
+                if (!fallbackValues.isEmpty()) {
+                    filteredValues = fallbackValues;
+                    log.debug("{}标签全部被过滤，自动添加兜底选项: {}", key, fallbackValues);
+                } else {
+                    log.debug("{}标签全部被过滤，且无兜底选项，不添加到请求中", key);
+                }
+            }
+            
+            if (!filteredValues.isEmpty()) {
             JsonObject condition = new JsonObject();
-            condition.add(key, buildJsonArray(values));
+                condition.add(key, buildJsonArray(filteredValues));
             conditions.add(condition);
+            }
         }
+    }
+    
+    /**
+     * 获取兜底标签（当用户选择的所有选项都被过滤时使用）
+     * 返回基础的、确定支持的选项，确保API能够返回结果
+     */
+    private List<String> getFallbackLabels(String labelType) {
+        if ("diet".equals(labelType)) {
+            // diet: 使用最基础的"balanced"（均衡饮食）
+            return List.of("balanced");
+        } else if ("dish".equals(labelType)) {
+            // dish: 使用最基础的"main course"（主菜）
+            return List.of("main course");
+        } else if ("meal".equals(labelType)) {
+            // meal: 使用基础的三个餐段
+            return List.of("breakfast", "lunch", "dinner");
+        } else if ("health".equals(labelType)) {
+            // health: 不添加兜底（health是可选的，不影响结果生成）
+            return Collections.emptyList();
+        } else if ("caution".equals(labelType)) {
+            // caution: 不添加兜底（caution全部不支持，且不影响结果生成）
+            return Collections.emptyList();
+        } else {
+            // 其他类型：不添加兜底
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 验证和过滤标签，只保留Edamam API支持的标签
+     */
+    private List<String> filterValidLabels(String labelType, List<String> labels) {
+        if (labels == null || labels.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Set<String> validLabels;
+        if ("diet".equals(labelType)) {
+            // Edamam Meal Planner API 支持的 diet 标签（全小写）
+            validLabels = Set.of(
+                "balanced", "high-fiber", "high-protein", 
+                "low-carb", "low-fat", "low-sodium"
+            );
+        } else if ("health".equals(labelType)) {
+            // Edamam API 支持的 health 标签（全小写）
+            validLabels = Set.of(
+                "vegetarian", "vegan", "gluten-free", "peanut-free",
+                "tree-nut-free", "soy-free", "fish-free", "shellfish-free",
+                "egg-free", "dairy-free", "alcohol-free", "pork-free",
+                "red-meat-free", "crustacean-free", "sesame-free", "wheat-free"
+            );
+        } else if ("caution".equals(labelType)) {
+            // Edamam Meal Planner API 对 caution 标签的支持非常有限
+            // 根据实际API错误：Dairy-Free、Gluten-Free 都不支持
+            // 采用最保守策略：过滤掉所有caution标签，避免API报错
+            // 如果将来确认某些标签支持，可以添加到这个集合中
+            validLabels = Collections.emptySet(); // 空集合，所有caution标签都会被过滤
+            // 注意：目前Meal Planner API似乎不支持caution标签，所有caution标签都会被过滤掉
+        } else if ("meal".equals(labelType)) {
+            // Edamam API 支持的 meal 类型
+            validLabels = Set.of("breakfast", "lunch", "dinner", "snack", "teatime");
+        } else if ("dish".equals(labelType)) {
+            // Edamam Meal Planner API 支持的 dish 类型（注意：API使用小写，&前后有空格）
+            // 根据实际API错误，采用最保守策略，只保留最基础的、确定支持的标签
+            // API明确不支持（根据错误日志）：
+            //   - cookies & biscuits, grain, sandwich, beverage, pie & tart
+            // 采用最保守策略：只保留最基础的几个标签，其他不确定的一律过滤
+            // 只保留最基础的、确定支持的标签，避免API报错
+            validLabels = Set.of(
+                "main course", "side dish",
+                "salad", "soup",
+                "seafood", "pasta", "pizza"
+                // 注意：已移除的不支持标签（API明确报错）：
+                //   cookies & biscuits, grain, sandwich, beverage, pie & tart
+                // 已移除的不确定标签（保守策略）：
+                //   dessert, appetizer, bread, pancake, pastry, egg
+                // 如果还有其他标签报错，继续移除，只保留确定支持的
+            );
+        } else {
+            // 其他类型（cuisine等）直接返回，但转换为小写
+            return labels.stream()
+                .map(String::toLowerCase)
+                .distinct()
+                .collect(Collectors.toList());
+        }
+
+        // 过滤标签（caution保持原始格式，其他转换为小写）
+        List<String> filtered;
+        if ("caution".equals(labelType)) {
+            // caution标签保持原始格式（首字母大写）
+            filtered = labels.stream()
+                .map(this::convertCautionLabel)
+                .filter(label -> label != null) // 过滤掉null值（不支持的标签）
+                .filter(validLabels::contains)
+                .distinct()
+                .collect(Collectors.toList());
+        } else if ("dish".equals(labelType)) {
+            // dish标签需要特殊处理：转换为小写并处理&符号
+            filtered = labels.stream()
+                .map(label -> {
+                    if (label == null) return null;
+                    String lower = label.toLowerCase().trim();
+                    // 处理可能的格式差异
+                    lower = lower.replace("&", " & "); // 确保 & 前后有空格
+                    lower = lower.replaceAll("\\s+", " "); // 规范化空格
+                    return lower;
+                })
+                .filter(label -> label != null && validLabels.contains(label))
+                .distinct()
+                .collect(Collectors.toList());
+        } else {
+            // 其他类型转换为小写
+            filtered = labels.stream()
+                .map(String::toLowerCase)
+                .filter(validLabels::contains)
+                .distinct()
+                .collect(Collectors.toList());
+        }
+
+        if (filtered.size() < labels.size()) {
+            List<String> removed = new ArrayList<>();
+            if ("caution".equals(labelType)) {
+                // caution标签需要转换格式后再检查
+                for (String label : labels) {
+                    String converted = convertCautionLabel(label);
+                    if (converted == null || !validLabels.contains(converted)) {
+                        removed.add(label);
+                    }
+                }
+            } else if ("dish".equals(labelType)) {
+                // dish标签需要转换格式后再检查
+                for (String label : labels) {
+                    String normalized = label != null ? label.toLowerCase().trim() : null;
+                    if (normalized != null) {
+                        normalized = normalized.replace("&", " & ").replaceAll("\\s+", " ");
+                    }
+                    if (normalized == null || !validLabels.contains(normalized)) {
+                        removed.add(label);
+                    }
+                }
+            } else {
+                removed = labels.stream()
+                    .map(String::toLowerCase)
+                    .filter(label -> !validLabels.contains(label))
+                    .collect(Collectors.toList());
+            }
+            log.warn("过滤了不支持的{}标签: 原始{}个，过滤后{}个，已移除: {}", 
+                labelType, labels.size(), filtered.size(), removed);
+        }
+
+        return filtered;
+    }
+
+    /**
+     * 转换caution标签格式（转换为首字母大写格式，并处理特殊映射）
+     * 注意：由于Meal Planner API对caution标签支持非常有限（Dairy-Free、Gluten-Free都不支持），
+     * 目前采用最保守策略：过滤掉所有caution标签，避免API报错
+     */
+    private String convertCautionLabel(String label) {
+        if (label == null || label.isEmpty()) {
+            return label;
+        }
+        
+        // 注意：由于Meal Planner API对caution标签支持有限，所有caution标签都会被过滤
+        // 根据实际API错误：Dairy-Free、Gluten-Free 都不支持
+        // 如果将来API支持某些标签，可以在这里添加映射逻辑
+        // 目前直接返回null，让所有caution标签都被过滤掉
+        return null; // 所有caution标签都被过滤，避免API报错
     }
 
     /**
@@ -251,6 +620,16 @@ public class EdamamMealPlannerService {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
 
+            // 检查API返回的状态
+            if (root.has("status")) {
+                String status = root.get("status").getAsString();
+                if ("INCOMPLETE".equals(status)) {
+                    log.warn("Edamam API返回INCOMPLETE状态，可能原因：1) 条件过于严格无法生成餐单 2) API正在异步处理中");
+                    // 返回空的MealPlan，而不是抛出异常，让前端显示友好提示
+                    return mealPlan;
+                }
+            }
+
             if (root.has("selection") && root.get("selection").isJsonArray()) {
                 JsonArray selection = root.getAsJsonArray("selection");
 
@@ -263,6 +642,8 @@ public class EdamamMealPlannerService {
                 mealDays.forEach(day -> {
                     mealPlan.addDay("day" + dayCounter.getAndIncrement(), day);
                 });
+            } else {
+                log.warn("Edamam API响应中未找到selection字段，响应内容: {}", json);
             }
 
             return mealPlan;
@@ -401,12 +782,12 @@ public class EdamamMealPlannerService {
                 recipeUrl = section.getAsJsonObject("_links")
                         .getAsJsonObject("self")
                         .get("href").getAsString();
-                log.info("从_links.self.href获取食谱URL: {}", recipeUrl);
+                log.debug("从_links.self.href获取食谱URL");
             }
             // 备用：从assigned构建URL
             else if (section.has("assigned") && !section.get("assigned").isJsonNull()) {
                 String recipeUri = section.get("assigned").getAsString();
-                log.info("从assigned字段获取食谱URI: {}", recipeUri);
+                log.debug("从assigned字段获取食谱URI");
                 recipeUrl = buildRecipeApiUrl(recipeUri);
             }
 
@@ -427,13 +808,13 @@ public class EdamamMealPlannerService {
      */
     private MealItem fetchRecipeDetails(String recipeUrl) {
         if (recipeCache.containsKey(recipeUrl)) {
-            log.info("从缓存获取食谱详情: {}", recipeUrl);
+            log.debug("从缓存获取食谱详情");
             return mapToMealItem(recipeCache.get(recipeUrl));
         }
 
         // 构建带认证参数的URL
         String fullUrl = appendApiCredentials(recipeUrl);
-        log.info("调用食谱详情API: {}", fullUrl);
+        log.debug("调用食谱详情API");
 
         try {
             int retries = 0;
@@ -685,7 +1066,7 @@ public class EdamamMealPlannerService {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 boolean valid = response.code() == 200 || response.code() == 400;
-                log.info("验证结果: 状态码{}，有效:{}", response.code(), valid);
+                log.debug("API密钥验证: 状态码{}，有效:{}", response.code(), valid);
                 apiKeyCache.put(cacheKey, valid); // 缓存验证结果
                 return valid;
             }
@@ -699,24 +1080,20 @@ public class EdamamMealPlannerService {
      * 记录请求详情
      */
     private void logRequestDetails(String requestBody) {
-        log.info("================ Edamam 请求详情 ================");
-        log.info("URL: {}", buildEdamamUrl());
-        log.info("方法: POST");
-        log.info("头: Authorization=Basic ******, Edamam-Account-User=anonymous, Content-Type=application/json");
-        log.info("请求体:");
-        log.info(requestBody);
-        log.info("==================================================");
+        // 只在DEBUG级别记录详细请求信息，减少生产环境日志量
+        log.debug("Edamam API请求: URL={}, Body长度={}字符", buildEdamamUrl(), requestBody != null ? requestBody.length() : 0);
     }
 
     /**
      * 记录响应详情
      */
     private void logResponseDetails(Response response, String responseBody) {
-        log.info("================ Edamam 响应详情 ================");
-        log.info("状态码: {}", response.code());
-        log.info("响应体:");
-        log.info(responseBody);
-        log.info("==================================================");
+        // 只在DEBUG级别记录详细响应信息，错误时记录ERROR级别
+        if (response.isSuccessful()) {
+            log.debug("Edamam API响应: 状态码={}, 响应体长度={}字符", response.code(), responseBody != null ? responseBody.length() : 0);
+        } else {
+            log.error("Edamam API错误响应: 状态码={}, 响应体={}", response.code(), responseBody);
+        }
     }
 
     /**

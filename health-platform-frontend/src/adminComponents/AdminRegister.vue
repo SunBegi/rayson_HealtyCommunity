@@ -138,6 +138,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {Aim, EditPen, Lock, User} from "@element-plus/icons-vue";
 import { adminApi } from '@/utils/adminAxios';
+import { getApiBaseURL } from '@/utils/apiBase';
 
 const router = useRouter();
 
@@ -212,7 +213,7 @@ const handleRegister = async () => {
     };
 
     console.log('发送注册请求:', registerParams);
-    console.log('注册接口URL: http://localhost:8080/api/admin/operation/register');
+    console.log('注册接口URL:', `${getApiBaseURL()}/admin/operation/register`);
 
     // 调用管理员注册API
     const response = await adminApi.register(registerParams);

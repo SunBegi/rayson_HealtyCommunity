@@ -27,6 +27,7 @@ public class BaiduFaceUtil {
     private static final String FACE_REGISTER_URL = "https://aip.baidubce.com/rest/2.0/face/v3/faceset/user/add";
     private static final String FACE_GROUP_ADD_URL = "https://aip.baidubce.com/rest/2.0/face/v3/faceset/group/add";
     private static final String GROUP_ID = "Healthy_communityPlatform_User";//百度云中，可视化人脸库，用户组名
+    private static final String GROUP_ID_admin = "Healthy_communityPlatform_admin";//百度云中，可视化人脸库，用户组名-管理端
 
     /**
      * 获取百度云访问令牌
@@ -85,7 +86,7 @@ public class BaiduFaceUtil {
     }
 
     /**
-     * 人脸搜索
+     * 人脸搜索（用户版）
      * @param image 图片字节数组
      * @return 匹配的用户ID
      */
@@ -123,6 +124,44 @@ public class BaiduFaceUtil {
     }
 
     /**
+     * 人脸搜索（管理员版）
+     * @param image 图片字节数组
+     * @return 匹配的管理员手机号
+     */
+    public String faceSearchAdmin(byte[] image) {
+        try {
+            String base64Image = java.util.Base64.getEncoder().encodeToString(image);
+
+            JSONObject params = new JSONObject();
+            params.put("image", base64Image);
+            params.put("image_type", "BASE64");
+            params.put("group_id_list", GROUP_ID_admin);
+            params.put("match_threshold", 80); // 匹配阈值
+
+            String result = request(FACE_SEARCH_URL, params);
+            JSONObject jsonResult = JSON.parseObject(result);
+
+            if (jsonResult.getInteger("error_code") == 0) {
+                JSONObject resultObj = jsonResult.getJSONObject("result");
+                List<JSONObject> userList = resultObj.getJSONArray("user_list").toJavaList(JSONObject.class);
+
+                if (!userList.isEmpty()) {
+                    JSONObject bestMatch = userList.get(0);
+                    if (bestMatch.getDouble("score") >= 80) {
+                        return bestMatch.getString("user_id");
+                    }
+                }
+            } else {
+                System.out.println("管理员人脸搜索失败：" + jsonResult.getString("error_msg"));
+            }
+            return null;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /**
      * 发送HTTP请求到百度云API
      */
     private String request(String apiUrl, JSONObject params) throws Exception {
@@ -147,7 +186,7 @@ public class BaiduFaceUtil {
     }
 
     /**
-     * 人脸注册
+     * 人脸注册-用户版
      * @param image 图片字节数组
      * @param username 用户名
      * @param userInfo 用户信息
@@ -192,6 +231,52 @@ public class BaiduFaceUtil {
     }
 
     /**
+     * 人脸注册-用户版
+     * @param image 图片字节数组
+     * @param username 用户名
+     * @param userInfo 用户信息
+     * @return 是否注册成功
+     */
+    public boolean faceRegisterAdmin(byte[] image, String username, String userInfo) {
+        try {
+            // 确保用户组存在
+            ensureGroupExists();
+
+            // 先进行人脸检测
+            if (!detectFace(image)) {
+                System.out.println("人脸检测失败：未检测到有效人脸");
+                return false;
+            }
+
+            String base64Image = java.util.Base64.getEncoder().encodeToString(image);
+
+            JSONObject params = new JSONObject();
+            params.put("image", base64Image);
+            params.put("image_type", "BASE64");
+            params.put("group_id", GROUP_ID_admin);
+            params.put("user_id", username);
+            params.put("user_info", userInfo);
+            params.put("quality_control", "NORMAL");
+            params.put("liveness_control", "NORMAL");
+
+            String result = request(FACE_REGISTER_URL, params);
+            JSONObject jsonResult = JSON.parseObject(result);
+
+            if (jsonResult.getInteger("error_code") == 0) {
+                return true;
+            } else {
+                System.out.println("人脸注册失败，错误码：" + jsonResult.getInteger("error_code") +
+                        "，错误信息：" + jsonResult.getString("error_msg"));
+                return false;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+
+    /**
      * 人脸检测
      * @param image 图片字节数组
      * @return 是否检测到人脸
@@ -218,14 +303,36 @@ public class BaiduFaceUtil {
             return false;
         }
     }
+
     /**
-     * 从百度人脸库中删除用户
+     * 从百度人脸库中删除用户-用户版
      */
     public boolean faceDelete(String phone) {
         try {
             JSONObject params = new JSONObject();
             params.put("user_id", phone);
             params.put("group_id", GROUP_ID);
+
+            String result = request(
+                    "https://aip.baidubce.com/rest/2.0/face/v3/faceset/user/delete",
+                    params
+            );
+
+            return JSON.parseObject(result).getInteger("error_code") == 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * 从百度人脸库中删除用户-管理员版
+     */
+    public boolean faceDeleteAdmin(String phone) {
+        try {
+            JSONObject params = new JSONObject();
+            params.put("user_id", phone);
+            params.put("group_id", GROUP_ID_admin);
 
             String result = request(
                     "https://aip.baidubce.com/rest/2.0/face/v3/faceset/user/delete",

@@ -23,37 +23,37 @@
             @input="handleInput"
             @keydown.enter.prevent="submitComment"
         ></div>
-        <!-- 回复提示 -->
-        <div v-if="replyToComment.id" class="reply-hint">
-          回复 <span class="reply-nickname">{{ replyToComment.nickname }}</span>:
-          <button @click="cancelReply" class="cancel-reply">取消</button>
+        <!-- 回复提示 - 移到输入框内部 -->
+        <div v-if="replyToComment.id" class="reply-hint-inline">
+          <span class="reply-label">回复</span>
+          <span class="reply-nickname">{{ replyToComment.nickname }}</span>
+          <button @click="cancelReply" class="cancel-reply">×</button>
         </div>
       </div>
       <div class="input-actions">
-        <button class="emoji-btn" @click="toggleEmojiPicker">
-          <el-icon :size="18"><Picture /></el-icon>
-        </button>
-        <div class="upload-container">
-
-
-          <input type="file" id="imageUpload" accept="image/*" multiple @change="handleImageUpload" style="display: none;">
-          <div class="preview-container" v-if="uploadFiles.length">
-            <div v-for="(file, index) in uploadFiles" :key="index" class="preview-item">
-              <img :src="file.preview" alt="预览图" />
-              <span class="remove-btn" @click="removeUpload(index)">×</span>
+        <div class="input-actions-left">
+          <button class="emoji-btn" @click="toggleEmojiPicker">
+            <el-icon :size="18"><Picture /></el-icon>
+          </button>
+          <div class="upload-container">
+            <input type="file" id="imageUpload" accept="image/*" multiple @change="handleImageUpload" style="display: none;">
+            <div class="preview-container" v-if="uploadFiles.length">
+              <div v-for="(file, index) in uploadFiles" :key="index" class="preview-item">
+                <img :src="file.preview" alt="预览图" />
+                <span class="remove-btn" @click="removeUpload(index)">×</span>
+              </div>
             </div>
           </div>
         </div>
-        <el-checkbox v-model="forward" class="forward-check">
-          <span style="color: #87d068;">同时转发</span>
-        </el-checkbox>
-        <button
-            class="submit-btn"
-            :disabled="!getCommentContent().trim()"
-            @click="submitComment"
-        >
-          {{ replyToComment.id ? '回复' : '评论' }}
-        </button>
+        <div class="input-actions-right">
+          <button
+              class="submit-btn"
+              :disabled="!getCommentContent().trim()"
+              @click="submitComment"
+          >
+            {{ replyToComment.id ? '回复' : '评论' }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -81,39 +81,78 @@
         <!-- 时间和地点与操作按钮同一行 -->
         <div class="comment-footer">
           <div class="comment-time-location">
-            {{ formatTime(comment.createdAt) }} 来自 {{ comment.location || '未知' }}
+            {{ formatTime(comment.createdAt) }} 来自 {{ comment.location || userLocation }}
           </div>
           <div class="comment-actions">
             <button class="action-btn reply-btn" @click="startReply(comment)">
-              <el-icon class="icon-style"><EditPen /></el-icon>
+              <el-icon class="icon-style"><ChatDotRound /></el-icon>
               <span v-if="comment.replies && comment.replies.length">{{ comment.replies.length }}</span>
-            </button>
-            <button class="action-btn forward-btn" @click="forwardComment(comment)">
-              <el-icon class="icon-style"><ArrowRight /></el-icon>
-            </button>
-            <button class="action-btn like-btn" @click="likeComment(comment)" :class="{ active: comment.isLiked }">
-              <svg xmlns="http://www.w3.org/2000/svg" class="icon-style" width="16" height="16" viewBox="0 0 24 24" fill="none" :stroke="comment.isLiked ? '#ff4d4f' : '#87d068'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-              <span>{{ comment.commentLikeCount || 0 }}</span>
             </button>
           </div>
         </div>
 
         <!-- 回复列表 -->
         <div v-if="comment.replies && comment.replies.length" class="reply-list">
-          <div v-for="(reply, replyIdx) in comment.replies" :key="reply.id" class="reply-item">
-            <div class="reply-header">
-              <span class="reply-author">{{ reply.user?.nickname || '用户' }}</span>
-              <span class="reply-to">回复</span>
-              <span class="reply-target">{{ getReplyTarget(reply, comment) }}</span>
+          <!-- 显示第一条回复 -->
+          <div v-if="comment.replies.length > 0" class="reply-item compact">
+            <div class="reply-content-single-line">
+              <img :src="comment.replies[0].user?.avatar || user.avatar" class="reply-avatar" alt="回复者头像" />
+              <span class="reply-text">
+                <span class="reply-author-name">{{ comment.replies[0].user?.nickname || '用户' }}</span>
+                <span class="reply-target">回复 {{ comment.user?.nickname || '用户' }} ：</span>
+                <span class="reply-content-text" v-html="comment.replies[0].content"></span>
+              </span>
             </div>
-            <div class="reply-content" v-html="reply.content"></div>
-            <div class="reply-time">{{ formatTime(reply.createdAt) }}</div>
+            <div class="reply-time-location">
+              {{ formatTime(comment.replies[0].createdAt) }} 来自 {{ comment.replies[0].location || userLocation }}
+            </div>
+          </div>
+          
+          <!-- 展开/收起按钮 -->
+          <div v-if="comment.replies.length > 1" class="reply-expand">
+            <button @click="toggleReplies(comment)" class="expand-btn">
+              <span v-if="!comment.showAllReplies">
+                展开 {{ comment.replies.length - 1 }} 条回复
+                <el-icon><ArrowDown /></el-icon>
+              </span>
+              <span v-else>
+                收起回复
+                <el-icon><ArrowUp /></el-icon>
+              </span>
+            </button>
+          </div>
+          
+          <!-- 其他回复（展开时显示） -->
+          <div v-if="comment.showAllReplies && comment.replies.length > 1" class="additional-replies">
+            <div v-for="(reply, replyIdx) in comment.replies.slice(1)" :key="reply.id" class="reply-item compact">
+              <div class="reply-content-single-line">
+                <img :src="reply.user?.avatar || user.avatar" class="reply-avatar" alt="回复者头像" />
+                <span class="reply-text">
+                  <span class="reply-author-name">{{ reply.user?.nickname || '用户' }}</span>
+                  <span class="reply-target">回复 {{ comment.user?.nickname || '用户' }} ：</span>
+                  <span class="reply-content-text" v-html="reply.content"></span>
+                </span>
+              </div>
+              <div class="reply-time-location">
+                {{ formatTime(reply.createdAt) }} 来自 {{ reply.location || userLocation }}
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div v-if="comments.length > 5" class="view-more">
-        <button @click="viewMoreComments">查看更多评论</button>
+      <div v-if="!isDetailMode && comments.length > 3" class="view-more">
+        <button @click="goToArticleDetail" class="view-more-btn">查看更多评论</button>
+      </div>
+      
+      <!-- 详情模式加载状态 -->
+      <div v-if="isDetailMode && loadingMore" class="loading-more">
+        <el-icon class="is-loading"><Loading /></el-icon>
+        <span>加载更多评论...</span>
+      </div>
+      
+      <div v-if="isDetailMode && !hasMore && comments.length > 0" class="no-more">
+        没有更多评论了
       </div>
     </div>
   </div>
@@ -122,18 +161,21 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, onUnmounted, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import axios from 'axios';
+import axios from '@/utils/axios.js';
+import { useRouter } from 'vue-router';
 import { articleApi } from "@/api/article.js";
-import {EditPen, ArrowRight, Picture, Promotion} from '@element-plus/icons-vue';
+import {Picture, Promotion, ChatDotRound, ArrowDown, ArrowUp, Loading} from '@element-plus/icons-vue';
 import EmojiPicker from './EmojiPicker.vue'; // 导入表情选择器组件
+import { getUserLocation, getLocationText } from '@/utils/location';
+import { getFileUrl } from '@/utils/filePath';
 
 const props = defineProps({
-  articleId: {
-    type: Number,
-    required: true
-  }
+  articleId: { type: Number, required: true },
+  detailMode: { type: Boolean, default: false }
 });
 
+const emit = defineEmits(['comment-added']);
+const router = useRouter();
 const userInfo = JSON.parse(sessionStorage.getItem('userInfo')) || {};
 const user = ref({
   id: userInfo.id || 1,
@@ -141,12 +183,25 @@ const user = ref({
   avatar: userInfo.avatar || 'https://via.placeholder.com/40'
 });
 
+// 用户位置信息
+const userLocation = ref('获取中...');
+
+// 获取用户位置信息
+const loadUserLocation = async () => {
+  try {
+    const location = await getLocationText();
+    userLocation.value = location;
+  } catch (error) {
+    console.warn('获取位置失败:', error);
+    userLocation.value = '未知地区';
+  }
+};
+
 const commentInput = ref(null);
 const newComment = ref('');
 const comments = ref([]);
 const uploadFiles = ref([]);
 const showEmojiPicker = ref(false);
-const forward = ref(false);
 const replyToComment = ref({ id: null, nickname: '' });
 const placeholder = ref('说点什么吧...');
 const emojiPickerRef = ref(null); // 表情选择器组件引用
@@ -170,6 +225,16 @@ const handleClickOutside = (e) => {
       showEmojiPicker.value = false;
     }
   }
+};
+
+// 跳转到文章详细页面
+const goToArticleDetail = () => {
+  router.push(`/article/${props.articleId}`);
+};
+
+// 切换回复展开/收起
+const toggleReplies = (comment) => {
+  comment.showAllReplies = !comment.showAllReplies;
 };
 
 // 获取回复目标昵称
@@ -311,25 +376,34 @@ const resetForm = () => {
   commentInput.value.innerHTML = '';
   newComment.value = '';
   uploadFiles.value = [];
-  forward.value = false;
   replyToComment.value = { id: null, nickname: '' };
   placeholder.value = '说点什么吧...';
 };
 
 // 提交评论/回复
 const submitComment = async () => {
-  if (!userInfo.id) {
+  // 每次提交时都重新检查登录状态，确保获取最新的 token 和 userInfo
+  const token = sessionStorage.getItem('token');
+  const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+  
+  if (!token || !currentUserInfo.id) {
     ElMessageBox.confirm('请先登录以发表评论', '提示', {
       confirmButtonText: '登录',
       cancelButtonText: '取消',
       type: 'info'
     }).then(() => {
-      window.location.href = '/login';
+      router.push('/login');
     }).catch(() => {
       // 取消操作
     });
     return;
   }
+  
+  // 更新本地 userInfo 和 user 引用
+  Object.assign(userInfo, currentUserInfo);
+  user.value.id = currentUserInfo.id;
+  user.value.nickname = currentUserInfo.nickname || '用户';
+  user.value.avatar = currentUserInfo.avatar || 'https://via.placeholder.com/40';
 
   const content = getCommentContent();
   if (content.length > 200) {
@@ -345,9 +419,9 @@ const submitComment = async () => {
   try {
     const requestData = {
       content,
-      replyId: replyToComment.value.id,
-      forward: forward.value,
-      images: uploadFiles.value.map(file => file.file)
+      parentId: replyToComment.value.id, // 修复：使用parentId而不是replyId
+      images: uploadFiles.value.map(file => file.file),
+      location: userLocation.value // 添加位置信息
     };
 
     await articleApi.commentArticles(props.articleId, requestData);
@@ -375,81 +449,48 @@ const formatTime = (time) => {
   return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
 };
 
-// 点赞评论
-const likeComment = (comment) => {
-  if (!userInfo.id) {
-    ElMessageBox.confirm('请先登录以点赞', '提示', {
-      confirmButtonText: '登录',
-      cancelButtonText: '取消',
-      type: 'info'
-    }).then(() => {
-      window.location.href = '/login';
-    }).catch(() => {
-      // 取消操作
-    });
-    return;
-  }
 
-  comment.isLiked = !comment.isLiked;
-  comment.commentLikeCount = comment.isLiked
-      ? (comment.commentLikeCount || 0) + 1
-      : (comment.commentLikeCount || 0) - 1;
-
-  axios[comment.isLiked ? 'post' : 'delete'](`/api/comments/${comment.id}/like`)
-      .catch(error => {
-        console.error('点赞操作失败', error);
-        ElMessage.error('操作失败');
-        comment.isLiked = !comment.isLiked;
-        comment.commentLikeCount = comment.isLiked
-            ? (comment.commentLikeCount || 0) + 1
-            : (comment.commentLikeCount || 0) - 1;
-      });
-};
-
-// 转发评论
-const forwardComment = (comment) => {
-  if (!userInfo.id) {
-    ElMessageBox.confirm('请先登录以转发', '提示', {
-      confirmButtonText: '登录',
-      cancelButtonText: '取消',
-      type: 'info'
-    }).then(() => {
-      window.location.href = '/login';
-    }).catch(() => {
-      // 取消操作
-    });
-    return;
-  }
-
-  axios.post(`/api/comments/${comment.id}/forward`).then(() => {
-    ElMessage.success('转发成功');
-  }).catch(error => {
-    console.error('转发失败', error);
-    ElMessage.error('转发失败');
-  });
-};
 
 // 查看更多评论
 const viewMoreComments = () => {
   window.location.href = `/article/${props.articleId}/comments`;
 };
 
-// 获取评论
+// 获取评论（支持详情页分页累加）
+const isDetailMode = computed(() => props.detailMode);
+const page = ref(1);
+const pageSize = ref(10);
+
 const fetchComments = async () => {
   try {
     const res = await articleApi.getCommentsByArticleId(props.articleId);
-    comments.value = res.data;
-
+    const list = res?.data || [];
+    
+    if (isDetailMode.value) {
+      // 详情模式：分页累加
+      if (page.value === 1) {
+        comments.value = [];
+      }
+      comments.value = comments.value.concat(list);
+      
+      // 判断是否还有更多数据
+      hasMore.value = list.length >= pageSize.value;
+    } else {
+      // 普通模式：直接替换
+      comments.value = list;
+    }
+    
+    // 处理头像URL
     comments.value.forEach(comment => {
       comment.isLiked = false;
       if (comment.user && comment.user.avatar && !comment.user.avatar.startsWith('http')) {
-        comment.user.avatar = 'http://localhost:8080' + comment.user.avatar;
+        comment.user.avatar = getFileUrl(comment.user.avatar);
       }
       if (comment.replies && comment.replies.length) {
         comment.replies.forEach(reply => {
           reply.isLiked = false;
           if (reply.user && reply.user.avatar && !reply.user.avatar.startsWith('http')) {
-            reply.user.avatar = 'http://localhost:8080' + reply.user.avatar;
+            reply.user.avatar = getFileUrl(reply.user.avatar);
           }
         });
       }
@@ -457,6 +498,7 @@ const fetchComments = async () => {
   } catch (error) {
     console.error('获取评论失败', error);
     ElMessage.error('获取评论失败');
+    hasMore.value = false;
   }
 };
 
@@ -480,18 +522,45 @@ const onInputBlur = () => {
 };
 
 const displayedComments = computed(() => {
-  return comments.value.slice(0, 5);
+  return isDetailMode.value ? comments.value : comments.value.slice(0, 3);
 });
 
 onMounted(() => {
   fetchComments();
+  loadUserLocation();
   commentInput.value.innerHTML = placeholder.value;
   document.addEventListener('click', handleClickOutside);
+  if (isDetailMode.value) {
+    window.addEventListener('scroll', onScrollLoadMore);
+  }
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
+  if (isDetailMode.value) {
+    window.removeEventListener('scroll', onScrollLoadMore);
+  }
 });
+
+// 触底加载
+let ticking = false;
+const hasMore = ref(true);
+const loadingMore = ref(false);
+
+const onScrollLoadMore = () => {
+  if (ticking || loadingMore.value || !hasMore.value) return;
+  ticking = true;
+  requestAnimationFrame(async () => {
+    const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 200;
+    if (nearBottom) {
+      page.value += 1;
+      loadingMore.value = true;
+      await fetchComments();
+      loadingMore.value = false;
+    }
+    ticking = false;
+  });
+};
 
 watch(comments, (newComments) => {
   newComments.forEach(comment => {
@@ -523,34 +592,54 @@ watch(comments, (newComments) => {
 
 .comment-input-container {
   width: 100%;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e5e7eb;
+  position: relative;
+  overflow: hidden;
+}
+
+.comment-input-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(135deg, #87d068 0%, #66b347 100%);
+  border-radius: 12px 12px 0 0;
 }
 
 .input-wrapper {
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .comment-input {
   width: 95%;
-  min-height: 30px;
-  padding: 16px 20px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 16px;
-  line-height: 1.5;
-  background: #f9fafb;
+  min-height: 36px;
+  padding: 10px 14px;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
   transition: all 0.2s ease;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
   resize: none;
-  z-index: 20; /* 确保输入框z-index足够 */
+  z-index: 20;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .comment-input:focus {
   outline: none;
   border-color: #87d068;
-  background: white;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.05), 0 0 0 2px rgba(135, 208, 104, 0.2);
+  background: #ffffff;
+  box-shadow: 0 4px 20px rgba(135, 208, 104, 0.15), 0 0 0 3px rgba(135, 208, 104, 0.1);
+  transform: translateY(-1px);
 }
 
 .comment-input[data-placeholder]:empty:before {
@@ -560,118 +649,126 @@ watch(comments, (newComments) => {
   pointer-events: none;
 }
 
-.reply-hint {
-  position: absolute;
-  top: -28px;
-  left: 0;
-  font-size: 14px;
-  color: #6b7280;
-  background: white;
-  padding: 4px 12px;
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  z-index: 30;
+.reply-hint-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  font-size: 12px;
 }
 
-.reply-hint .reply-nickname {
+.reply-hint-inline .reply-label {
+  color: #0369a1;
+  font-weight: 500;
+}
+
+.reply-hint-inline .reply-nickname {
+  color: #0c4a6e;
   font-weight: 600;
-  color: #1f2937;
 }
 
-.reply-hint .cancel-reply {
-  color: #87d068;
-  margin-left: 8px;
+.reply-hint-inline .cancel-reply {
+  color: #dc2626;
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 4px;
   transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: bold;
+  background: rgba(220, 38, 38, 0.1);
+  border: none;
+  margin-left: auto;
 }
 
-.reply-hint .cancel-reply:hover {
-  background-color: rgba(135, 208, 104, 0.1);
+.reply-hint-inline .cancel-reply:hover {
+  background: rgba(220, 38, 38, 0.2);
+  transform: scale(1.1);
 }
 
 .input-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.input-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .emoji-btn, .image-btn, .submit-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 16px;
+  padding: 4px 8px;
   border: none;
-  border-radius: 20px;
+  border-radius: 12px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 11px;
+  font-weight: 500;
   transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  position: relative;
+  overflow: hidden;
 }
 
 .emoji-btn, .image-btn {
-  background: #f3f4f6;
-  color: #6b7280;
-  min-width: 40px;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  color: #64748b;
+  min-width: 28px;
+  border: 1px solid #e2e8f0;
 }
 
 .emoji-btn:hover, .image-btn:hover {
-  background: #e5e7eb;
-  color: #1f2937;
+  background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  color: #475569;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 .submit-btn {
   background: linear-gradient(135deg, #87d068 0%, #66b347 100%);
   color: white;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(135, 208, 104, 0.3);
-  min-width: 80px;
+  box-shadow: 0 1px 6px rgba(135, 208, 104, 0.15);
+  min-width: 50px;
+  border: 1px solid #66b347;
 }
 
 .submit-btn:disabled {
-  background: #d1d5db;
-  color: #9ca3af;
+  background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
+  color: #6b7280;
   cursor: not-allowed;
   box-shadow: none;
+  transform: none;
 }
 
 .submit-btn:not(:disabled):hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(135, 208, 104, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(135, 208, 104, 0.25);
+  background: linear-gradient(135deg, #66b347 0%, #4a8c2a 100%);
 }
 
-.submit-btn:active {
-  transform: translateY(1px);
-  box-shadow: 0 2px 6px rgba(135, 208, 104, 0.2);
+.submit-btn:not(:disabled):active {
+  transform: translateY(0px);
+  box-shadow: 0 1px 4px rgba(135, 208, 104, 0.15);
 }
 
-.forward-check {
-  margin-right: 10px;
-  flex-shrink: 0;
-}
-
-.forward-check .el-checkbox__label {
-  color: #87d068;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.forward-check .el-checkbox__inner {
-  border-color: #d1fae5;
-  background-color: #d1fae5;
-  transition: all 0.2s ease;
-}
-
-.forward-check .el-checkbox__inner:hover {
-  border-color: #a7f3d0;
-}
-
-.forward-check .el-checkbox__inner.is-checked {
-  background-color: #87d068;
-  border-color: #87d068;
-}
 
 /* 图片上传相关样式 */
 .upload-container {
@@ -829,69 +926,130 @@ watch(comments, (newComments) => {
   font-size: 12px;
 }
 
-.comment-item .action-btn.like-btn.active {
-  color: #ff4d4f;
-}
-
-.comment-item .action-btn.like-btn.active .icon-style {
-  transform: scale(1.1);
-}
-
-.comment-item .action-btn.like-btn.active svg {
-  fill: #ff4d4f;
-  stroke: #ff4d4f;
-}
 
 .comment-item .reply-list {
-  margin-top: 15px;
-  padding-left: 24px;
-  border-left: 2px solid #f3f4f6;
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid #e5e7eb;
+  background: #fafafa;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  position: relative;
 }
 
-.comment-item .reply-list .reply-item {
-  margin-bottom: 15px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #f0f0f0;
+.comment-item .reply-list::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(135deg, #87d068 0%, #66b347 100%);
+  border-radius: 1px;
 }
 
-.comment-item .reply-list .reply-item:last-child {
-  border-bottom: none;
+.comment-item .reply-list .reply-item.compact {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #f0f0f0;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.comment-item .reply-list .reply-item.compact:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  border-color: #87d068;
+}
+
+.comment-item .reply-list .reply-item.compact:last-child {
   margin-bottom: 0;
-  padding-bottom: 0;
 }
 
-.comment-item .reply-list .reply-item .reply-header {
+/* 紧凑回复样式 - 单行格式 */
+.reply-content-single-line {
+  display: flex;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.reply-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-right: 4px;
+  border: 1px solid #e5e7eb;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.reply-text {
+  display: flex;
+  align-items: center;
+  flex: 1;
   font-size: 12px;
-  color: #6b7280;
-  margin-bottom: 5px;
+  line-height: 1.3;
 }
 
-.comment-item .reply-list .reply-item .reply-header .reply-author {
+.reply-author-name {
   font-weight: 600;
   color: #1f2937;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 
-.comment-item .reply-list .reply-item .reply-header .reply-to {
-  margin-right: 4px;
-  color: #9ca3af;
+.reply-target {
+  color: #87d068;
+  font-weight: 500;
+  margin-right: 2px;
 }
 
-.comment-item .reply-list .reply-item .reply-header .reply-target {
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.comment-item .reply-list .reply-item .reply-content {
-  margin: 5px 0;
-  font-size: 14px;
-  line-height: 1.6;
+.reply-content-text {
   color: #374151;
+  flex: 1;
 }
 
-.comment-item .reply-list .reply-item .reply-time {
-  font-size: 11px;
+.reply-time-location {
+  font-size: 9px;
   color: #9ca3af;
+  margin-left: 20px;
+}
+
+/* 展开/收起按钮 */
+.reply-expand {
+  margin-top: 4px;
+  text-align: center;
+}
+
+.expand-btn {
+  background: none;
+  border: none;
+  color: #87d068;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto;
+}
+
+.expand-btn:hover {
+  background: rgba(135, 208, 104, 0.1);
+  color: #66b347;
+}
+
+.expand-btn .el-icon {
+  font-size: 10px;
+}
+
+/* 其他回复容器 */
+.additional-replies {
+  margin-top: 4px;
 }
 
 .no-comments {
@@ -932,29 +1090,46 @@ watch(comments, (newComments) => {
 
 .view-more {
   text-align: center;
-  margin-top: 20px;
+  margin-top: 12px;
 }
 
-.view-more button {
-  padding: 12px 32px;
-  border: 2px solid #87d068;
-  color: #87d068;
-  background: none;
-  border-radius: 20px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.view-more button:hover {
-  background: #87d068;
+.view-more-btn {
+  background: linear-gradient(135deg, #87d068 0%, #66b347 100%);
   color: white;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(135, 208, 104, 0.2);
+  border: none;
+  padding: 6px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 4px rgba(135, 208, 104, 0.3);
+}
+
+.view-more-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(135, 208, 104, 0.4);
 }
 
 .view-more button:active {
   transform: translateY(1px);
+}
+
+.loading-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  color: #666;
+  font-size: 14px;
+}
+
+.no-more {
+  text-align: center;
+  padding: 16px;
+  color: #999;
+  font-size: 14px;
+  font-style: italic;
 }
 </style>

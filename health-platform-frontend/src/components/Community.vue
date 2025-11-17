@@ -7,17 +7,26 @@
     <section class="sidebar-block">
       <h3 class="sidebar-title"><el-icon><Expand /></el-icon> &nbsp;健康分类</h3>
       <ul class="category-list">
-        <li v-for="category in categories" :key="category.id" class="category-item">
-          <router-link :to="category.link">{{ category.name }}</router-link>
+        <li v-for="category in categories" :key="category.id"
+            class="category-item"
+            :class="{ active: activeCategory === category.id }"
+            @click="switchCategory(category.id)">
+          <span>{{ category.name }}</span>
         </li>
       </ul>
     </section>
     <section class="sidebar-block">
       <h3 class="sidebar-title"><el-icon><Memo /></el-icon> &nbsp; 热门文章</h3>
       <ul class="hot-articles">
-        <li v-for="article in hotArticles" :key="article.id" class="article-item">
+        <li v-for="article in hotArticles" :key="article.id" class="article-item" @click="goToArticleDetail(article.id)">
           <img :src="hot">
-          <router-link :to="article.link">{{ article.title }}</router-link><hr>
+          <div class="article-info">
+            <span class="article-title">{{ article.title }}</span>
+            <div class="article-stats">
+              <span class="like-count">👍 {{ article.likeCount || 0 }}</span>
+              <span class="comment-count">💬 {{ article.commentCount || 0 }}</span>
+            </div>
+          </div>
         </li>
       </ul>
     </section>
@@ -31,15 +40,33 @@
 
   <!-- 中间主内容 -->
   <div class="content-primary">
-    <!-- 加载状态 -->
-    <div v-if="isLoading" class="loading">
-      <el-skeleton :rows="5" animated />
-      加载中...
+    <!-- 初始加载状态 -->
+    <div v-if="isLoading && articles.length === 0" class="loading">
+      <el-skeleton :rows="3" animated />
+      <p>加载中...</p>
     </div>
 
     <!-- 文章列表 -->
-    <div class="content-primary">
+    <div class="articles-container" v-else>
       <router-view :articles="articles"></router-view>
+
+      <!-- 加载更多状态 -->
+      <div v-if="isLoadingMore" class="loading-more">
+        <el-skeleton :rows="1" animated />
+        <p>加载更多...</p>
+      </div>
+
+      <!-- 没有更多数据 -->
+      <div v-if="!pagination.hasMore && articles.length > 0" class="no-more">
+        <p>已加载全部内容</p>
+      </div>
+
+      <!-- 空状态 -->
+      <div v-if="!isLoading && articles.length === 0" class="empty-state">
+        <el-icon size="64"><DocumentRemove /></el-icon>
+        <p>暂无文章</p>
+        <p class="empty-tip">换个分类试试吧</p>
+      </div>
     </div>
   </div>
 
@@ -65,120 +92,311 @@
 
       </ul>
     </section>
-    <!-- 专家推荐 -->
-    <section class="sidebar-block expert-recommend">
+    <!-- 健康数据统计 -->
+    <section class="sidebar-block health-stats">
       <h3 class="sidebar-title">
-        <img :src="expert"> 健康专家
+        <el-icon><DataAnalysis /></el-icon> 健康数据
       </h3>
-      <ExpertCard
-          v-for="expert in experts"
-          :key="expert.id"
-          :expert="expert"
-          class="mb-16"
-      />
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-number">{{ totalArticles }}</div>
+          <div class="stat-label">健康文章</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number">{{ totalUsers }}</div>
+          <div class="stat-label">活跃用户</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-number">{{ todayReads }}</div>
+          <div class="stat-label">今日阅读</div>
+        </div>
+      </div>
     </section>
   </aside>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watchEffect } from 'vue';
-import ExpertCard from '@/components/ExpertCard.vue';
+import { ref, onMounted, watchEffect, nextTick, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+
 import hot from '@/assets/hot.png';
 import hot_total from '@/assets/hot_total.png';
 import expert from '@/assets/expert.png';
 import { getArticles } from '@/api/article';
-import {ElMessage} from "element-plus";
-import {emitter} from "@/utils/eventBus.js";
-import Header from "@/components/Header.vue";
-import index_lun1 from '@/assets/index_lun1.jpg';
-import index_lun2 from '@/assets/index_lun2.jpg';
-import index_lun3 from '@/assets/index_lun3.jpg';
+import { ElMessage } from "element-plus";
+import { emitter } from "@/utils/eventBus.js";
+import { DataAnalysis, DocumentRemove } from '@element-plus/icons-vue';
+
+
+
+const router = useRouter();
 // 文章数据
 const articles = ref([]);
-// 分类数据
+// 热门文章数据
+const hotArticles = ref([]);
+// 统计数据
+const totalArticles = ref(1234);
+const totalUsers = ref(5678);
+const todayReads = ref(890);
+// 分类数据 - 从后端获取
 const categories = ref([
-  { id: 1, name: '最新动态', link: '/latest' },
-  { id: 2, name: '疾病预防', link: '/disease' },
-  { id: 3, name: '营养健康', link: '/nutrition' },
-  { id: 4, name: '运动健身', link: '/exercise' }
+  { id: 'all', name: '全部', tagName: null },
+  { id: 'health', name: '健康知识', tagName: '健康知识' },
+  { id: 'life', name: '日常生活', tagName: '日常生活' },
+  { id: 'exercise', name: '健身锻炼', tagName: '健身锻炼' },
+  { id: 'nutrition', name: '营养健康', tagName: '营养健康' },
+  { id: 'prevention', name: '疾病预防', tagName: '疾病预防' }
 ]);
 // 当前选中分类
 const activeCategory = ref('all');
-// 分页参数
+// 无限滚动参数
 const pagination = ref({
   page: 1,
-  size: 10,
-  total: 0
+  size: 4, // 初始加载4篇文章
+  total: 0,
+  hasMore: true
 });
 // 加载状态
 const isLoading = ref(false);
+const isLoadingMore = ref(false);
+// 防抖控制
+const scrollTimer = ref(null);
 
 // 获取文章数据
-const fetchArticles = async () => {
+const fetchArticles = async (isLoadMore = false) => {
   try {
-    isLoading.value = true;
+    if (isLoadMore) {
+      isLoadingMore.value = true;
+    } else {
+      isLoading.value = true;
+      pagination.value.page = 1;
+      pagination.value.size = 4; // 重置为初始加载数量
+      articles.value = [];
+    }
+
+    const currentCategory = categories.value.find(cat => cat.id === activeCategory.value);
+    console.log('当前分类:', currentCategory);
+    console.log('所有分类:', categories.value);
+    
     const params = {
       page: pagination.value.page,
       size: pagination.value.size,
-      tag: activeCategory.value !== 'all' ? activeCategory.value : undefined,
+      tagName: currentCategory?.tagName,
       sort: 'newest'
     };
 
+    console.log('API调用参数:', params);
     const response = await getArticles(params);
-    // 确保每个文章对象都有必要的属性，并统一ID字段
-    articles.value = response.content.map(article => {
+    console.log('API响应:', response);
+
+    // 处理不同格式的API响应
+    let articlesData = [];
+    if (response.content) {
+      // 分页格式
+      articlesData = response.content;
+    } else if (response.data && response.data.list) {
+      // 后端实际返回格式：{data: {list: [], total: 0, ...}}
+      articlesData = response.data.list;
+    } else if (Array.isArray(response)) {
+      // 直接数组格式
+      articlesData = response;
+    } else if (response.data && Array.isArray(response.data)) {
+      // 包装格式
+      articlesData = response.data;
+    } else if (response.records) {
+      // 另一种分页格式
+      articlesData = response.records;
+    }
+
+    console.log('解析后的文章数据:', articlesData);
+
+    // 处理文章数据
+    const newArticles = articlesData.map(article => {
       const articleId = article.id || article.articleId;
-      console.log('[Community] 处理文章:', {
-        id: article.id,
-        articleId: article.articleId,
-        unifiedId: articleId
-      });
       return {
         ...article,
-        id: articleId, // 统一使用id字段
-        articleId: articleId, // 同时设置articleId字段
+        id: articleId,
+        articleId: articleId,
         isLiked: article.isLiked || false,
         likeCount: article.likeCount || 0,
         commentCount: article.commentCount || 0,
-        collection: article.collection || 0
+        collection: article.collection || 0,
+        viewCount: article.viewCount || 0
       };
     });
-    pagination.value.total = response.totalElements;
+
+    if (isLoadMore) {
+      articles.value.push(...newArticles);
+    } else {
+      articles.value = newArticles;
+    }
+
+    // 处理分页信息
+    if (response.data && response.data.total !== undefined) {
+      // 后端实际返回格式
+      pagination.value.total = response.data.total || 0;
+    } else {
+      pagination.value.total = response.totalElements || 0;
+    }
+    pagination.value.hasMore = newArticles.length === pagination.value.size;
+
+    console.log('[Community] 文章加载完成:', {
+      category: activeCategory.value,
+      page: pagination.value.page,
+      total: articles.value.length,
+      hasMore: pagination.value.hasMore
+    });
   } catch (error) {
     console.error('加载失败:', error);
+    ElMessage.error('加载文章失败，请重试');
   } finally {
     isLoading.value = false;
+    isLoadingMore.value = false;
   }
 };
-// 模拟数据
-const bannerImages = ref([
-  {
-    id: 1,
-    url: index_lun1,
-    title: '健康生活从科普开始',
-    description: '探索最新健康知识，科学管理健康生活'
-  },
-  {
-    id: 2,
-    url: index_lun2,
-    title: '专家在线答疑',
-    description: '专业医生在线解答您的健康疑问'
-  },
-  {
-    id: 3,
-    url: index_lun3,
-    title: '健康中国行动',
-    description: '参与健康挑战，共同建设健康中国'
+
+// 切换分类
+const switchCategory = async (categoryId) => {
+  if (activeCategory.value === categoryId) return;
+
+  console.log('切换分类:', categoryId);
+  activeCategory.value = categoryId;
+
+  // 重新加载文章
+  await fetchArticles(false);
+
+  // 等待DOM更新后滚动到文章列表区域
+  await nextTick();
+  const articlesContainer = document.querySelector('.articles-container');
+  if (articlesContainer) {
+    articlesContainer.scrollIntoView({ 
+      behavior: 'smooth', 
+      block: 'start' 
+    });
+  } else {
+    // 如果找不到文章容器，滚动到页面顶部
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
   }
-]);
-// 监听参数变化自动加载
-watchEffect(() => {
-  fetchArticles();
-});
+};
+
+// 加载更多
+const loadMore = () => {
+  if (isLoadingMore.value || !pagination.value.hasMore) return;
+
+  pagination.value.page++;
+  pagination.value.size = 3; // 后续每次加载3篇文章
+  fetchArticles(true);
+};
+
+// 无限滚动监听 - 监听整个页面滚动
+const handleScroll = () => {
+  // 防抖处理
+  if (scrollTimer.value) {
+    clearTimeout(scrollTimer.value);
+  }
+
+  scrollTimer.value = setTimeout(() => {
+    // 获取页面滚动信息
+    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+    const windowHeight = window.innerHeight;
+    const documentHeight = document.documentElement.scrollHeight;
+
+    // 距离底部的距离
+    const distanceToBottom = documentHeight - (scrollTop + windowHeight);
+    const threshold = 300; // 距离底部300px时开始加载
+
+    // 当滚动到接近底部且不在加载状态时，触发加载更多
+    if (distanceToBottom < threshold && !isLoadingMore.value && pagination.value.hasMore) {
+      loadMore();
+    }
+  }, 100); // 100ms防抖
+};
+
+// 获取热门文章
+const fetchHotArticles = async () => {
+  try {
+    const params = {
+      page: 1,
+      size: 5,
+      sort: 'likeCount' // 按点赞数排序
+    };
+
+    console.log('获取热门文章参数:', params);
+    const response = await getArticles(params);
+    console.log('热门文章响应:', response);
+
+    hotArticles.value = (response.content || []).slice(0, 3).map(article => ({
+      ...article,
+      id: article.id || article.articleId
+    }));
+
+    console.log('热门文章数据:', hotArticles.value);
+  } catch (error) {
+    console.error('获取热门文章失败:', error);
+    // 设置默认的热门文章数据
+    hotArticles.value = [];
+  }
+};
+
+// 跳转到文章详情
+const goToArticleDetail = (articleId) => {
+  console.log('跳转到文章详情:', articleId);
+  if (!articleId) {
+    ElMessage.error('文章ID无效');
+    return;
+  }
+
+  try {
+    // 强制保存当前滚动位置
+    const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+    console.log('跳转前滚动位置:', currentScrollPosition);
+    sessionStorage.setItem('communityScrollPosition', currentScrollPosition.toString());
+    
+    // 跳转到文章详情页面
+    router.push(`/article/${articleId}`);
+  } catch (error) {
+    console.error('跳转失败:', error);
+    ElMessage.error('跳转失败，请重试');
+  }
+};
 
 // 初始化加载
-onMounted(fetchArticles);
+onMounted(async () => {
+  await fetchArticles();
+  await fetchHotArticles();
+
+  // 强制恢复滚动位置
+  const savedScrollPosition = sessionStorage.getItem('communityScrollPosition');
+  if (savedScrollPosition) {
+    const targetPosition = parseInt(savedScrollPosition);
+    console.log('恢复滚动位置到:', targetPosition);
+    
+    // 立即设置滚动位置
+    window.scrollTo(0, targetPosition);
+    
+    // 清理存储的位置
+    sessionStorage.removeItem('communityScrollPosition');
+  }
+
+  // 记录页面加载时的滚动位置
+  const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+  console.log('Community页面加载时滚动位置:', currentScrollPosition);
+
+  // 添加页面滚动监听
+  window.addEventListener('scroll', handleScroll, { passive: true });
+});
+
+// 清理监听器
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll);
+  if (scrollTimer.value) {
+    clearTimeout(scrollTimer.value);
+  }
+});
 
 // 模拟数据
 const hotTopics = ref([
@@ -189,10 +407,7 @@ const hotTopics = ref([
   { id: 5, title: '儿童营养膳食搭配指南' }
 ]);
 
-const hotArticles = ref([
-  { id: 1, title: '营养健康', link: '/article/1' },
-  { id: 2, title: '心血管疾病预防指南', link: '/article/2' },
-]);
+
 
 const healthTips = ref([
   '保持充足的睡眠对健康至关重要。',
@@ -202,16 +417,7 @@ const healthTips = ref([
   '减少压力，保持良好的心态。'
 ]);
 
-const experts = ref([
-  {
-    id: 1,
-    name: '王健康教授',
-    title: '心血管疾病专家',
-    answers: 428,
-    followers: 2563,
-    avatar: 'https://via.placeholder.com/150'
-  },
-]);
+
 
 // 添加文章后显示
 const handleRefresh = async (event) => {
@@ -296,6 +502,247 @@ onUnmounted(() => {
 
 <style scoped>
 @import "@/assets/scss/home.css";
+/* 分类列表样式 */
+.category-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.category-item {
+  padding: 12px 16px;
+  margin: 4px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
+}
+
+.category-item:hover {
+  background: rgba(135, 208, 104, 0.1);
+  border-color: rgba(135, 208, 104, 0.2);
+}
+
+.category-item.active {
+  background: linear-gradient(135deg, #87d068 0%, #52c41a 100%);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.category-item span {
+  display: block;
+  font-size: 14px;
+}
+
+/* 热门文章样式 */
+.hot-articles {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.article-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(16, 185, 129, 0.1);
+}
+
+.article-item:hover {
+  background: rgba(16, 185, 129, 0.05);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+}
+
+.article-item img {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.article-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.article-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  line-height: 1.4;
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.article-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.like-count, .comment-count {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 健康数据统计样式 */
+.health-stats .stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.stat-item {
+  text-align: center;
+  padding: 16px 12px;
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.8) 0%, rgba(236, 253, 245, 0.8) 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.1);
+  transition: all 0.3s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+}
+
+.stat-number {
+  font-size: 24px;
+  font-weight: 800;
+  color: #10b981;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #047857;
+  font-weight: 600;
+}
+
+/* 内容区域样式 */
+.content-primary {
+  min-height: calc(100vh - 200px);
+  padding-bottom: 40px;
+}
+
+.articles-container {
+  width: 100%;
+}
+
+/* 加载状态样式 */
+.loading, .loading-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: #6b7280;
+}
+
+.loading-more {
+  padding: 20px;
+}
+
+.loading p, .loading-more p {
+  margin: 12px 0 0 0;
+  font-size: 14px;
+}
+
+/* 空状态样式 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.empty-state .el-icon {
+  color: #d1d5db;
+  margin-bottom: 16px;
+}
+
+.empty-state p {
+  margin: 8px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty-tip {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  color: #9ca3af !important;
+}
+
+/* 没有更多数据样式 */
+.no-more {
+  text-align: center;
+  padding: 20px;
+  color: #9ca3af;
+  font-size: 14px;
+  border-top: 1px solid #f3f4f6;
+  margin-top: 20px;
+}
+
+.no-more p {
+  margin: 0;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .content-primary {
+    min-height: auto; /* 移除固定高度 */
+    padding-bottom: 30px; /* 增大底部间距 */
+  }
+
+  .category-item {
+    padding: 14px 16px; /* 增大内边距 */
+    font-size: 15px; /* 增大字体 */
+  }
+
+  .article-item {
+    padding: 16px 12px; /* 增大内边距 */
+    margin-bottom: 16px; /* 增大间距 */
+  }
+  
+  .article-item .article-title {
+    font-size: 17px; /* 增大字体 */
+    margin-bottom: 12px;
+  }
+  
+  .article-item .article-summary {
+    font-size: 15px; /* 增大字体 */
+    line-height: 1.7;
+  }
+
+  .stat-item {
+    padding: 16px 12px; /* 增大内边距 */
+  }
+
+  .stat-number {
+    font-size: 24px; /* 增大字体 */
+  }
+  
+  .stat-label {
+    font-size: 14px; /* 增大字体 */
+  }
+}
+
 .profile-btn img {
   width: 24px; /* 统一图片尺寸 */
   height: 24px;
@@ -472,16 +919,30 @@ onUnmounted(() => {
   color: #ddd;
 }
 
-@media (max-width: 768px) {
-
-  .carousel-container .el-carousel__item h3 {
-    font-size: 14px;
-  }
-
-
+@media (max-width: 1024px) {
   .Article-main-content {
-    margin-top: 40px;
-    padding-top: 1rem;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  
+  .left-sidebar,
+  .content-sidebar {
+    position: static;
+    max-width: 100%;
+    width: 100%;
+  }
+  
+  .content-primary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .Article-main-content {
+    margin-top: 20px;
+    padding: 1rem;
+    gap: 1.5rem; /* 增大间距 */
+    flex-direction: column;
   }
 
   .left-sidebar,
@@ -489,6 +950,87 @@ onUnmounted(() => {
     position: static;
     min-width: auto;
     width: 100%;
+    order: 2; /* 侧边栏放在内容后面 */
+  }
+  
+  .content-primary {
+    order: 1; /* 主内容在前面 */
+    width: 100%;
+    min-width: 0;
+    padding-bottom: 30px; /* 确保底部有足够空间 */
+  }
+  
+  .sidebar-block {
+    padding: 20px 16px; /* 增大内边距 */
+    margin-bottom: 20px; /* 增大间距 */
+  }
+  
+  .sidebar-block .sidebar-title {
+    font-size: 18px; /* 增大字体 */
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+  
+  .category-item {
+    padding: 14px 16px; /* 增大内边距 */
+    font-size: 15px; /* 增大字体 */
+    margin-bottom: 10px;
+  }
+  
+  .article-item {
+    padding: 16px; /* 增大内边距 */
+    flex-direction: column;
+    gap: 12px; /* 增大间距 */
+    margin-bottom: 16px;
+  }
+  
+  .article-item img {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+  
+  .article-info {
+    width: 100%;
+  }
+  
+  .article-info .article-title {
+    font-size: 17px; /* 增大字体 */
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+  
+  .article-info .article-summary {
+    font-size: 15px; /* 增大字体 */
+    line-height: 1.7;
+  }
+  
+  .stat-item {
+    padding: 16px 12px; /* 增大内边距 */
+  }
+  
+  .stat-number {
+    font-size: 24px; /* 增大字体 */
+  }
+  
+  .stat-label {
+    font-size: 14px; /* 增大字体 */
+  }
+  
+  .topic-item {
+    padding: 14px 0; /* 增大内边距 */
+    font-size: 15px; /* 增大字体 */
+  }
+  
+  .carousel-container .el-carousel__item h3 {
+    font-size: 16px; /* 增大字体 */
+  }
+  
+  .carousel-title {
+    font-size: 16px;
+    width: 90%;
+    padding: 8px 16px;
+    bottom: 10px;
   }
 
   .app-header {
@@ -497,6 +1039,98 @@ onUnmounted(() => {
 
   .app-header .main-nav {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .Article-main-content {
+    padding: 12px 10px;
+    gap: 16px;
+  }
+  
+  .sidebar-block {
+    padding: 16px 14px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+  }
+  
+  .sidebar-block .sidebar-title {
+    font-size: 16px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+  }
+  
+  .category-item {
+    padding: 12px 14px;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  
+  .article-item {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+
+  .article-item img {
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+    object-fit: cover;
+  }
+  
+  .article-info .article-title {
+    font-size: 16px;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .article-info .article-summary {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .article-stats {
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  
+  .stat-item {
+    padding: 14px 10px;
+  }
+  
+  .stat-number {
+    font-size: 22px;
+  }
+  
+  .stat-label {
+    font-size: 13px;
+  }
+  
+  .topic-item {
+    padding: 12px 0;
+    font-size: 14px;
+  }
+
+  .topic-item .rank {
+    min-width: 24px;
+    font-size: 14px;
+  }
+
+  .health-tips p {
+    font-size: 13px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  
+  .carousel-title {
+    font-size: 15px;
+    padding: 8px 14px;
+    width: 85%;
+  }
+
+  .carousel-container {
+    margin: 0.75rem auto 1.5rem;
+    border-radius: 10px;
   }
 }
 

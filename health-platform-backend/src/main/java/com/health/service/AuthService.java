@@ -52,7 +52,7 @@ public class AuthService {
             user.setNickname(request.getNickname());
 
             // 默认注册时用户的属性
-            user.setAvatar("http://localhost:8080/upload/article_2.png");
+            user.setAvatar("/files/article_2.png");
             
 
             // 3. 保存用户
@@ -82,5 +82,20 @@ public class AuthService {
 
     public User searchUserPasswordByPhone(String keyword) {
         return userRepository.searchUserPasswordByPhone(keyword);
+    }
+
+    /**
+     * 查找用户是否注册人脸
+     * @return
+     */
+    public boolean findIsFace(String phone) {
+        try {
+            return userRepository.countByIsFaceAndPhone(phone) > 0;
+        } catch (Exception e) {
+            // 打印详细错误信息，方便排查问题
+            System.err.println("查询人脸注册状态失败，手机号：" + phone);
+            e.printStackTrace();
+            throw new RuntimeException("查询人脸注册状态失败", e);
+        }
     }
 }

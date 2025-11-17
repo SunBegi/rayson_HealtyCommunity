@@ -170,6 +170,32 @@ public class AuditController {
     }
 
     /**
+     * 按审核状态查询评论（通用接口，支持任意状态包括FAILED）
+     */
+    @Operation(summary = "按状态查询评论", description = "根据审核状态查询评论列表，支持所有状态（包括FAILED），可以对这些评论进行操作")
+    @GetMapping("/comments")
+    public ResponseEntity<Result<PageResult<ArticleCommentAuditDTO>>> getCommentsByAuditStatus(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(required = false) String auditStatus  // 审核状态筛选（可选）
+    ) {
+        try {
+            // 创建 Pageable
+            Sort sort = Sort.by(Sort.Direction.fromString(sortDir), sortBy);
+            Pageable pageable = PageRequest.of(page, size, sort);
+
+            // 调用新的通用查询方法
+            PageResult<ArticleCommentAuditDTO> result = auditService.getCommentsByAuditStatus(pageable, auditStatus);
+            return ResponseEntity.ok(Result.success(result, "获取评论列表成功"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Result.error("获取评论列表失败: " + e.getMessage()));
+        }
+    }
+
+    /**
      * 获取审核统计数据
      */
     @Operation(summary = "获取审核统计数据", description = "获取审核相关的统计信息，包括各种状态的评论数量和今日审核情况")

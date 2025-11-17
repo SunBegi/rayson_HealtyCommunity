@@ -38,6 +38,14 @@ public interface AuditService {
     PageResult<ArticleCommentAuditDTO> getPendingHumanAuditComments(Pageable pageable, String auditStatus);
 
     /**
+     * 按审核状态查询评论（通用方法，支持任意状态包括FAILED）
+     * @param pageable 分页参数
+     * @param auditStatus 审核状态（可选，为空时查询所有可操作状态）
+     * @return 评论分页数据
+     */
+    PageResult<ArticleCommentAuditDTO> getCommentsByAuditStatus(Pageable pageable, String auditStatus);
+
+    /**
      * 查询审核日志（支持按状态、时间筛选）
      * @param pageable 分页参数
      * @return 审核日志分页数据

@@ -1,7 +1,6 @@
 package com.health.service;
 
 import com.health.entity.Articles;
-import com.health.entity.Follow;
 import com.health.entity.Notification;
 import com.health.entity.User;
 import com.health.event.base.BaseEvent;
@@ -55,7 +54,7 @@ public class NotificationService {
 
         User senderUser = userRepository.findById(senderUserId)
                 .orElseThrow(() -> new RuntimeException("发送者用户不存在: " + senderUserId));
-        User recipientUser = getRecipientUser(eventTypeStr, articleId);
+        User recipientUser = getRecipientUser(eventTypeStr, articleId, event);
         Articles article = getRelatedArticle(eventTypeStr, articleId);
 
         Notification notification = buildNotificationEntity(senderUser, recipientUser, eventTypeStr, article);
@@ -71,10 +70,27 @@ public class NotificationService {
         return notificationRepository.save(notification);
     }
 
-    private User getRecipientUser(String eventType, Long articleId) {
+    @Transactional
+    public void markAllAsReadByReceiver(String receiverNickname) {
+        notificationRepository.markAllReadByRecipient(receiverNickname);
+    }
+
+    @Transactional
+    public void clearAllByReceiver(String receiverNickname) {
+        notificationRepository.deleteAllByRecipient(receiverNickname);
+    }
+
+    private User getRecipientUser(String eventType, Long articleId, BaseEvent event) {
         if (EventType.FOLLOW.name().equals(eventType)) {
             return userRepository.findById(articleId)
                     .orElseThrow(() -> new RuntimeException("被关注用户不存在: " + articleId));
+        } else if (EventType.DIRECT_MESSAGE.name().equals(eventType)) {
+            // 私信事件的接收者从事件中获取
+            if (event instanceof com.health.event.impl.DirectMessageEvent dmEvent) {
+                return userRepository.findById(dmEvent.getReceiverId())
+                        .orElseThrow(() -> new RuntimeException("私信接收者不存在: " + dmEvent.getReceiverId()));
+            }
+            throw new RuntimeException("私信事件类型错误");
         } else {
             Articles article = articleService.getArticleEntityById(articleId);
             return article.getAuthor();
@@ -82,7 +98,7 @@ public class NotificationService {
     }
 
     private Articles getRelatedArticle(String eventType, Long articleId) {
-        return EventType.FOLLOW.name().equals(eventType) ? null :
+        return (EventType.FOLLOW.name().equals(eventType) || EventType.DIRECT_MESSAGE.name().equals(eventType)) ? null :
                 articleService.getArticleEntityById(articleId);
     }
 
@@ -131,6 +147,13 @@ public class NotificationService {
         } else if (eventType == EventType.FOLLOW) {
             eventData.put("followingId", recipientUser.getId());
             eventData.put("followingNickname", recipientUser.getNickname());
+        } else if (eventType == EventType.DIRECT_MESSAGE && event instanceof com.health.event.impl.DirectMessageEvent) {
+            com.health.event.impl.DirectMessageEvent dmEvent = (com.health.event.impl.DirectMessageEvent) event;
+            eventData.put("receiverId", dmEvent.getReceiverId());
+            eventData.put("contentType", dmEvent.getContentType());
+            eventData.put("content", dmEvent.getContent());
+            eventData.put("contentPreview", dmEvent.getContent().length() > 20 ? 
+                dmEvent.getContent().substring(0, 20) + "..." : dmEvent.getContent());
         }
     }
 

@@ -67,9 +67,9 @@
                   <li class="feature-item">推荐合适的运动方案</li>
                   <li class="feature-item">解答你关于健康、饮食和运动的各种问题</li>
                 </ul>
-                <p class="intro-text">
+<!--                <p class="intro-text">
                   随时可以向我提问，我会尽力为你提供帮助！
-                </p>
+                </p>-->
               </div>
             </div>
           </div>
@@ -115,46 +115,52 @@
 
         <!-- 输入区域 -->
         <div class="chat-input">
+          <!-- 录音状态提示 -->
+          <div v-if="isRecording" class="recording-indicator">
+            <div class="recording-animation">
+              <div class="recording-dot"></div>
+            </div>
+            <span class="recording-text">正在录音中，请说话...</span>
+            <el-button 
+                text 
+                size="small" 
+                class="cancel-recording-btn" 
+                @click="cancelRecording"
+            >
+              <el-icon><Close /></el-icon>
+              取消
+            </el-button>
+          </div>
+          
           <!-- 工具按钮栏与输入框一行 -->
           <div class="input-tools-wrapper">
-            <div class="header-right">
-              <button class="theme-toggle" @click="toggleDarkMode">
-                <i class="fa" :class="isDarkMode ? 'fa-sun-o' : 'fa-moon-o'">
-                  <img :src="showEyeModel()"
-                       width="50"
-                       height="50"
-                       @click="toggleLight"/>
-                </i>
-              </button>
-              <div class="user-profile" v-if="userInfo">
-                <img :src="userInfo.avatar || '/logo.png'" alt="用户头像" class="user-avatar" />
-                <span class="user-name">{{ userInfo.nickname || '用户' }}</span>
-                <button class="logout-btn" @click="logout">
-                  <i class="fa fa-sign-out"></i>
-                </button>
-              </div>
+            <!-- 用户信息显示 -->
+            <div class="user-info-display" v-if="isLoggedIn">
+              <img :src="userInfo.avatar || '/logo.png'" alt="用户头像" class="user-avatar" />
+              <span class="user-name">{{ userInfo.nickname || '用户' }}</span>
             </div>
+            
             <!-- 图片上传 -->
-            <el-upload
-                action="/api/upload"
-                :data="{ type: 'image' }"
-                :show-file-list="false"
-                :on-change="handleImageUpload"
-                accept="image/*"
-                :auto-upload="false"
-            >
-              <el-button text circle class="tool-btn">
-                <el-icon :size="22"><Picture /></el-icon>
-              </el-button>
-            </el-upload>
+            <el-tooltip content="上传图片" placement="top">
+              <el-upload
+                  action="/api/upload"
+                  :data="{ type: 'image' }"
+                  :show-file-list="false"
+                  :on-change="handleImageUpload"
+                  accept="image/*"
+                  :auto-upload="false"
+              >
+                <el-button text circle class="tool-btn">
+                  <el-icon :size="22"><Picture /></el-icon>
+                </el-button>
+              </el-upload>
+            </el-tooltip>
             <!-- 深度思考切换 -->
-            <button class="tool-btn" @click="toggleDeepMode">
-              <el-icon><Lightning /></el-icon>
-            </button>
-            <!-- 语音输入 -->
-            <button class="tool-btn" @click="startVoiceInput">
-              <el-icon><Microphone /></el-icon>
-            </button>
+            <el-tooltip :content="deepMode ? '关闭深度思考' : '开启深度思考'" placement="top">
+              <button class="tool-btn deep-think-btn" :class="{ 'active': deepMode }" @click="toggleDeepMode">
+                <el-icon><Lightning /></el-icon>
+              </button>
+            </el-tooltip>
 
             <div class="input-wrapper">
               <button class="emoji-btn">
@@ -166,9 +172,15 @@
                   @keyup.enter="sendMessage"
                   ref="textareaRef"
               ></textarea>
-              <button class="voice-btn">
-                <i class="fa fa-microphone"></i>
-              </button>
+              <el-tooltip content="点击开始语音输入" placement="top">
+                <button 
+                    class="voice-btn" 
+                    :class="{ 'recording': isRecording }"
+                    @click="toggleVoiceInput"
+                >
+                  <i class="fa fa-microphone"></i>
+                </button>
+              </el-tooltip>
             </div>
             <div class="send-controls">
               <button class="send-btn" @click="sendMessage" :disabled="isLoading || !inputValue.trim()">
@@ -184,24 +196,30 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, computed } from 'vue';
+import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { useUserStore } from '@/stores/userStore';
 import { getHotQuestions, chatWithAI } from '@/api/chat.js';
 import { format } from 'date-fns';
+import { ElMessage } from 'element-plus';
 import sun from '@/assets/picture/icon/sun.png'
 import moon from '@/assets/picture/icon/moon.png'
 import think from '@/assets/picture/gif/思考中.gif'
 import thinkSuccess from '@/assets/picture/gif/思考完成.gif'
 import sleep from '@/assets/picture/gif/睡眠.gif'
 import error from '@/assets/picture/gif/error.gif'
-import {Lightning, Microphone, Picture} from "@element-plus/icons-vue";
+import {Lightning, Microphone, Picture, Close} from "@element-plus/icons-vue";
 
 // 状态管理
 const isLightOn = ref(false);
 const userStore = useUserStore();
 const userInfo = computed(() => userStore.userInfo);
+// 检查是否已登录
+const isLoggedIn = computed(() => {
+  const token = sessionStorage.getItem('token');
+  return !!(token && userInfo.value && userInfo.value.id);
+});
 const hotQuestions = ref([]);
 const messages = ref([
   {
@@ -218,6 +236,8 @@ const textareaRef = ref(null);
 const isDarkMode = ref(false);
 const historyContainerRef = ref(null);
 const deepMode = ref(false);
+const isRecording = ref(false);
+const recognition = ref(null);
 
 // 历史对话
 const historyMessages = ref([
@@ -233,17 +253,6 @@ const historyMessages = ref([
   { content: "孕妇营养补充指南" }
 ]);
 
-/*护眼模式装换*/
-const toggleLight = () => {
-  isLightOn.value = !isLightOn.value;
-};
-
-// 返回当前要显示的图片路径
-const showEyeModel = () => {
-  return isLightOn.value
-      ? sun
-      : moon;
-};
 
 // 安全渲染Markdown
 const markedWithSanitize = (text) => {
@@ -353,9 +362,111 @@ const toggleDeepMode = () => {
   deepMode.value = !deepMode.value;
 };
 
-// 新增方法：语音输入（模拟）
-const startVoiceInput = () => {
-  alert('语音输入功能暂未实现，敬请期待～');
+// 语音输入功能
+const initSpeechRecognition = () => {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    return null;
+  }
+  
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognitionInstance = new SpeechRecognition();
+  
+  recognitionInstance.lang = 'zh-CN';
+  recognitionInstance.continuous = false;
+  recognitionInstance.interimResults = false;
+  
+  recognitionInstance.onstart = () => {
+    isRecording.value = true;
+    console.log('语音识别开始');
+    ElMessage({
+      message: '🎤 正在录音中，请说话...',
+      type: 'info',
+      duration: 2000,
+      showClose: true
+    });
+  };
+  
+  recognitionInstance.onresult = (event) => {
+    const transcript = Array.from(event.results)
+      .map(result => result[0].transcript)
+      .join('');
+    
+    inputValue.value += transcript;
+    console.log('语音识别结果:', transcript);
+    // 移除识别成功的message提示，因为文字已经显示出来了
+  };
+  
+  recognitionInstance.onerror = (event) => {
+    console.error('语音识别错误:', event.error);
+    isRecording.value = false;
+    
+    let errorMessage = '语音识别失败';
+    if (event.error === 'not-allowed') {
+      errorMessage = '请允许麦克风权限';
+    } else if (event.error === 'no-speech') {
+      // 未检测到语音不提示，静默处理
+      return;
+    } else if (event.error === 'audio-capture') {
+      errorMessage = '无法访问麦克风';
+    }
+    
+    ElMessage({
+      message: errorMessage,
+      type: 'error',
+      duration: 2000
+    });
+  };
+  
+  recognitionInstance.onend = () => {
+    isRecording.value = false;
+    console.log('语音识别结束');
+  };
+  
+  return recognitionInstance;
+};
+
+const toggleVoiceInput = () => {
+  if (!recognition.value) {
+    recognition.value = initSpeechRecognition();
+    
+    if (!recognition.value) {
+      ElMessage({
+        message: '您的浏览器不支持语音识别功能',
+        type: 'warning',
+        duration: 2500
+      });
+      return;
+    }
+  }
+  
+  if (isRecording.value) {
+    recognition.value.stop();
+  } else {
+    try {
+      recognition.value.start();
+    } catch (error) {
+      console.error('启动语音识别失败:', error);
+      ElMessage({
+        message: '启动语音识别失败，请重试',
+        type: 'error',
+        duration: 2000
+      });
+    }
+  }
+};
+
+// 取消录音
+const cancelRecording = () => {
+  if (recognition.value && isRecording.value) {
+    recognition.value.stop();
+    isRecording.value = false;
+    
+    ElMessage({
+      message: '已取消录音',
+      type: 'warning',
+      duration: 1500
+    });
+  }
 };
 
 // 填充问题
@@ -375,23 +486,6 @@ const scrollToBottom = () => {
 // 格式化日期
 const formatDate = (date) => {
   return format(date, 'yyyy-MM-dd HH:mm');
-};
-
-// 切换暗色模式
-const toggleDarkMode = () => {
-  isDarkMode.value = !isDarkMode.value;
-  document.documentElement.classList.add('theme-transition');
-  nextTick(() => {
-    document.documentElement.classList.toggle('dark', isDarkMode.value);
-    setTimeout(() => {
-      document.documentElement.classList.remove('theme-transition');
-    }, 500);
-  });
-};
-
-// 登出
-const logout = () => {
-  userStore.logout();
 };
 
 // 根据AI状态返回不同的头像
@@ -414,6 +508,7 @@ onMounted(() => {
     }
   });
 });
+
 </script>
 
 <style scoped>

@@ -1,13 +1,29 @@
 import axios from "axios";
 import { ElMessage } from "element-plus";
+import { getBackendBaseURL } from "@/utils/apiBase";
 
+// 确保baseURL在生产环境中是空字符串
+const baseURL = getBackendBaseURL();
 const request = axios.create({
-    baseURL: 'http://localhost:8080/',
-    timeout: 30000
+  baseURL: baseURL || '', // 确保是空字符串而不是undefined
+  timeout: 30000
 });
 
 request.interceptors.request.use(config => {
-    config.headers['Content-Type'] = 'application/json;charset=utf-8';
+    // 只有当请求不是FormData时才设置Content-Type
+    if (!(config.data instanceof FormData)) {
+        config.headers['Content-Type'] = 'application/json;charset=utf-8';
+    } else {
+        // FormData请求时，删除Content-Type让浏览器自动设置
+        delete config.headers['Content-Type'];
+    }
+    
+    // 自动添加认证头
+    const token = sessionStorage.getItem('token');
+    if (token) {
+        config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    
     return config
 }, error => {
     console.error('请求错误:', error)
@@ -15,8 +31,9 @@ request.interceptors.request.use(config => {
 });
 
 // 创建管理员专用的axios实例
+const adminBaseURL = getBackendBaseURL();
 const adminAxios = axios.create({
-    baseURL: 'http://localhost:8080/',
+    baseURL: adminBaseURL || '', // 确保是空字符串而不是undefined
     timeout: 30000
 });
 

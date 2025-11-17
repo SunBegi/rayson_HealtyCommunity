@@ -24,7 +24,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByPhone(String phone);
 
+    Optional<User> findByEmail(String email);
+
     boolean existsByPhone(String phone);
+
+    boolean existsByEmail(String email);
 
     @EntityGraph(attributePaths = "nickname")
     Optional<User> findByNickname(String nickname);
@@ -44,5 +48,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 统计今日新增用户数
     @Query("SELECT COUNT(u) FROM User u WHERE u.createdAt BETWEEN :startTime AND :endTime")
     Long countUsersByCreatedAtBetween(@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+
+    //查找是否注册人脸
+    @Query("select count(u) from User u where u.isFace = 1 AND u.phone = :phone")
+    long countByIsFaceAndPhone(@Param("phone") String phone);
+    
+    // 根据昵称或手机号搜索用户（分页）
+    @Query("SELECT u FROM User u WHERE u.nickname LIKE %:nickname% OR u.phone LIKE %:phone%")
+    org.springframework.data.domain.Page<User> findByNicknameContainingOrPhoneContaining(
+        @Param("nickname") String nickname, 
+        @Param("phone") String phone, 
+        org.springframework.data.domain.Pageable pageable);
+    
+    // 统计有健康记录的用户数量（活跃用户）
+    @Query("SELECT COUNT(DISTINCT u) FROM User u WHERE EXISTS (SELECT 1 FROM HealthData hd WHERE hd.user = u)")
+    Long countUsersWithHealthData();
 }
 

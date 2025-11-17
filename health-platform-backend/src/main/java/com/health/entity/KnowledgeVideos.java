@@ -1,6 +1,6 @@
 package com.health.entity;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -17,14 +17,18 @@ import lombok.Data;
 public class KnowledgeVideos {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     private String title;
-    private String duration;
-    private String thumbnail;
+    private String duration;        //分钟
+    private String thumbnail;       //封面
+    private String url;             //视频路径
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonBackReference // 避免循环引用
     @JoinColumn(name = "categories")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Categories categories;
+
+
 }
+

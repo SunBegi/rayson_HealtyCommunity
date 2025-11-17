@@ -5,9 +5,12 @@ import com.health.config.JwtAuthenticationFilter;
 import com.health.dto.*;
 import com.health.entity.User;
 import com.health.exception.BusinessException;
+import com.health.repository.UserRepository;
 import com.health.service.AuthService;
 import com.health.service.SmsService;
+import com.health.service.EmailService;
 import com.health.utils.JwtUtil;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import io.micrometer.common.util.StringUtils;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -45,7 +48,16 @@ public class AuthController {
     private SmsService smsService;
 
     @Autowired
+    private EmailService emailService;
+
+    @Autowired
     private RedisTemplate<String, String> redisTemplate; // 注入 RedisTemplate
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
     public AuthController() {
@@ -55,8 +67,7 @@ public class AuthController {
     // 用户注册
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody @Valid RegisterRequest request) {
-        //throw new BusinessException("测试异常：该手机号已注册"); // 监控是否抛出异常成功
-        log.info("收到注册请求，手机号：{}，密码：{}", request.getPhone(), request.getPassword()); // 详细日志
+        log.info("收到注册请求，手机号：{}", request.getPhone()); // 不记录密码，避免安全风险
         try {
             // 1. 校验验证码
             if (!smsService.validateCode(request.getPhone(), request.getCode())) {
@@ -227,6 +238,241 @@ public class AuthController {
             ));
         }
 
+        /**
+         * 发送邮箱验证码
+         */
+        @PostMapping("/sendEmailCode")
+        public ResponseEntity<?> sendEmailCode(@RequestBody Map<String, String> request) {
+            String email = request.get("email");
+            if (email == null || email.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("code", "400", "message", "邮箱不能为空"));
+            }
+
+            // 验证邮箱格式
+            if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                return ResponseEntity.badRequest().body(Map.of("code", "400", "message", "邮箱格式不正确"));
+            }
+
+            try {
+                // 发送邮箱验证码
+                String code = emailService.sendEmailCode(email);
+
+                // 返回响应（开发环境返回 codeValue）
+                return ResponseEntity.ok(Map.of(
+                        "code", "200",
+                        "message", "验证码已发送到邮箱",
+                        "codeValue", code // 开发环境返回验证码，生产环境应移除
+                ));
+            } catch (Exception e) {
+                log.error("发送邮箱验证码失败", e);
+                return ResponseEntity.status(500).body(Map.of(
+                        "code", "500",
+                        "message", "发送验证码失败：" + e.getMessage()
+                ));
+            }
+        }
+
+        /**
+         * 手机号验证码登录（无需密码）
+         */
+        @PostMapping("/login-by-sms")
+        public ResponseEntity<?> loginBySms(@RequestBody @Valid Map<String, String> request) {
+            final String logPrefix = "[手机号验证码登录] ";
+            String phone = request.get("phone");
+            String code = request.get("code");
+
+            log.info("{}收到请求，手机号：{}", logPrefix, phone);
+
+            try {
+                // 1. 验证手机号格式
+                if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
+                    throw new BusinessException("手机号格式不正确");
+                }
+
+                // 2. 验证验证码
+                if (code == null || code.isEmpty()) {
+                    throw new BusinessException("验证码不能为空");
+                }
+
+                if (!smsService.validateCode(phone, code)) {
+                    throw new BusinessException("验证码错误或已过期");
+                }
+
+                // 3. 查找用户（如果不存在则自动注册）
+                User user = userRepository.findByPhone(phone).orElse(null);
+                if (user == null) {
+                    // 自动注册新用户
+                    user = new User();
+                    user.setPhone(phone);
+                    user.setPassword(passwordEncoder.encode("SMS_LOGIN_" + System.currentTimeMillis())); // 生成随机密码
+                    user.setNickname("用户" + phone.substring(7)); // 默认昵称
+                    user.setCreatedAt(java.time.LocalDateTime.now());
+                    user = userRepository.save(user);
+                    log.info("{}自动注册新用户，手机号：{}，用户ID：{}", logPrefix, phone, user.getId());
+                }
+
+                // 4. 生成JWT Token
+                String token = jwtUtil.generateToken(user.getPhone());
+
+                // 5. 删除已使用的验证码
+                redisTemplate.delete("code:" + phone);
+
+                // 6. 返回响应
+                UserDTO userDTO = convertToDTO(user);
+                LoginResponseDTO responseData = new LoginResponseDTO(token, userDTO);
+                
+                log.info("{}登录成功，用户ID：{}", logPrefix, user.getId());
+                return ResponseEntity.ok(Map.of(
+                        "code", "200",
+                        "message", "登录成功",
+                        "data", responseData
+                ));
+            } catch (BusinessException e) {
+                // 业务异常（如验证码错误等），只记录info级别日志
+                log.info("{}登录失败：{}", logPrefix, e.getMessage());
+                return ResponseEntity.status(400).body(Map.of(
+                        "code", "400",
+                        "message", e.getMessage()
+                ));
+            } catch (Exception e) {
+                log.error("{}登录异常", logPrefix, e);
+                return ResponseEntity.status(500).body(Map.of(
+                        "code", "500",
+                        "message", "登录失败：" + e.getMessage()
+                ));
+            }
+        }
+
+        /**
+         * 邮箱登录
+         */
+        @PostMapping("/login-by-email")
+        public ResponseEntity<?> loginByEmail(@RequestBody @Valid Map<String, String> request) {
+            final String logPrefix = "[邮箱登录] ";
+            String email = request.get("email");
+            String code = request.get("code");
+
+            log.info("{}收到请求，邮箱：{}", logPrefix, email);
+
+            try {
+                // 1. 验证邮箱格式
+                if (email == null || !email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                    throw new BusinessException("邮箱格式不正确");
+                }
+
+                // 2. 验证验证码
+                if (code == null || code.isEmpty()) {
+                    throw new BusinessException("验证码不能为空");
+                }
+
+                if (!emailService.validateEmailCode(email, code)) {
+                    throw new BusinessException("验证码错误或已过期");
+                }
+
+                // 3. 查找用户
+                User user = userRepository.findByEmail(email)
+                        .orElseThrow(() -> new BusinessException("该邮箱未绑定账号"));
+
+                // 4. 生成JWT Token
+                String token = jwtUtil.generateToken(user.getPhone());
+
+                // 5. 删除已使用的验证码
+                emailService.deleteEmailCode(email);
+
+                // 6. 返回响应
+                return ResponseEntity.ok(Map.of(
+                        "code", "200",
+                        "message", "登录成功",
+                        "token", token,
+                        "user", Map.of(
+                                "id", user.getId(),
+                                "phone", user.getPhone(),
+                                "nickname", user.getNickname() != null ? user.getNickname() : "",
+                                "avatar", user.getAvatar() != null ? user.getAvatar() : ""
+                        )
+                ));
+            } catch (BusinessException e) {
+                // 业务异常（如验证码错误、邮箱未绑定等），只记录info级别日志，不记录warn
+                log.info("{}登录失败：{}", logPrefix, e.getMessage());
+                return ResponseEntity.status(400).body(Map.of(
+                        "code", "400",
+                        "message", e.getMessage()
+                ));
+            } catch (Exception e) {
+                log.error("{}登录异常", logPrefix, e);
+                return ResponseEntity.status(500).body(Map.of(
+                        "code", "500",
+                        "message", "登录失败：" + e.getMessage()
+                ));
+            }
+        }
+
+    /**
+     * 验证密码（用于更新人脸等操作，不需要验证码）
+     */
+    @PostMapping("/verifyPassword")
+    public ResponseEntity<?> verifyPassword(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestBody Map<String, String> passwordData) {
+        try {
+            // 1. 提取Token
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "code", "401",
+                        "message", "无效的Token"
+                ));
+            }
+
+            String token = authHeader.substring(7);
+            if (!jwtUtil.validateToken(token)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "code", "401",
+                        "message", "Token已过期"
+                ));
+            }
+
+            // 2. 从Token获取手机号
+            String phone = jwtUtil.getUsernameFromToken(token);
+            User user = userRepository.findByPhone(phone)
+                    .orElseThrow(() -> new BusinessException("用户不存在"));
+
+            // 3. 验证密码
+            String password = passwordData.get("password");
+            if (password == null || password.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "code", "400",
+                        "message", "密码不能为空"
+                ));
+            }
+
+            boolean isValid = passwordEncoder.matches(password, user.getPassword());
+
+            if (isValid) {
+                return ResponseEntity.ok(Map.of(
+                        "code", "200",
+                        "message", "密码验证成功",
+                        "data", true
+                ));
+            } else {
+                return ResponseEntity.ok(Map.of(
+                        "code", "400",
+                        "message", "密码错误"
+                ));
+            }
+        } catch (BusinessException e) {
+            return ResponseEntity.ok(Map.of(
+                    "code", "400",
+                    "message", e.getMessage()
+            ));
+        } catch (Exception e) {
+            log.error("验证密码失败", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "code", "500",
+                    "message", "验证密码失败: " + e.getMessage()
+            ));
+        }
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authHeader,
                                     @RequestParam(value = "isLogout", required = false, defaultValue = "false") boolean isLogout) {
@@ -275,6 +521,131 @@ public class AuthController {
         }
     }
 
+    /**
+     * 通过手机号重置密码
+     */
+    @PostMapping("/resetPasswordByPhone")
+    public ResponseEntity<?> resetPasswordByPhone(@RequestBody Map<String, String> request) {
+        final String logPrefix = "[手机号重置密码] ";
+        String phone = request.get("phone");
+        String code = request.get("code");
+        String newPassword = request.get("newPassword");
+
+        log.info("{}收到请求，手机号：{}", logPrefix, phone);
+
+        try {
+            // 1. 验证手机号格式
+            if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
+                throw new BusinessException("手机号格式不正确");
+            }
+
+            // 2. 验证验证码
+            if (code == null || code.isEmpty()) {
+                throw new BusinessException("验证码不能为空");
+            }
+
+            if (!smsService.validateCode(phone, code)) {
+                throw new BusinessException("验证码错误或已过期");
+            }
+
+            // 3. 验证新密码
+            if (newPassword == null || newPassword.length() < 6) {
+                throw new BusinessException("密码长度至少为6位");
+            }
+
+            // 4. 查找用户
+            User user = userRepository.findByPhone(phone)
+                    .orElseThrow(() -> new BusinessException("该手机号未注册"));
+
+            // 5. 更新密码
+            user.setPassword(passwordEncoder.encode(newPassword));
+            userRepository.save(user);
+
+            // 6. 删除已使用的验证码
+            redisTemplate.delete("code:" + phone);
+
+            log.info("{}密码重置成功，用户ID：{}", logPrefix, user.getId());
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "密码重置成功"
+            ));
+        } catch (BusinessException e) {
+            log.info("{}重置失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.status(400).body(Map.of(
+                    "code", "400",
+                    "message", e.getMessage()
+            ));
+        } catch (Exception e) {
+            log.error("{}重置异常", logPrefix, e);
+            return ResponseEntity.status(500).body(Map.of(
+                    "code", "500",
+                    "message", "重置密码失败：" + e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * 通过邮箱重置密码
+     */
+    @PostMapping("/resetPasswordByEmail")
+    public ResponseEntity<?> resetPasswordByEmail(@RequestBody Map<String, String> request) {
+        final String logPrefix = "[邮箱重置密码] ";
+        String email = request.get("email");
+        String code = request.get("code");
+        String newPassword = request.get("newPassword");
+
+        log.info("{}收到请求，邮箱：{}", logPrefix, email);
+
+        try {
+            // 1. 验证邮箱格式
+            if (email == null || !email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                throw new BusinessException("邮箱格式不正确");
+            }
+
+            // 2. 验证验证码
+            if (code == null || code.isEmpty()) {
+                throw new BusinessException("验证码不能为空");
+            }
+
+            if (!emailService.validateEmailCode(email, code)) {
+                throw new BusinessException("验证码错误或已过期");
+            }
+
+            // 3. 验证新密码
+            if (newPassword == null || newPassword.length() < 6) {
+                throw new BusinessException("密码长度至少为6位");
+            }
+
+            // 4. 通过邮箱查找用户
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new BusinessException("该邮箱未绑定账号"));
+
+            // 5. 更新密码
+            user.setPassword(passwordEncoder.encode(newPassword));
+            userRepository.save(user);
+
+            // 6. 删除已使用的验证码
+            emailService.deleteEmailCode(email);
+
+            log.info("{}密码重置成功，用户ID：{}", logPrefix, user.getId());
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "密码重置成功"
+            ));
+        } catch (BusinessException e) {
+            log.info("{}重置失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.status(400).body(Map.of(
+                    "code", "400",
+                    "message", e.getMessage()
+            ));
+        } catch (Exception e) {
+            log.error("{}重置异常", logPrefix, e);
+            return ResponseEntity.status(500).body(Map.of(
+                    "code", "500",
+                    "message", "重置密码失败：" + e.getMessage()
+            ));
+        }
+    }
 
 }
 

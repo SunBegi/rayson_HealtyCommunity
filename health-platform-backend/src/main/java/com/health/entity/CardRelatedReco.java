@@ -18,7 +18,7 @@ public class CardRelatedReco {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     // 忽略源卡片（反向关联，避免循环）
     @ManyToOne(fetch = FetchType.LAZY)

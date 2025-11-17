@@ -46,11 +46,35 @@ public class HotQuestionService {
     public void recordQuestion(String question) {
         if (question == null || question.trim().isEmpty()) return;
 
+        String trimmedQuestion = question.trim();
+        
         try {
-            // 1. 实时更新 Redis 热度
-            redisService.addQuestion(question.trim());
+            // 1. 实时更新 Redis 热度（用于快速查询和统计）
+            redisService.addQuestion(trimmedQuestion);
+            
+            // 2. 实时写入数据库（确保数据持久化）
+            // 先检查数据库中是否存在该问题
+            HotQuestion existing = hotQuestionRepository.findByQuestion(trimmedQuestion);
+            
+            if (existing != null) {
+                // 问题已存在，更新计数和最后询问时间
+                existing.setCount(existing.getCount() + 1);
+                existing.setLastAsked(new java.sql.Timestamp(System.currentTimeMillis()));
+                hotQuestionRepository.save(existing);
+                logger.debug("更新热门问题计数: {}, 新计数: {}", trimmedQuestion, existing.getCount());
+            } else {
+                // 新问题，插入数据库
+                HotQuestion newQuestion = new HotQuestion();
+                newQuestion.setQuestion(trimmedQuestion);
+                newQuestion.setCount(1);
+                newQuestion.setLastAsked(new java.sql.Timestamp(System.currentTimeMillis()));
+                hotQuestionRepository.save(newQuestion);
+                logger.debug("新增热门问题: {}", trimmedQuestion);
+            }
         } catch (Exception e) {
-            logger.error("记录热门问题到Redis失败: {}", question, e);
+            // 如果数据库写入失败，记录错误但不影响主流程
+            // Redis 中的数据会在定时任务中同步到数据库
+            logger.error("记录热门问题失败: {}, 错误: {}", trimmedQuestion, e.getMessage(), e);
         }
     }
 
@@ -73,23 +97,42 @@ public class HotQuestionService {
         return questions;
     }
 
-    // 每日0点从 Redis 同步热门问题到数据库
+    // 每日0点从 Redis 同步热门问题到数据库（作为数据一致性保障）
+    // 注意：由于现在已实现实时写入数据库，此定时任务主要用于：
+    // 1. 数据一致性校验和修复
+    // 2. 批量更新热度统计（如果Redis中的热度与数据库不一致）
     @Scheduled(cron = "0 0 0 * * ?") // 每天0点执行
     public void syncHotQuestionsToDatabase() {
         try {
-            logger.info("开始同步热门问题到数据库...");
+            logger.info("开始同步热门问题到数据库（数据一致性保障）...");
 
             // 1. 从 Redis 获取热门问题（带分数）
             List<Map.Entry<String, Double>> hotQuestions = redisService.getHotQuestionsWithScores(100);
 
-            // 2. 批量更新数据库
+            // 2. 批量更新数据库（确保Redis和数据库数据一致）
+            int updatedCount = 0;
             for (Map.Entry<String, Double> entry : hotQuestions) {
                 String question = entry.getKey();
-                int count = entry.getValue().intValue();
-                updateOrInsertQuestion(question, count);
+                int redisCount = entry.getValue().intValue();
+                
+                // 检查数据库中的计数，如果Redis中的计数更大，则更新数据库
+                HotQuestion existing = hotQuestionRepository.findByQuestion(question);
+                if (existing != null) {
+                    // 如果Redis中的计数大于数据库，说明可能有遗漏，更新数据库
+                    if (redisCount > existing.getCount()) {
+                        existing.setCount(redisCount);
+                        existing.setLastAsked(new java.sql.Timestamp(System.currentTimeMillis()));
+                        hotQuestionRepository.save(existing);
+                        updatedCount++;
+                    }
+                } else {
+                    // 如果数据库中没有但Redis中有，说明是异常情况，补充到数据库
+                    updateOrInsertQuestion(question, redisCount);
+                    updatedCount++;
+                }
             }
 
-            logger.info("热门问题同步完成，共同步 {} 条数据", hotQuestions.size());
+            logger.info("热门问题同步完成，共同步/更新 {} 条数据", updatedCount);
         } catch (Exception e) {
             logger.error("同步热门问题到数据库失败", e);
         }
