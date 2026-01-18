@@ -101,21 +101,54 @@ adminAxios.interceptors.response.use(response => {
 
 request.interceptors.response.use(response => {
     let res = response.data;
-    console.log('响应数据:', res)
-    if (res.code === '200') {
-        return res;
-    } else {
-        ElMessage.error(res.msg || '操作失败');
-        return Promise.reject(res);
+    
+    // 检查是否是HTML响应（通常是404页面或路由错误）
+    if (typeof res === 'string' && (res.trim().startsWith('<!DOCTYPE') || res.trim().startsWith('<html'))) {
+        // HTML响应，静默处理，不显示错误提示
+        if (process.env.NODE_ENV === 'development') {
+            console.warn('收到HTML响应（可能是404），已静默处理:', response.config?.url);
+        }
+        return Promise.reject(new Error('HTML响应'));
     }
+    
+    // 检查是否是对象且包含code字段
+    if (res && typeof res === 'object' && res.code) {
+        if (res.code === '200') {
+            return res;
+        } else {
+            // 只有明确失败时才显示错误
+            if (res.success === false || (res.code !== '200' && res.code !== undefined)) {
+                ElMessage.error(res.msg || res.message || '操作失败');
+            }
+            return Promise.reject(res);
+        }
+    }
+    
+    // 如果没有code字段，可能是直接返回的数据，直接返回
+    return res;
 }, error => {
     console.error('响应错误:', error)
     let res = error.response;
     if (res) {
-        if (res.data.message) {
+        // 检查响应是否是HTML
+        const responseData = res.data;
+        if (typeof responseData === 'string' && (responseData.trim().startsWith('<!DOCTYPE') || responseData.trim().startsWith('<html'))) {
+            // HTML响应（通常是404），静默处理
+            if (process.env.NODE_ENV === 'development') {
+                console.warn('收到HTML错误响应（可能是404），已静默处理:', error.config?.url);
+            }
+            return Promise.reject(error);
+        }
+        
+        if (res.data && res.data.message) {
             ElMessage.error(res.data.message);
+        } else if (res.status === 404) {
+            // 404错误静默处理，不显示错误提示
+            if (process.env.NODE_ENV === 'development') {
+                console.warn('404错误，已静默处理:', error.config?.url);
+            }
         } else {
-            ElMessage.error(res.statusText);
+            ElMessage.error(res.statusText || '请求失败');
         }
     } else {
         ElMessage.error("接口请求异常");

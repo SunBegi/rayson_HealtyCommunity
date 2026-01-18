@@ -62,6 +62,9 @@ public class ArticleComment {
     @Column(name = "url")
     private String url;
 
+    @Column(name = "images", columnDefinition = "TEXT")
+    private String images; // JSON格式存储图片URL列表，如：["/files/comment/xxx.jpg", "/files/comment/yyy.jpg"]
+
     @Column(name = "comment_like_count", columnDefinition = "BIGINT DEFAULT 0")
     private Long commentLikeCount = 0L;
 

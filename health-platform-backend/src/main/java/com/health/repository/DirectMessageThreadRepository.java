@@ -21,16 +21,20 @@ public interface DirectMessageThreadRepository extends JpaRepository<DirectMessa
     Optional<DirectMessageThread> findByUserPair(@Param("userId1") Long userId1, @Param("userId2") Long userId2);
     
     /**
-     * 获取用户的所有会话，按最后消息时间排序
+     * 获取用户的所有会话，按最后消息时间排序（排除用户已删除的会话）
      */
-    @Query("SELECT t FROM DirectMessageThread t WHERE t.userAId = :userId OR t.userBId = :userId " +
+    @Query("SELECT t FROM DirectMessageThread t WHERE " +
+           "((t.userAId = :userId AND t.deletedByUserA = false) OR " +
+           "(t.userBId = :userId AND t.deletedByUserB = false)) " +
            "ORDER BY t.lastMessageAt DESC")
     List<DirectMessageThread> findByUserIdOrderByLastMessageAtDesc(@Param("userId") Long userId);
     
     /**
-     * 获取用户最近7天有消息的会话
+     * 获取用户最近7天有消息的会话（排除用户已删除的会话）
      */
-    @Query("SELECT t FROM DirectMessageThread t WHERE (t.userAId = :userId OR t.userBId = :userId) " +
+    @Query("SELECT t FROM DirectMessageThread t WHERE " +
+           "((t.userAId = :userId AND t.deletedByUserA = false) OR " +
+           "(t.userBId = :userId AND t.deletedByUserB = false)) " +
            "AND t.lastMessageAt >= :sevenDaysAgo ORDER BY t.lastMessageAt DESC")
     List<DirectMessageThread> findRecentThreadsByUserId(@Param("userId") Long userId, @Param("sevenDaysAgo") java.time.LocalDateTime sevenDaysAgo);
 }

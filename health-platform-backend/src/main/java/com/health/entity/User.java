@@ -31,6 +31,9 @@ public class User {
     private Long id;
     private String nickname; // 用户昵称
     private String avatar;   // 用户头像
+    private String cover;    // 用户封面（背景图）
+    @Column(length = 500)
+    private String bio;      // 用户简介
     @Column(nullable = false, unique = true, length = 11)
     private String phone;
 
@@ -98,4 +101,16 @@ public class User {
 
     @Column(name = "email", unique = true, length = 100)
     private String email; // 用户邮箱
+
+    @Column(name = "is_banned", columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private Boolean isBanned = false; // 是否被封禁
+
+    @Column(name = "ban_until")
+    private LocalDateTime banUntil; // 封禁到期时间（null表示永久封禁）
+
+    @Column(name = "ban_reason", length = 500)
+    private String banReason; // 封禁理由
+
+    @Column(name = "ip_address", length = 45)
+    private String ipAddress; // 用户IP地址
 }

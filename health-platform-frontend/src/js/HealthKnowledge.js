@@ -1,12 +1,7 @@
-import { ref, computed, onMounted, reactive } from 'vue';
-import {
-    getCategories,
-    getKnowledgeCards,
-    getRecommendedVideos,
-    analyzeFood
-} from '@/api/healthKnowledge.js';
-import { getFilesUrl } from '@/utils/filePath';
-
+import {computed, onMounted, reactive, ref} from 'vue';
+import {analyzeFood, getCategories, getKnowledgeCards, getRecommendedVideos} from '@/api/healthKnowledge.js';
+import {getFilesUrl} from '@/utils/filePath';
+import foodAnalyse from '@/assets/picture/healthCard/生成食物热量分析图片.png'
 // 定义前端颜色映射（与后端分类ID对应）
 export const CATEGORY_COLORS = {
     1: '#40c9a7', // 全部
@@ -68,8 +63,10 @@ export const useHealthData = () => {
     
     // 使用 computed 动态计算默认图片URL，确保每次访问时都使用最新的环境配置
     const defaultFoodImg = computed(() => {
-        const url = getFilesUrl('生成食物热量分析图片.png');
-        return `${url}?text=点击上传食物图片`;
+        // 使用 getFilesUrl 处理文件路径，确保正确使用 /files/ 路径
+        // 注意：文件名包含中文字符，getFilesUrl 会正确处理
+        // 移除查询参数，因为文件URL不应该包含查询参数
+        return foodAnalyse; // 直接返回URL，不添加查询参数
     });
 
     // 过滤卡片：现在数据已经是按分类获取的，直接返回

@@ -1,15 +1,5 @@
 <template>
   <div class="comment-section relative">
-    <!-- 表情选择器 - 使用外部组件 -->
-    <transition name="fade-slide">
-      <EmojiPicker
-          v-show="showEmojiPicker"
-          @select="insertEmoji"
-          @close="showEmojiPicker = false"
-          ref="emojiPickerRef"
-      />
-    </transition>
-
     <!-- 评论输入区 -->
     <div class="comment-input-container">
       <div class="input-wrapper">
@@ -31,29 +21,55 @@
         </div>
       </div>
       <div class="input-actions">
-        <div class="input-actions-left">
-          <button class="emoji-btn" @click="toggleEmojiPicker">
-            <el-icon :size="18"><Picture /></el-icon>
-          </button>
-          <div class="upload-container">
-            <input type="file" id="imageUpload" accept="image/*" multiple @change="handleImageUpload" style="display: none;">
-            <div class="preview-container" v-if="uploadFiles.length">
-              <div v-for="(file, index) in uploadFiles" :key="index" class="preview-item">
-                <img :src="file.preview" alt="预览图" />
-                <span class="remove-btn" @click="removeUpload(index)">×</span>
+        <div class="input-actions-row">
+          <div class="input-actions-left">
+            <button class="emoji-btn" @click.stop="toggleEmojiPicker">
+              <el-icon :size="20"><svg t="1766129340352" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="3206" width="200" height="200"><path d="M286.72 723.30752a398.1568 398.1568 0 0 0 26.17856 141.28128 401.74592 401.74592 0 0 0 236.42112 50.00192 401.44384 401.44384 0 0 0 222.27456-94.65344 399.9744 399.9744 0 0 0 127.39072-204.928 399.27296 399.27296 0 0 0-13.7728-240.75264 401.98144 401.98144 0 0 0-200.25856-51.6864 401.93536 401.93536 0 0 0-199.4496 54.7072 400.82432 400.82432 0 0 0-145.64352 146.56A399.7184 399.7184 0 0 0 286.72 723.30752z" fill="#3FE699" p-id="3207"></path><path d="M509.44 962.56a448.0256 448.0256 0 0 1-413.9008-276.5568A448 448 0 1 1 509.44 962.56z m0-806.4a358.4 358.4 0 1 0 0 716.8 358.4 358.4 0 0 0 0-716.8z" fill="#2D515E" p-id="3208"></path><path d="M376.32 363.52c29.01504 0 43.52 14.93504 43.52 44.8v89.6c0 29.86496-14.50496 44.8-43.52 44.8s-43.52-14.93504-43.52-44.8v-89.6c0-29.86496 14.50496-44.8 43.52-44.8zM642.56 363.52c29.01504 0 43.52 14.93504 43.52 44.8v89.6c0 29.86496-14.50496 44.8-43.52 44.8s-43.52-14.93504-43.52-44.8v-89.6c0-29.86496 14.50496-44.8 43.52-44.8z" fill="#2D515E" p-id="3209"></path></svg></el-icon>
+            </button>
+            <button class="image-btn" @click.stop="triggerImageUpload">
+              <el-icon :size="18"><Picture /></el-icon>
+            </button>
+            <input 
+              type="file" 
+              id="imageUpload" 
+              ref="imageUploadInput"
+              accept="image/*" 
+              multiple 
+              @change="handleImageUpload" 
+              style="display: none;"
+            >
+            <div class="upload-container" v-if="uploadFiles.length">
+              <div class="preview-container">
+                <div v-for="(file, index) in uploadFiles" :key="index" class="preview-item">
+                  <img :src="file.preview" alt="预览图" />
+                  <span class="remove-btn" @click.stop="removeUpload(index)">×</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div class="input-actions-right">
+          <div class="input-actions-right">
           <button
               class="submit-btn"
-              :disabled="!getCommentContent().trim()"
+              :disabled="(!getCommentContent().trim() && uploadFiles.length === 0) || isSubmitting"
               @click="submitComment"
+              :class="{ 'submitting': isSubmitting }"
           >
-            {{ replyToComment.id ? '回复' : '评论' }}
+            <el-icon v-if="isSubmitting" class="is-loading"><Loading /></el-icon>
+            <span v-if="isSubmitting">{{ replyToComment.id ? '回复中...' : '发送中...' }}</span>
+            <span v-else>{{ replyToComment.id ? '回复' : '评论' }}</span>
           </button>
+          </div>
         </div>
+        <!-- 表情选择器 - 在 input-actions 容器内另起一行展开 -->
+        <transition name="fade-slide">
+          <div v-show="showEmojiPicker" class="emoji-picker-wrapper">
+            <EmojiPicker
+                @select="insertEmoji"
+                @close="showEmojiPicker = false"
+                ref="emojiPickerRef"
+            />
+          </div>
+        </transition>
       </div>
     </div>
 
@@ -74,6 +90,17 @@
             <div class="author-info">
               <span class="author-name">{{ comment.user?.nickname + ' :' || '用户' + ' :'}} </span>
               <div class="comment-content" v-html="comment.content"></div>
+              <!-- 显示评论图片 -->
+              <div v-if="getCommentImages(comment).length > 0" class="comment-images">
+                <img 
+                  v-for="(imgUrl, imgIdx) in getCommentImages(comment)" 
+                  :key="imgIdx"
+                  :src="comment._isOptimistic && typeof imgUrl === 'string' && imgUrl.startsWith('data:') ? imgUrl : getFileUrl(imgUrl)" 
+                  alt="评论图片"
+                  class="comment-image"
+                  @click="previewImage(comment._isOptimistic && typeof imgUrl === 'string' && imgUrl.startsWith('data:') ? imgUrl : getFileUrl(imgUrl))"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -81,12 +108,26 @@
         <!-- 时间和地点与操作按钮同一行 -->
         <div class="comment-footer">
           <div class="comment-time-location">
-            {{ formatTime(comment.createdAt) }} 来自 {{ comment.location || userLocation }}
+            {{ formatTime(comment.createdAt) }} 来自 
+            <span v-if="comment._isUpdatingLocation" class="location-loading">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              {{ comment.location || '获取中...' }}
+            </span>
+            <span v-else>{{ comment.location || '未知地区' }}</span>
           </div>
           <div class="comment-actions">
             <button class="action-btn reply-btn" @click="startReply(comment)">
               <el-icon class="icon-style"><ChatDotRound /></el-icon>
               <span v-if="comment.replies && comment.replies.length">{{ comment.replies.length }}</span>
+            </button>
+            <!-- 删除按钮 - 只对当前用户自己的评论显示 -->
+            <button 
+              v-if="isCurrentUserComment(comment.user)" 
+              class="action-btn delete-btn" 
+              @click="deleteComment(comment.id, false)"
+              title="删除评论"
+            >
+              <el-icon class="icon-style"><Delete /></el-icon>
             </button>
           </div>
         </div>
@@ -104,7 +145,21 @@
               </span>
             </div>
             <div class="reply-time-location">
-              {{ formatTime(comment.replies[0].createdAt) }} 来自 {{ comment.replies[0].location || userLocation }}
+              {{ formatTime(comment.replies[0].createdAt) }} 来自 
+              <span v-if="comment.replies[0]._isUpdatingLocation" class="location-loading">
+                <el-icon class="is-loading"><Loading /></el-icon>
+                {{ comment.replies[0].location || '获取中...' }}
+              </span>
+              <span v-else>{{ comment.replies[0].location || '未知地区' }}</span>
+              <!-- 删除按钮 - 只对当前用户自己的回复显示 -->
+              <button 
+                v-if="isCurrentUserComment(comment.replies[0].user)" 
+                class="reply-delete-btn" 
+                @click="deleteComment(comment.replies[0].id, true, comment.id)"
+                title="删除回复"
+              >
+                <el-icon><Delete /></el-icon>
+              </button>
             </div>
           </div>
           
@@ -131,10 +186,35 @@
                   <span class="reply-author-name">{{ reply.user?.nickname || '用户' }}</span>
                   <span class="reply-target">回复 {{ comment.user?.nickname || '用户' }} ：</span>
                   <span class="reply-content-text" v-html="reply.content"></span>
+                <!-- 显示回复图片 -->
+                <div v-if="getCommentImages(reply).length > 0" class="reply-images">
+                  <img 
+                    v-for="(imgUrl, imgIdx) in getCommentImages(reply)" 
+                    :key="imgIdx"
+                    :src="reply._isOptimistic && typeof imgUrl === 'string' && imgUrl.startsWith('data:') ? imgUrl : getFileUrl(imgUrl)" 
+                    alt="回复图片"
+                    class="reply-image"
+                    @click="previewImage(reply._isOptimistic && typeof imgUrl === 'string' && imgUrl.startsWith('data:') ? imgUrl : getFileUrl(imgUrl))"
+                  />
+                </div>
                 </span>
               </div>
               <div class="reply-time-location">
-                {{ formatTime(reply.createdAt) }} 来自 {{ reply.location || userLocation }}
+                {{ formatTime(reply.createdAt) }} 来自 
+                <span v-if="reply._isUpdatingLocation" class="location-loading">
+                  <el-icon class="is-loading"><Loading /></el-icon>
+                  {{ reply.location || '获取中...' }}
+                </span>
+                <span v-else>{{ reply.location || '未知地区' }}</span>
+                <!-- 删除按钮 - 只对当前用户自己的回复显示 -->
+                <button 
+                  v-if="isCurrentUserComment(reply.user)" 
+                  class="reply-delete-btn" 
+                  @click="deleteComment(reply.id, true, comment.id)"
+                  title="删除回复"
+                >
+                  <el-icon><Delete /></el-icon>
+                </button>
               </div>
             </div>
           </div>
@@ -155,6 +235,22 @@
         没有更多评论了
       </div>
     </div>
+    
+    <!-- 图片预览模态框 -->
+    <el-dialog
+      v-model="showImagePreview"
+      :show-close="true"
+      :close-on-click-modal="true"
+      :close-on-press-escape="true"
+      width="80%"
+      max-width="800px"
+      class="image-preview-dialog"
+      @close="closeImagePreview"
+    >
+      <div class="image-preview-container">
+        <img :src="previewImageUrl" alt="预览图片" class="preview-image" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -164,10 +260,12 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import axios from '@/utils/axios.js';
 import { useRouter } from 'vue-router';
 import { articleApi } from "@/api/article.js";
-import {Picture, Promotion, ChatDotRound, ArrowDown, ArrowUp, Loading} from '@element-plus/icons-vue';
+import {Picture, Promotion, ChatDotRound, ArrowDown, ArrowUp, Loading, Delete} from '@element-plus/icons-vue';
 import EmojiPicker from './EmojiPicker.vue'; // 导入表情选择器组件
-import { getUserLocation, getLocationText } from '@/utils/location';
+import { getLocationText } from '@/utils/location';
 import { getFileUrl } from '@/utils/filePath';
+import { openLoginDialog } from '@/utils/authDialog';
+import wsManager from '@/utils/websocket.js'; // 导入WebSocket管理器
 
 const props = defineProps({
   articleId: { type: Number, required: true },
@@ -178,24 +276,13 @@ const emit = defineEmits(['comment-added']);
 const router = useRouter();
 const userInfo = JSON.parse(sessionStorage.getItem('userInfo')) || {};
 const user = ref({
-  id: userInfo.id || 1,
+  id: userInfo.id || null, // 修复：未登录时应该是null，而不是1
   nickname: userInfo.nickname || '用户',
   avatar: userInfo.avatar || 'https://via.placeholder.com/40'
 });
 
-// 用户位置信息
-const userLocation = ref('获取中...');
-
-// 获取用户位置信息
-const loadUserLocation = async () => {
-  try {
-    const location = await getLocationText();
-    userLocation.value = location;
-  } catch (error) {
-    console.warn('获取位置失败:', error);
-    userLocation.value = '未知地区';
-  }
-};
+// 用户位置信息（只在提交评论时获取，不提前获取）
+const userLocation = ref('');
 
 const commentInput = ref(null);
 const newComment = ref('');
@@ -205,6 +292,8 @@ const showEmojiPicker = ref(false);
 const replyToComment = ref({ id: null, nickname: '' });
 const placeholder = ref('说点什么吧...');
 const emojiPickerRef = ref(null); // 表情选择器组件引用
+const imageUploadInput = ref(null); // 图片上传输入框引用
+const isSubmitting = ref(false); // 评论提交状态，防止重复点击
 
 // 关闭表情选择器
 const handleEmojiClose = () => {
@@ -214,14 +303,25 @@ const handleEmojiClose = () => {
 // 点击外部关闭表情选择器的事件处理（优化版）
 const handleClickOutside = (e) => {
   if (showEmojiPicker.value) {
-    // 确保组件已挂载
-    if (!emojiPickerRef.value) return;
+    // 检查点击是否在表情按钮上
+    const emojiBtn = e.target.closest('.emoji-btn');
+    if (emojiBtn) {
+      // 点击表情按钮时不关闭，让 toggleEmojiPicker 处理
+      return;
+    }
 
+    // 检查点击是否在 input-actions 容器内
+    const inputActions = e.target.closest('.input-actions');
+    if (inputActions) {
+      // 点击在容器内不关闭（包括表情选择器）
+      return;
+    }
+
+    // 检查点击是否在输入框内
     const isClickInsideInput = commentInput.value && commentInput.value.contains(e.target);
-    const isClickInsidePicker = emojiPickerRef.value.$el.contains(e.target);
-
-    // 点击表情选择器内部不关闭
-    if (!isClickInsideInput && !isClickInsidePicker) {
+    
+    // 点击输入框外部且不在容器内时关闭
+    if (!isClickInsideInput) {
       showEmojiPicker.value = false;
     }
   }
@@ -265,9 +365,18 @@ const generatePreview = (file) => {
   });
 };
 
+// 触发图片上传
+const triggerImageUpload = () => {
+  if (imageUploadInput.value) {
+    imageUploadInput.value.click();
+  }
+};
+
 // 处理图片上传
 const handleImageUpload = async (event) => {
-  const files = Array.from(event.target.files);
+  const files = Array.from(event.target.files || []);
+  if (files.length === 0) return;
+  
   for (const file of files) {
     if (!file.type.startsWith('image/')) {
       ElMessage.error('请上传图片文件');
@@ -285,6 +394,11 @@ const handleImageUpload = async (event) => {
       preview
     });
   }
+  
+  // 清空input，允许重复选择同一文件
+  if (imageUploadInput.value) {
+    imageUploadInput.value.value = '';
+  }
 };
 
 // 移除上传的文件
@@ -297,64 +411,103 @@ const getCommentContent = () => {
   return newComment.value.replace(/<img[^>]+>/g, '').trim();
 };
 
+// 获取评论图片列表
+const getCommentImages = (comment) => {
+  if (!comment) return [];
+  if (!comment.images) return [];
+  try {
+    if (typeof comment.images === 'string') {
+      // 如果是乐观更新的评论，图片可能是base64格式的数组
+      if (comment._isOptimistic) {
+        try {
+          const parsed = JSON.parse(comment.images);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          // 如果不是JSON，可能是单个base64字符串
+          return [comment.images];
+        }
+      }
+      return JSON.parse(comment.images);
+    }
+    return Array.isArray(comment.images) ? comment.images : [];
+  } catch (e) {
+    console.warn('解析评论图片失败', e);
+    return [];
+  }
+};
+
+// 图片预览相关
+const showImagePreview = ref(false);
+const previewImageUrl = ref('');
+
+// 预览图片（在本页放大显示）
+const previewImage = (imageUrl) => {
+  previewImageUrl.value = imageUrl;
+  showImagePreview.value = true;
+};
+
+// 关闭图片预览
+const closeImagePreview = () => {
+  showImagePreview.value = false;
+  previewImageUrl.value = '';
+};
+
 // 插入表情
 const insertEmoji = (emoji) => {
   if (commentInput.value) {
-    const selection = window.getSelection();
-    if (selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
+    // 确保输入框获得焦点
+    commentInput.value.focus();
+    
+    // 等待焦点设置完成
+    nextTick(() => {
+      const selection = window.getSelection();
+      let range;
+      
+      // 检查是否有有效的选中范围，且选中范围在输入框内
+      if (selection.rangeCount > 0) {
+        range = selection.getRangeAt(0);
+        // 检查选中范围是否在输入框内
+        if (!commentInput.value.contains(range.commonAncestorContainer)) {
+          // 如果不在输入框内，创建新的范围
+          range = document.createRange();
+          range.selectNodeContents(commentInput.value);
+          range.collapse(false); // 移动到末尾
+        }
+      } else {
+        // 没有选中范围，创建新的范围并移动到输入框末尾
+        range = document.createRange();
+        range.selectNodeContents(commentInput.value);
+        range.collapse(false); // 移动到末尾
+      }
+      
+      // 插入表情
       const emojiNode = document.createTextNode(emoji);
       range.insertNode(emojiNode);
+      
+      // 移动光标到表情后面
       range.setStartAfter(emojiNode);
       range.setEndAfter(emojiNode);
       selection.removeAllRanges();
       selection.addRange(range);
-      commentInput.value.focus();
-
-      // 手动触发输入事件
+      
+      // 手动触发输入事件，更新newComment
       const inputEvent = new Event('input', { bubbles: true });
       commentInput.value.dispatchEvent(inputEvent);
-    }
-    showEmojiPicker.value = false;
+      
+      // 关闭表情选择器
+      showEmojiPicker.value = false;
+    });
   }
 };
 
-// 切换表情选择器（优化定位）
-const toggleEmojiPicker = () => {
+// 切换表情选择器（在容器内展开，不需要定位）
+const toggleEmojiPicker = (event) => {
+  // 阻止事件冒泡，避免触发 handleClickOutside
+  if (event) {
+    event.stopPropagation();
+  }
+  
   showEmojiPicker.value = !showEmojiPicker.value;
-
-  nextTick(() => {
-    if (showEmojiPicker.value && commentInput.value) {
-      // 确保组件已挂载
-      if (!emojiPickerRef.value) return;
-
-      // 获取输入框位置
-      const inputRect = commentInput.value.getBoundingClientRect();
-      const picker = emojiPickerRef.value.$el;
-
-      // 计算表情选择器位置（显示在输入框下方）
-      let top = inputRect.bottom + window.scrollY + 10;
-      const left = inputRect.left + window.scrollX;
-
-      // 获取表情选择器尺寸
-      const pickerRect = picker.getBoundingClientRect();
-
-      // 确保选择器完全在视口内
-      if (top + pickerRect.height > window.innerHeight) {
-        top = inputRect.top - pickerRect.height - 10;
-      }
-
-      // 防止选择器显示在页面顶部之外
-      if (top < 0) {
-        top = inputRect.bottom + window.scrollY + 10;
-      }
-
-      // 应用定位样式
-      picker.style.top = `${top}px`;
-      picker.style.left = `${left}px`;
-      picker.style.zIndex = '1000'; // 确保选择器显示在最上层
-    }
-  });
 };
 
 // 开始回复评论
@@ -380,7 +533,7 @@ const resetForm = () => {
   placeholder.value = '说点什么吧...';
 };
 
-// 提交评论/回复
+// 提交评论/回复（优化版：乐观显示 + 异步更新地理位置）
 const submitComment = async () => {
   // 每次提交时都重新检查登录状态，确保获取最新的 token 和 userInfo
   const token = sessionStorage.getItem('token');
@@ -392,7 +545,7 @@ const submitComment = async () => {
       cancelButtonText: '取消',
       type: 'info'
     }).then(() => {
-      router.push('/login');
+      openLoginDialog();
     }).catch(() => {
       // 取消操作
     });
@@ -411,29 +564,269 @@ const submitComment = async () => {
     return;
   }
 
-  if (!content.trim()) {
-    ElMessage.warning('请输入评论内容');
+  // 允许只发送图片，不需要文字内容
+  if (!content.trim() && uploadFiles.value.length === 0) {
+    ElMessage.warning('请输入评论内容或上传图片');
     return;
   }
 
+  // 防止重复提交
+  if (isSubmitting.value) {
+    console.log('评论正在提交中，忽略重复点击');
+    return;
+  }
+
+  // 立即设置提交状态，防止重复点击
+  isSubmitting.value = true;
+  
+    // 保存评论内容，用于乐观显示
+    const commentContent = content;
+    const commentImages = uploadFiles.value.map(f => f.preview); // 保存图片预览（base64格式）
+    const isReply = !!replyToComment.value.id;
+    const parentCommentId = replyToComment.value.id;
+    const parentNickname = replyToComment.value.nickname;
+    
+    // 保存图片文件，用于后续提交
+    const imageFiles = [...uploadFiles.value];
+
   try {
-    const requestData = {
-      content,
-      parentId: replyToComment.value.id, // 修复：使用parentId而不是replyId
-      images: uploadFiles.value.map(file => file.file),
-      location: userLocation.value // 添加位置信息
+    // 1. 立即乐观显示评论（不等待地理位置）
+    const optimisticComment = {
+      id: `temp-${Date.now()}`, // 临时ID
+      content: commentContent,
+      images: commentImages.length > 0 ? JSON.stringify(commentImages) : null, // 保存为JSON字符串格式
+      user: {
+        id: currentUserInfo.id,
+        nickname: currentUserInfo.nickname || '用户',
+        avatar: currentUserInfo.avatar || 'https://via.placeholder.com/40'
+      },
+      createdAt: new Date().toISOString(),
+      location: '获取中...', // 临时位置，稍后更新
+      _isOptimistic: true, // 标记为乐观更新
+      _isUpdatingLocation: true, // 标记正在更新地理位置
+      replies: [] // 如果是根评论，初始化回复数组
     };
 
-    await articleApi.commentArticles(props.articleId, requestData);
-    await new Promise(resolve => setTimeout(resolve, 500));
+    // 如果是回复，添加到对应评论的回复列表
+    if (isReply) {
+      const parentComment = comments.value.find(c => c.id === parentCommentId);
+      if (parentComment) {
+        if (!parentComment.replies) {
+          parentComment.replies = [];
+        }
+        optimisticComment.parentId = parentCommentId;
+        optimisticComment.replyTarget = parentNickname;
+        parentComment.replies.push(optimisticComment);
+        parentComment.showAllReplies = true; // 自动展开回复
+      }
+    } else {
+      // 根评论，添加到列表顶部
+      comments.value.unshift(optimisticComment);
+    }
 
+    // 立即显示成功提示
+    ElMessage.success({
+      message: isReply ? '回复发送成功' : '评论发布成功',
+      duration: 2000,
+      showClose: false
+    });
+
+    // 立即重置表单（用户可以看到评论已显示）
     resetForm();
+
+    // 2. 异步获取地理位置（不阻塞提交）
+    const locationPromise = getLocationText().catch(error => {
+      console.warn('获取位置失败:', error);
+      return '未知地区';
+    });
+
+    // 3. 准备FormData（先使用临时位置，稍后更新）
+    const formData = new FormData();
+    formData.append('content', commentContent || '');
+    if (parentCommentId) {
+      formData.append('parentId', parentCommentId.toString());
+    }
+    formData.append('location', '获取中...'); // 临时位置，稍后会在后端更新
+    
+    // 添加图片文件
+    imageFiles.forEach((fileObj) => {
+      formData.append('images', fileObj.file);
+    });
+
+    // 4. 提交评论（不等待地理位置，使用临时位置）
+    const submitPromise = articleApi.commentArticles(props.articleId, formData);
+
+    // 5. 等待提交完成（不等待地理位置，让它在后台继续获取）
+    await submitPromise;
+
+    // 6. 异步更新地理位置（不阻塞主流程，带超时处理）
+    locationPromise.then(locationText => {
+      // 确保在5秒内完成，如果超时会在location.js中返回默认值
+      if (locationText && locationText !== '未知地区' && locationText !== '获取中...') {
+        // 更新乐观显示的评论位置
+        if (isReply) {
+          const parentComment = comments.value.find(c => c.id === parentCommentId);
+          if (parentComment && parentComment.replies) {
+            const optimisticReply = parentComment.replies.find(r => r._isOptimistic);
+            if (optimisticReply) {
+              optimisticReply.location = locationText;
+              optimisticReply._isUpdatingLocation = false;
+            }
+          }
+        } else {
+          const optimisticComment = comments.value.find(c => c._isOptimistic);
+          if (optimisticComment) {
+            optimisticComment.location = locationText;
+            optimisticComment._isUpdatingLocation = false;
+          }
+        }
+      } else {
+        // 如果返回的是默认值，也要更新状态
+        const finalLocation = locationText || '未知地区';
+        if (isReply) {
+          const parentComment = comments.value.find(c => c.id === parentCommentId);
+          if (parentComment && parentComment.replies) {
+            const optimisticReply = parentComment.replies.find(r => r._isOptimistic);
+            if (optimisticReply) {
+              optimisticReply.location = finalLocation;
+              optimisticReply._isUpdatingLocation = false;
+            }
+          }
+        } else {
+          const optimisticComment = comments.value.find(c => c._isOptimistic);
+          if (optimisticComment) {
+            optimisticComment.location = finalLocation;
+            optimisticComment._isUpdatingLocation = false;
+          }
+        }
+      }
+    }).catch(error => {
+      console.warn('地理位置获取失败，使用默认值:', error);
+      // 更新为未知地区
+      const finalLocation = '未知地区';
+      if (isReply) {
+        const parentComment = comments.value.find(c => c.id === parentCommentId);
+        if (parentComment && parentComment.replies) {
+          const optimisticReply = parentComment.replies.find(r => r._isOptimistic);
+          if (optimisticReply) {
+            optimisticReply.location = finalLocation;
+            optimisticReply._isUpdatingLocation = false;
+          }
+        }
+      } else {
+        const optimisticComment = comments.value.find(c => c._isOptimistic);
+        if (optimisticComment) {
+          optimisticComment.location = finalLocation;
+          optimisticComment._isUpdatingLocation = false;
+        }
+      }
+    });
+    
+    // 添加超时保护：5秒后强制更新为"未知地区"（防止一直显示"获取中"）
+    setTimeout(() => {
+      if (isReply) {
+        const parentComment = comments.value.find(c => c.id === parentCommentId);
+        if (parentComment && parentComment.replies) {
+          const optimisticReply = parentComment.replies.find(r => r._isOptimistic && r._isUpdatingLocation);
+          if (optimisticReply) {
+            optimisticReply.location = '未知地区';
+            optimisticReply._isUpdatingLocation = false;
+          }
+        }
+      } else {
+        const optimisticComment = comments.value.find(c => c._isOptimistic && c._isUpdatingLocation);
+        if (optimisticComment) {
+          optimisticComment.location = '未知地区';
+          optimisticComment._isUpdatingLocation = false;
+        }
+      }
+    }, 5000); // 5秒超时保护
+
+    // 7. 重新获取评论列表（获取真实ID和完整数据）
+    // 延迟一小段时间，确保后端已保存评论
+    await new Promise(resolve => setTimeout(resolve, 300));
     await fetchComments();
 
-    ElMessage.success(replyToComment.value.id ? '回复成功' : '评论发布成功');
+    // 8. 通知父组件评论已添加，更新评论数
+    emit('comment-added');
+
+    // 9. 移除乐观更新的标记（真实数据已加载）
+    // 延迟移除，确保真实数据已加载
+    await nextTick();
+    setTimeout(() => {
+      if (isReply) {
+        const parentComment = comments.value.find(c => c.id === parentCommentId);
+        if (parentComment && parentComment.replies) {
+          parentComment.replies = parentComment.replies.filter(r => !r._isOptimistic);
+        }
+      } else {
+        comments.value = comments.value.filter(c => !c._isOptimistic);
+      }
+    }, 500);
+
   } catch (error) {
     console.error('提交评论失败', error);
-    ElMessage.error(replyToComment.value.id ? '回复失败' : '发布评论失败');
+    
+    // 移除乐观显示的评论
+    if (isReply) {
+      const parentComment = comments.value.find(c => c.id === parentCommentId);
+      if (parentComment && parentComment.replies) {
+        parentComment.replies = parentComment.replies.filter(r => !r._isOptimistic);
+      }
+    } else {
+      comments.value = comments.value.filter(c => !c._isOptimistic);
+    }
+    
+    ElMessage.error({
+      message: isReply ? '回复失败，请重试' : '发布评论失败，请重试',
+      duration: 3000
+    });
+  } finally {
+    isSubmitting.value = false; // 重置提交状态
+  }
+};
+
+// 删除评论
+const deleteComment = async (commentId, isReply = false, parentCommentId = null) => {
+  try {
+    await ElMessageBox.confirm(
+      isReply ? '确定要删除这条回复吗？' : '确定要删除这条评论吗？',
+      '确认删除',
+      {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消'
+      }
+    );
+
+    // 调用删除API
+    await articleApi.deleteComment(commentId);
+    
+    ElMessage.success(isReply ? '回复已删除' : '评论已删除');
+    
+    // 从列表中移除
+    if (isReply && parentCommentId) {
+      // 删除回复
+      const parentComment = comments.value.find(c => c.id === parentCommentId);
+      if (parentComment && parentComment.replies) {
+        parentComment.replies = parentComment.replies.filter(r => r.id !== commentId);
+        // 如果回复列表为空，清空replies数组
+        if (parentComment.replies.length === 0) {
+          parentComment.replies = [];
+        }
+      }
+    } else {
+      // 删除主评论
+      comments.value = comments.value.filter(c => c.id !== commentId);
+    }
+    
+    // 通知父组件评论已删除，更新评论数
+    emit('comment-added');
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除评论失败:', error);
+      ElMessage.error('删除失败，请重试');
+    }
   }
 };
 
@@ -460,37 +853,86 @@ const viewMoreComments = () => {
 const isDetailMode = computed(() => props.detailMode);
 const page = ref(1);
 const pageSize = ref(10);
+const lastCommentCount = ref(0); // 记录上次加载的评论数量，用于判断是否还有更多
 
 const fetchComments = async () => {
   try {
+    // 每次获取评论时，更新当前用户信息
+    const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+    if (currentUserInfo.id) {
+      user.value.id = currentUserInfo.id;
+      user.value.nickname = currentUserInfo.nickname || '用户';
+      user.value.avatar = currentUserInfo.avatar || 'https://via.placeholder.com/40';
+      Object.assign(userInfo, currentUserInfo);
+    }
+    
     const res = await articleApi.getCommentsByArticleId(props.articleId);
     const list = res?.data || [];
     
     if (isDetailMode.value) {
-      // 详情模式：分页累加
-      if (page.value === 1) {
-        comments.value = [];
+      // 详情模式：由于API不支持分页，直接替换而不是累加
+      // 如果列表长度没有变化，说明没有更多数据了
+      if (list.length === lastCommentCount.value && comments.value.length > 0) {
+        // 评论数量没有变化，说明没有新数据
+        hasMore.value = false;
+        return;
       }
-      comments.value = comments.value.concat(list);
       
-      // 判断是否还有更多数据
-      hasMore.value = list.length >= pageSize.value;
+      // 第一次加载或评论数量有变化
+      if (page.value === 1) {
+        comments.value = list;
+      } else {
+        // 如果不是第一页，说明是加载更多，但由于API不支持分页，直接返回
+        // 设置 hasMore 为 false，避免无限循环
+        hasMore.value = false;
+        return;
+      }
+      
+      lastCommentCount.value = list.length;
+      // 由于API不支持分页，无法判断是否还有更多，设置为false避免无限加载
+      hasMore.value = false;
     } else {
       // 普通模式：直接替换
       comments.value = list;
     }
     
-    // 处理头像URL
+    // 处理头像URL和图片
     comments.value.forEach(comment => {
       comment.isLiked = false;
+      // 确保comment.user.id是数字类型，便于比较
+      if (comment.user && comment.user.id) {
+        comment.user.id = Number(comment.user.id);
+      }
       if (comment.user && comment.user.avatar && !comment.user.avatar.startsWith('http')) {
         comment.user.avatar = getFileUrl(comment.user.avatar);
+      }
+      // 解析图片JSON字符串
+      if (comment.images && typeof comment.images === 'string') {
+        try {
+          comment.images = JSON.parse(comment.images);
+        } catch (e) {
+          console.warn('解析评论图片失败', e);
+          comment.images = [];
+        }
       }
       if (comment.replies && comment.replies.length) {
         comment.replies.forEach(reply => {
           reply.isLiked = false;
+          // 确保reply.user.id是数字类型，便于比较
+          if (reply.user && reply.user.id) {
+            reply.user.id = Number(reply.user.id);
+          }
           if (reply.user && reply.user.avatar && !reply.user.avatar.startsWith('http')) {
             reply.user.avatar = getFileUrl(reply.user.avatar);
+          }
+          // 解析回复图片JSON字符串
+          if (reply.images && typeof reply.images === 'string') {
+            try {
+              reply.images = JSON.parse(reply.images);
+            } catch (e) {
+              console.warn('解析回复图片失败', e);
+              reply.images = [];
+            }
           }
         });
       }
@@ -521,18 +963,150 @@ const onInputBlur = () => {
   }
 };
 
+// 获取当前用户ID（统一类型转换）
+// 修复：只有在真正登录时（有token和userInfo.id）才返回用户ID
+const currentUserId = computed(() => {
+  // 首先检查是否有token，没有token说明未登录
+  const token = sessionStorage.getItem('token');
+  if (!token) {
+    return null;
+  }
+  
+  // 检查是否有用户信息
+  const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+  const userId = currentUserInfo.id || user.value.id;
+  
+  // 如果userId不存在或者是默认值，说明未登录
+  if (!userId || userId === 1) {
+    return null;
+  }
+  
+  // 统一转换为数字类型进行比较
+  return Number(userId);
+});
+
+// 检查是否是当前用户的评论（统一比较逻辑）
+const isCurrentUserComment = (commentUser) => {
+  // 首先检查是否登录
+  const token = sessionStorage.getItem('token');
+  if (!token) {
+    return false; // 未登录，不显示删除按钮
+  }
+  
+  // 获取当前用户ID（每次都重新获取，确保最新）
+  const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+  const currentId = currentUserInfo.id;
+  
+  if (!currentId) {
+    return false; // 没有当前用户ID，不显示删除按钮
+  }
+  
+  if (!commentUser || !commentUser.id) {
+    return false;
+  }
+  
+  // 统一转换为数字比较，并添加调试日志
+  const commentUserId = Number(commentUser.id);
+  const currentUserIdNum = Number(currentId);
+  const isMatch = commentUserId === currentUserIdNum;
+  
+  if (process.env.NODE_ENV === 'development') {
+    console.log('[删除按钮判断]', {
+      commentUserId,
+      currentUserIdNum,
+      isMatch,
+      commentUser,
+      currentUserInfo
+    });
+  }
+  
+  return isMatch;
+};
+
 const displayedComments = computed(() => {
   return isDetailMode.value ? comments.value : comments.value.slice(0, 3);
 });
 
+// 监听sessionStorage中用户信息的变化
+watch(() => {
+  try {
+    const token = sessionStorage.getItem('token');
+    if (!token) return null; // 没有token说明未登录
+    
+    const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+    return currentUserInfo.id || null;
+  } catch {
+    return null;
+  }
+}, (newId) => {
+  // 用户信息变化时，更新本地user对象
+  const token = sessionStorage.getItem('token');
+  if (newId && token) {
+    const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+    user.value.id = Number(currentUserInfo.id);
+    user.value.nickname = currentUserInfo.nickname || '用户';
+    user.value.avatar = currentUserInfo.avatar || 'https://via.placeholder.com/40';
+    Object.assign(userInfo, currentUserInfo);
+  } else {
+    // 用户未登录，清空user信息
+    user.value.id = null;
+    user.value.nickname = '用户';
+    user.value.avatar = 'https://via.placeholder.com/40';
+    // 清空userInfo对象
+    Object.keys(userInfo).forEach(key => delete userInfo[key]);
+  }
+}, { immediate: true });
+
+// 处理WebSocket文章状态更新（实时更新评论数）
+const handleArticleStateUpdate = (updateData) => {
+  console.log('[CommentSection] 收到文章状态更新:', updateData);
+  if (!updateData) return;
+  
+  const { articleId, eventType, count } = updateData;
+  const currentArticleId = props.articleId;
+  
+  // 只处理当前文章的评论更新
+  if (articleId !== currentArticleId) return;
+  
+  if (eventType === 'COMMENT') {
+    // 评论数更新，重新获取评论列表以显示新评论
+    // 延迟一小段时间，确保后端已保存评论
+    setTimeout(() => {
+      fetchComments();
+    }, 300);
+    console.log('[CommentSection] 评论数已更新:', count);
+  }
+};
+
 onMounted(() => {
+  // 确保用户信息是最新的，只有在登录时才设置
+  const token = sessionStorage.getItem('token');
+  if (token) {
+    const currentUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+    if (currentUserInfo.id) {
+      user.value.id = Number(currentUserInfo.id); // 确保是数字类型
+      user.value.nickname = currentUserInfo.nickname || '用户';
+      user.value.avatar = currentUserInfo.avatar || 'https://via.placeholder.com/40';
+      Object.assign(userInfo, currentUserInfo);
+    }
+  } else {
+    // 未登录，确保user.id为null
+    user.value.id = null;
+  }
+  
   fetchComments();
-  loadUserLocation();
+  // 不再在页面加载时获取位置，只在提交评论时获取
   commentInput.value.innerHTML = placeholder.value;
   document.addEventListener('click', handleClickOutside);
   if (isDetailMode.value) {
     window.addEventListener('scroll', onScrollLoadMore);
   }
+  
+  // 初始化WebSocket连接并注册文章状态更新监听
+  if (!wsManager.isConnected) {
+    wsManager.init();
+  }
+  wsManager.on('articleStateUpdate', handleArticleStateUpdate);
 });
 
 onUnmounted(() => {
@@ -540,14 +1114,23 @@ onUnmounted(() => {
   if (isDetailMode.value) {
     window.removeEventListener('scroll', onScrollLoadMore);
   }
+  
+  // 移除WebSocket监听
+  wsManager.off('articleStateUpdate', handleArticleStateUpdate);
 });
 
 // 触底加载
 let ticking = false;
-const hasMore = ref(true);
+const hasMore = ref(false); // 由于API不支持分页，默认设置为false，避免无限加载
 const loadingMore = ref(false);
 
 const onScrollLoadMore = () => {
+  // 由于API不支持分页，禁用触底加载功能，避免无限循环
+  // 如果将来API支持分页，可以恢复此功能
+  return;
+  
+  // 以下代码保留，供将来API支持分页时使用
+  /*
   if (ticking || loadingMore.value || !hasMore.value) return;
   ticking = true;
   requestAnimationFrame(async () => {
@@ -560,6 +1143,7 @@ const onScrollLoadMore = () => {
     }
     ticking = false;
   });
+  */
 };
 
 watch(comments, (newComments) => {
@@ -691,12 +1275,20 @@ watch(comments, (newComments) => {
 
 .input-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid #e5e7eb;
+  position: relative;
+}
+
+.input-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
 }
 
 .input-actions-left {
@@ -748,14 +1340,62 @@ watch(comments, (newComments) => {
   box-shadow: 0 1px 6px rgba(135, 208, 104, 0.15);
   min-width: 50px;
   border: 1px solid #66b347;
+  position: relative;
+  overflow: hidden;
 }
 
-.submit-btn:disabled {
-  background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
-  color: #6b7280;
+.submit-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.6s ease;
+}
+
+.submit-btn:hover::before {
+  left: 100%;
+}
+
+.submit-btn:disabled,
+.submit-btn.submitting {
+  background: linear-gradient(135deg, #87d068 0%, #66b347 100%);
+  color: white;
   cursor: not-allowed;
-  box-shadow: none;
-  transform: none;
+  box-shadow: 0 2px 8px rgba(135, 208, 104, 0.3);
+  opacity: 0.9;
+  position: relative;
+}
+
+.submit-btn.submitting {
+  animation: submitting-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes submitting-pulse {
+  0%, 100% {
+    box-shadow: 0 2px 8px rgba(135, 208, 104, 0.3);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(135, 208, 104, 0.5);
+    transform: scale(1.02);
+  }
+}
+
+.submit-btn .is-loading {
+  animation: rotating 1s linear infinite;
+  margin-right: 4px;
+}
+
+@keyframes rotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .submit-btn:not(:disabled):hover {
@@ -926,6 +1566,38 @@ watch(comments, (newComments) => {
   font-size: 12px;
 }
 
+.comment-item .action-btn.delete-btn {
+  color: #ef4444;
+}
+
+.comment-item .action-btn.delete-btn:hover {
+  color: #dc2626;
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.reply-delete-btn {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 2px 4px;
+  margin-left: 6px;
+  border-radius: 3px;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+}
+
+.reply-delete-btn:hover {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
+.reply-delete-btn .el-icon {
+  font-size: 12px;
+}
+
 
 .comment-item .reply-list {
   margin-top: 8px;
@@ -1015,6 +1687,68 @@ watch(comments, (newComments) => {
   font-size: 9px;
   color: #9ca3af;
   margin-left: 20px;
+}
+
+/* 地理位置加载中样式 */
+.location-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #87d068;
+  font-style: italic;
+}
+
+.location-loading .el-icon {
+  font-size: 10px;
+}
+
+/* 评论图片样式 */
+.comment-images, .reply-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.comment-image, .reply-image {
+  width: 95px;
+  height: 60px;
+  border-radius: 8px;
+  cursor: pointer;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.comment-image:hover, .reply-image:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 图片预览模态框样式 */
+.image-preview-dialog {
+  .el-dialog__body {
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 400px;
+  }
+}
+
+.image-preview-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
 }
 
 /* 展开/收起按钮 */
@@ -1131,5 +1865,40 @@ watch(comments, (newComments) => {
   color: #999;
   font-size: 14px;
   font-style: italic;
+}
+
+/* 表情选择器包装器样式 */
+.emoji-picker-wrapper {
+  width: 100%;
+  margin-top: 8px;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* 确保表情选择器在容器内正确显示 */
+.emoji-picker-wrapper :deep(.emoji-picker-container) {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 280px;
+  max-height: 350px;
+}
+
+/* 过渡动画 */
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s ease;
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
 }
 </style>

@@ -60,8 +60,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
         @Param("phone") String phone, 
         org.springframework.data.domain.Pageable pageable);
     
+    // 根据昵称、手机号或邮箱搜索用户（分页，支持模糊搜索）
+    @Query("SELECT u FROM User u WHERE u.nickname LIKE %:keyword% OR u.phone LIKE %:phoneKeyword% OR u.email LIKE %:emailKeyword%")
+    org.springframework.data.domain.Page<User> findByNicknameContainingOrPhoneContainingOrEmailContaining(
+        @Param("keyword") String keyword,
+        @Param("phoneKeyword") String phoneKeyword,
+        @Param("emailKeyword") String emailKeyword,
+        org.springframework.data.domain.Pageable pageable);
+    
     // 统计有健康记录的用户数量（活跃用户）
     @Query("SELECT COUNT(DISTINCT u) FROM User u WHERE EXISTS (SELECT 1 FROM HealthData hd WHERE hd.user = u)")
     Long countUsersWithHealthData();
+    
+    // 获取关注量最多的用户（优质博主）
+    @Query("SELECT u FROM User u WHERE EXISTS (SELECT 1 FROM Articles a WHERE a.author = u) ORDER BY u.followerCount DESC")
+    List<User> findTopUsersByFollowerCount(org.springframework.data.domain.Pageable pageable);
 }
 

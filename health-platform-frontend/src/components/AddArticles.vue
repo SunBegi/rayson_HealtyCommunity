@@ -12,16 +12,24 @@
           :class="{ 'input-error': showTitleError }"
           @focus="showTitleError = false"
       />
-      <el-input
-          ref="textareaRef"
+      <!-- 富文本编辑器 -->
+      <div class="rich-text-editor-wrapper" ref="editorWrapperRef">
+        <!-- 工具栏 -->
+        <Toolbar
+          style="border-bottom: 1px solid #e4e7ed"
+          :editor="editorRef"
+          :defaultConfig="toolbarConfig"
+          :mode="'default'"
+        />
+        <!-- 编辑器 -->
+        <Editor
           v-model="form.content"
-          type="textarea"
-          :rows="3"
-          placeholder="分享你的想法..."
-          resize="none"
-          class="post-input"
-          :autosize="{ minRows: 3, maxRows: 6 }"
-      />
+          :defaultConfig="editorConfig"
+          style="height: 200px; overflow-y: hidden;"
+          :mode="'default'"
+          @onCreated="handleEditorCreated"
+        />
+      </div>
     </div>
 
     <!-- 类别标签 -->
@@ -114,11 +122,11 @@
           </el-dropdown>
         </el-tooltip>
 
-        <el-tooltip content="表情" placement="top">
+<!--        <el-tooltip content="表情" placement="top">
           <el-button text circle @click="toggleEmoji">
             <el-icon :size="18"><Promotion /></el-icon>
           </el-button>
-        </el-tooltip>
+        </el-tooltip>-->
 
         <el-tooltip content="图片" placement="top">
           <el-upload
@@ -152,11 +160,11 @@
           </el-upload>
         </el-tooltip>
 
-        <el-tooltip content="添加话题" placement="top">
+<!--        <el-tooltip content="添加话题" placement="top">
           <el-button text circle @click="insertTopic">
             <el-icon :size="18"><PriceTag /></el-icon>
           </el-button>
-        </el-tooltip>
+        </el-tooltip>-->
       </div>
 
       <div class="right-tools">
@@ -199,12 +207,14 @@
 </template>
 
 <script setup>
-import { ref, nextTick, computed, watch } from 'vue'
+import { ref, nextTick, computed, watch, onBeforeUnmount, shallowRef } from 'vue'
 import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection, Loading, Clock } from '@element-plus/icons-vue'
 import EmojiPicker from './EmojiPicker.vue'
 import { ElMessage } from "element-plus";
 import axios from '@/utils/axios.js';
 import { emitter } from "@/utils/eventBus.js";
+import '@wangeditor/editor/dist/css/style.css'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 
 const form = ref({
   title: '',
@@ -230,10 +240,206 @@ const lastSubmitTime = ref(0)
 
 const localFiles = ref([])
 
+// 富文本编辑器相关
+const editorRef = shallowRef(null)
+const editorWrapperRef = ref(null)
+
+// 工具栏配置
+const toolbarConfig = {
+  // 工具栏配置 - 确保显示所有常用功能
+  toolbarKeys: [
+    'headerSelect',
+    'bold',
+    'italic',
+    'underline',
+    'through',
+    'code',
+    'sup',
+    'sub',
+    'clearStyle',
+    '|',
+    'color',
+    'bgColor',
+    '|',
+    'fontSize',
+    'fontFamily',
+    'lineHeight',
+    '|',
+    'bulletedList',
+    'numberedList',
+    'todo',
+    {
+      key: 'group-justify',
+      title: '对齐',
+      iconSvg: '<svg viewBox="0 0 1024 1024"><path d="M768 793.6v102.4H51.2v-102.4h716.8z m204.8-230.4v102.4H51.2v-102.4h921.6z m-204.8-230.4v102.4H51.2v-102.4h716.8z m204.8-230.4v102.4H51.2v-102.4h921.6z"></path></svg>',
+      menuKeys: ['justifyLeft', 'justifyRight', 'justifyCenter', 'justifyJustify']
+    },
+    '|',
+    'emotion',
+    'insertLink',
+    {
+      key: 'group-image',
+      title: '图片',
+      iconSvg: '<svg viewBox="0 0 1024 1024"><path d="M959.877 128l0.123 0.123v767.775l-0.123 0.122H64.102l-0.122-0.122V128.123l0.122-0.123h895.775zM960 64H64C28.795 64 0 92.795 0 128v768c0 35.205 28.795 64 64 64h896c35.205 0 64-28.795 64-64V128c0-35.205-28.795-64-64-64zM832 288.01c0 53.023-42.988 96.01-96.01 96.01s-96.01-42.988-96.01-96.01S682.967 192 735.99 192 832 234.988 832 288.01zM896 832H128V704l224.512-298.496L460.8 556.8l192-256L896 640v192z"></path></svg>',
+      menuKeys: ['insertImage', 'uploadImage']
+    },
+    'insertTable',
+    'codeBlock',
+    'blockquote',
+    'divider',
+    '|',
+    'undo',
+    'redo'
+    // 移除全屏功能
+  ]
+}
+
+// 编辑器配置
+const editorConfig = {
+  placeholder: '分享你的想法...',
+  readOnly: false,
+  autoFocus: false,
+  MENU_CONF: {
+    // 配置上传图片
+    uploadImage: {
+      server: '/api/upload',
+      fieldName: 'file',
+      headers: {
+        Authorization: `Bearer ${sessionStorage.getItem('token')}`
+      },
+      // 自定义上传
+      async customUpload(file, insertFn) {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('type', 'image')
+        
+        try {
+          const response = await axios.post('/api/upload', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data'
+            }
+          })
+          
+          if (response.url) {
+            insertFn(response.url, file.name, response.url)
+          } else {
+            ElMessage.error('图片上传失败')
+          }
+        } catch (error) {
+          console.error('图片上传失败:', error)
+          ElMessage.error('图片上传失败，请重试')
+        }
+      }
+    },
+    // 配置上传视频
+    uploadVideo: {
+      server: '/api/upload',
+      fieldName: 'file',
+      headers: {
+        Authorization: `Bearer ${sessionStorage.getItem('token')}`
+      },
+      // 自定义上传
+      async customUpload(file, insertFn) {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('type', 'video')
+        
+        try {
+          const response = await axios.post('/api/upload', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data'
+            }
+          })
+          
+          if (response.url) {
+            insertFn(response.url, file.name, response.url)
+          } else {
+            ElMessage.error('视频上传失败')
+          }
+        } catch (error) {
+          console.error('视频上传失败:', error)
+          ElMessage.error('视频上传失败，请重试')
+        }
+      }
+    }
+  }
+}
+
+// 编辑器创建完成
+const handleEditorCreated = (editor) => {
+  editorRef.value = Object.seal(editor) // 使用 Object.seal 确保编辑器实例正确绑定
+  console.log('编辑器已创建:', editor)
+  
+  // 监听内容变化，同步到 form.content
+  editor.onChange(() => {
+    const html = editor.getHtml()
+    if (html) {
+      form.value.content = html
+    }
+  })
+}
+
 // 计算属性：是否需要按钮脉冲动画
 const shouldPulse = computed(() => {
-  return form.value.title.trim() && form.value.content.trim() && selectedCategory.value
+  return form.value.title.trim() && selectedCategory.value
 })
+
+// 审核函数：检查标题和内容
+const auditContent = (title, content) => {
+  // 违规词库
+  const violationWords = [
+    // 政治敏感词
+    '政治', '政府', '官员', '腐败', '抗议', '示威',
+    // 暴力词汇
+    '暴力', '杀害', '伤害', '攻击', '打击', '破坏',
+    // 不当医疗建议
+    '包治百病', '神药', '特效药', '立即见效', '根治', '永不复发',
+    // 虚假宣传
+    '100%有效', '绝对安全', '无副作用', '立竿见影', '奇迹',
+    // 其他违规内容
+    '欺骗', '诈骗', '虚假', '谣言', '传销', '赌博', '垃圾', '广告', '刷单', '代购', '微商'
+  ]
+
+  // 检查违规词
+  const checkText = (title + ' ' + (content || '')).toLowerCase()
+  for (const word of violationWords) {
+    if (checkText.includes(word.toLowerCase())) {
+      return {
+        passed: false,
+        message: `内容包含违规词汇"${word}"，请修改后重试`
+      }
+    }
+  }
+
+  // 检查手机号（11位数字，可能包含空格、横线等）
+  const phoneRegex = /1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}|1[3-9]\d{9}/
+  if (phoneRegex.test(checkText)) {
+    return {
+      passed: false,
+      message: '内容不能包含手机号，请删除后重试'
+    }
+  }
+
+  // 检查QQ号（5-11位数字，可能包含空格）
+  const qqRegex = /[1-9]\d{4,10}/
+  if (qqRegex.test(checkText)) {
+    return {
+      passed: false,
+      message: '内容不能包含QQ号，请删除后重试'
+    }
+  }
+
+  // 检查邮箱
+  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+  if (emailRegex.test(checkText)) {
+    return {
+      passed: false,
+      message: '内容不能包含邮箱地址，请删除后重试'
+    }
+  }
+
+  return { passed: true }
+}
 
 // 分类选择处理
 const handleCategorySelect = (category) => {
@@ -269,6 +475,13 @@ const removeMedia = (index) => {
 }
 
 const insertAtCursor = (text) => {
+  // 如果使用富文本编辑器，直接插入文本
+  if (editorRef.value) {
+    editorRef.value.insertText(text)
+    return
+  }
+  
+  // 备用方案（如果编辑器未初始化）
   const textarea = textareaRef.value?.textarea
   if (!textarea) return
 
@@ -398,34 +611,39 @@ const submit = async () => {
     return
   }
 
-  // 内容验证
-  const content = form.value.content.trim()
-  if (!content && localFiles.value.length === 0) {
-    ElMessage.warning('请输入内容或添加媒体文件')
-    return
+  // 内容验证 - 内容可选，不做字数要求
+  // 如果是 HTML 内容，需要提取纯文本进行验证
+  let contentText = ''
+  let contentHtml = form.value.content
+  
+  // 优先从编辑器获取 HTML
+  if (editorRef.value) {
+    const editorHtml = editorRef.value.getHtml()
+    if (editorHtml) {
+      contentHtml = editorHtml
+    }
   }
-  if (content && content.length < 10) {
-    ElMessage.warning('内容至少需要10个字符')
-    return
+  
+  if (contentHtml) {
+    // 如果是 HTML，提取纯文本
+    if (contentHtml.includes('<')) {
+      const tempDiv = document.createElement('div')
+      tempDiv.innerHTML = contentHtml
+      contentText = tempDiv.textContent || tempDiv.innerText || ''
+    } else {
+      contentText = contentHtml.trim()
+    }
   }
-  if (content && content.length > 5000) {
+  
+  if (contentText && contentText.length > 5000) {
     ElMessage.warning('内容不能超过5000个字符')
     return
   }
 
-  // 检查是否包含敏感词或垃圾内容
-  const sensitiveWords = ['垃圾', '广告', '刷单', '代购', '微商'];
-  const hasSensitiveContent = sensitiveWords.some(word =>
-    title.includes(word) || content.includes(word)
-  );
-  if (hasSensitiveContent) {
-    ElMessage.warning('内容包含不当信息，请修改后重试')
-    return
-  }
-
-  // 检查是否为纯数字或特殊字符
-  if (/^[\d\s\W]+$/.test(title) || /^[\d\s\W]+$/.test(content)) {
-    ElMessage.warning('请输入有意义的内容')
+  // 审核功能：检查标题和内容（使用纯文本）
+  const auditResult = auditContent(title, contentText)
+  if (!auditResult.passed) {
+    ElMessage.warning(auditResult.message)
     return
   }
 
@@ -470,10 +688,57 @@ const submit = async () => {
     }
 
     // 创建文章逻辑
+    // 获取富文本编辑器的 HTML 内容
+    let contentHtml = form.value.content
+    if (editorRef.value) {
+      const editorHtml = editorRef.value.getHtml()
+      if (editorHtml) {
+        contentHtml = editorHtml
+      }
+    }
+    
+    // 如果内容为空，使用空字符串
+    if (!contentHtml || contentHtml.trim() === '' || contentHtml === '<p><br></p>') {
+      contentHtml = ''
+    }
+    
+    // 清理HTML内容：移除不必要的内联样式，保留基本格式
+    if (contentHtml) {
+      // 创建一个临时DOM元素来清理HTML
+      const tempDiv = document.createElement('div')
+      tempDiv.innerHTML = contentHtml
+      
+      // 移除所有内联样式（保留class）
+      const allElements = tempDiv.querySelectorAll('*')
+      allElements.forEach(el => {
+        el.removeAttribute('style')
+        // 移除data-*属性
+        Array.from(el.attributes).forEach(attr => {
+          if (attr.name.startsWith('data-')) {
+            el.removeAttribute(attr.name)
+          }
+        })
+      })
+      
+      // 清理后的HTML
+      contentHtml = tempDiv.innerHTML
+      
+      // 如果清理后内容为空，使用空字符串
+      if (!contentHtml || contentHtml.trim() === '' || contentHtml === '<p><br></p>') {
+        contentHtml = ''
+      }
+    }
+    
+    // 检查内容长度（HTML字符数）
+    if (contentHtml && contentHtml.length > 50000) {
+      ElMessage.warning('文章内容过长，请减少内容后重试')
+      return
+    }
+    
     const postData = {
       mainTag: selectedCategory.value.name,
       title: form.value.title.trim(),
-      content: form.value.content.trim(),
+      content: contentHtml,
       media: successfulUploads.map(file => ({
         type: file.type.toUpperCase(),
         url: file.serverUrl
@@ -492,14 +757,41 @@ const submit = async () => {
     })
 
     console.log('文章创建响应:', response)
-    if (response.data.code !== '200') {
+    if (response.code !== '200') {
       throw new Error(response.message || '未知错误')
     }
+
+    // 提取文章数据（处理不同的响应格式）
+    let articleData = null
+    if (response.data) {
+      // 可能是 {data: {data: {...}}} 格式
+      articleData = response.data.data || response.data
+    } else if (response.article) {
+      // 可能是 {article: {...}} 格式
+      articleData = response.article
+    } else {
+      // 直接是文章对象
+      articleData = response
+    }
+
+    // 检查文章数据是否存在
+    if (!articleData) {
+      console.error('无法从响应中提取文章数据:', response)
+      ElMessage.warning('文章发布成功，但数据格式异常，请刷新页面查看')
+      // 触发刷新事件，但不传递文章数据
+      emitter.emit('refresh-articles', {
+        type: 'add',
+        article: null
+      })
+      return
+    }
+
+    console.log('提取的文章数据:', articleData)
 
     // 触发全局刷新事件
     emitter.emit('refresh-articles', {
       type: 'add',
-      article: response.data.data
+      article: articleData
     })
 
     /*// 成功动画
@@ -519,7 +811,20 @@ const submit = async () => {
     })
 
     let errorMessage = '发布失败: '
-    if (err.response?.data?.message) {
+    if (err.response?.status === 400) {
+      // 400错误，可能是验证失败
+      const errorData = err.response?.data
+      if (errorData?.message) {
+        errorMessage = errorData.message
+      } else if (errorData?.error) {
+        errorMessage = errorData.error
+      } else if (Array.isArray(errorData)) {
+        // 可能是验证错误数组
+        errorMessage = errorData.map(e => e.message || e).join('; ')
+      } else {
+        errorMessage = '内容验证失败，请检查：\n1. 标题长度不超过100字符\n2. 内容长度不超过5000字符（HTML标签也会计算在内）\n3. 内容不能包含违规词汇'
+      }
+    } else if (err.response?.data?.message) {
       errorMessage += err.response.data.message
     } else if (err.message) {
       errorMessage += err.message
@@ -529,8 +834,9 @@ const submit = async () => {
 
     ElMessage.error({
       message: errorMessage,
-      duration: 3000,
-      customClass: 'error-message'
+      duration: 4000,
+      customClass: 'error-message',
+      dangerouslyUseHTMLString: false
     })
   } finally {
     loading.value = false
@@ -549,7 +855,18 @@ const resetForm = () => {
   selectedCategory.value = null
   localFiles.value = []
   showEmoji.value = false
+  // 清空编辑器内容
+  if (editorRef.value) {
+    editorRef.value.clear()
+  }
 }
+
+// 组件卸载时销毁编辑器
+onBeforeUnmount(() => {
+  if (editorRef.value) {
+    editorRef.value.destroy()
+  }
+})
 
 const handleImageSelect = (file) => {
   if (!file.raw) {
@@ -719,6 +1036,56 @@ const handleVideoSelect = (file) => {
       background: #fff;
       box-shadow: 0 0 0 2px var(--el-color-primary) inset !important;
     }
+  }
+}
+
+.rich-text-editor-wrapper {
+  margin-bottom: 12px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  transition: all 0.3s ease;
+
+  &:hover {
+    border-color: #c0c4cc;
+  }
+
+  &:focus-within {
+    border-color: var(--el-color-primary);
+    box-shadow: 0 0 0 2px rgba(var(--el-color-primary-rgb), 0.1);
+  }
+
+  /* 工具栏样式 */
+  :deep(.w-e-toolbar) {
+    background: #fff;
+    border-bottom: 1px solid #e4e7ed;
+    padding: 8px;
+    flex-wrap: wrap;
+    border-radius: 8px 8px 0 0;
+  }
+
+  :deep(.w-e-toolbar .w-e-bar-item) {
+    margin: 2px;
+  }
+
+  /* 编辑器容器样式 */
+  :deep(.w-e-text-container) {
+    background: #f7f8fa;
+    min-height: 120px;
+    max-height: 200px;
+    overflow-y: auto;
+    border-radius: 0 0 8px 8px;
+  }
+
+  :deep(.w-e-text-placeholder) {
+    color: #c0c4cc;
+    padding: 12px 16px;
+  }
+
+  :deep(.w-e-text-container .w-e-text) {
+    padding: 12px 16px;
+    min-height: 120px;
   }
 }
 
@@ -965,6 +1332,170 @@ const handleVideoSelect = (file) => {
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .post-creator {
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+  }
+
+  .post-input-wrapper {
+    margin-bottom: 0.75rem;
+  }
+
+  .title-input {
+    margin-bottom: 0.75rem;
+
+    :deep(.el-input__wrapper) {
+      padding: 0.625rem 0.875rem;
+      font-size: 0.9rem;
+    }
+  }
+
+  .post-input {
+    :deep(.el-textarea__inner) {
+      padding: 0.625rem 0.875rem;
+      font-size: 0.85rem;
+      min-height: 60px;
+    }
+  }
+
+  .category-tags {
+    margin-bottom: 0.75rem;
+
+    .category-tag {
+      font-size: 0.75rem;
+      padding: 0 0.5rem;
+      height: 24px;
+      line-height: 24px;
+    }
+  }
+
+  .media-preview {
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+
+    .media-item {
+      width: 80px;
+      height: 80px;
+    }
+
+    .remove-btn {
+      top: 4px;
+      right: 4px;
+      padding: 4px;
+      font-size: 12px;
+    }
+  }
+
+  .toolbar {
+    padding-top: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    .left-tools {
+      gap: 0.25rem;
+      flex-wrap: wrap;
+
+      .el-button {
+        padding: 0.375rem;
+        width: 32px;
+        height: 32px;
+
+        .el-icon {
+          font-size: 16px;
+        }
+      }
+    }
+
+    .right-tools {
+      flex: 1;
+      justify-content: flex-end;
+      gap: 0.5rem;
+
+      .el-select {
+        width: 80px !important;
+
+        :deep(.el-input__wrapper) {
+          padding: 0.375rem 0.5rem;
+        }
+      }
+
+      .submit-btn {
+        min-width: 60px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.8rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .post-creator {
+    padding: 0.625rem;
+    border-radius: 0.375rem;
+  }
+
+  .title-input {
+    :deep(.el-input__wrapper) {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.85rem;
+    }
+  }
+
+  .post-input {
+    :deep(.el-textarea__inner) {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8rem;
+      min-height: 50px;
+    }
+  }
+
+  .category-tags {
+    .category-tag {
+      font-size: 0.7rem;
+      padding: 0 0.4rem;
+      height: 22px;
+      line-height: 22px;
+    }
+  }
+
+  .media-preview {
+    gap: 0.375rem;
+
+    .media-item {
+      width: 70px;
+      height: 70px;
+    }
+  }
+
+  .toolbar {
+    .left-tools {
+      .el-button {
+        padding: 0.3rem;
+        width: 28px;
+        height: 28px;
+
+        .el-icon {
+          font-size: 14px;
+        }
+      }
+    }
+
+    .right-tools {
+      .el-select {
+        width: 70px !important;
+      }
+
+      .submit-btn {
+        min-width: 50px;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.75rem;
+      }
+    }
   }
 }
 </style>

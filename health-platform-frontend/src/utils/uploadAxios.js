@@ -5,9 +5,21 @@ import router from "@/router";
 import { getBackendBaseURL } from "@/utils/apiBase";
 
 // 确保baseURL在生产环境中是空字符串
-const uploadBaseURL = getBackendBaseURL();
+// 在开发环境中，baseURL 应该是空字符串，让 Vite 代理处理 /api、/files 路径
+// 这样相对路径会被 Vite 代理拦截，而不是直接访问后端
+const getBaseURL = () => {
+  const backendBaseURL = getBackendBaseURL();
+  // 在开发环境和生产环境中都返回空字符串，让代理层处理路径
+  if (backendBaseURL && (backendBaseURL.includes('localhost') || backendBaseURL.includes('127.0.0.1'))) {
+    // 开发环境：返回空字符串，让 Vite 代理处理 /api、/files 路径
+    return '';
+  }
+  // 生产环境：返回空字符串，让 Nginx 代理处理
+  return '';
+};
+
 const uploadAxios = axios.create({
-    baseURL: uploadBaseURL || '', // 确保是空字符串而不是undefined
+    baseURL: getBaseURL(),
     timeout: 10000,
     // 不设置 Content-Type，让 axios 自动处理 multipart/form-data
 });

@@ -7,6 +7,7 @@ import com.health.dto.*;
 import com.health.enums.CommentAuditStatus;
 import com.health.enums.EventType;
 import com.health.enums.RedisKeys;
+import com.health.event.impl.ArticleCommentEvent;
 import com.health.message.*;
 import com.health.service.Audit.AuditService;
 import com.health.utils.PageUtils;
@@ -70,7 +71,8 @@ public class ArticleService {
     @Autowired
     private AuditService auditService;
 
-
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
 
@@ -187,6 +189,39 @@ public class ArticleService {
         // 清理Redis缓存
         clearRedisCache(articleId);
     }
+
+    /**
+     * 用户删除自己的评论并更新文章计数（需要验证用户身份）
+     * @param commentId 评论ID
+     * @param userId 当前用户ID
+     * @throws RuntimeException 如果评论不存在或不属于该用户
+     */
+    @Transactional
+    public void deleteUserComment(Long commentId, Long userId) {
+        ArticleComment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("评论不存在"));
+        
+        // 验证评论是否属于当前用户
+        if (comment.getUser() == null || !comment.getUser().getId().equals(userId)) {
+            throw new RuntimeException("无权删除此评论，只能删除自己的评论");
+        }
+        
+        Long articleId = comment.getArticle().getId();
+        Articles article = comment.getArticle();
+        
+        // 删除评论
+        commentRepository.delete(comment);
+        
+        // 如果是根评论，减少文章评论计数
+        if (comment.getParentComment() == null) {
+            article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
+            articleRepository.save(article);
+            log.info("用户{}删除评论{}，文章{}评论计数减少1，当前计数: {}", userId, commentId, articleId, article.getCommentCount());
+        }
+        
+        // 清理Redis缓存
+        clearRedisCache(articleId);
+    }
     
     /**
      * 批量同步所有文章的评论计数
@@ -256,7 +291,7 @@ public class ArticleService {
      * @param content 评论内容
      * @param parentId 父评论ID（可为null，表示直接评论文章）
      */
-    public Result<Object> commentArticle(Long articleId, Long userId, String content, Long parentId) {
+    public Result<Object> commentArticle(Long articleId, Long userId, String content, Long parentId, String location) {
 
         // 1. 验证资源存在性
         if (!articleRepository.existsById(articleId)) {
@@ -265,7 +300,7 @@ public class ArticleService {
         updateRedisCount(RedisKeys.ARTICLE_COMMENT_COUNT, articleId,true);
         String operationId = UUID.randomUUID().toString(); // 生成唯一操作切换状态
         try {
-            ArticleCommentMessage commentMessage = new ArticleCommentMessage(articleId, userId, content, parentId, operationId);
+            ArticleCommentMessage commentMessage = new ArticleCommentMessage(articleId, userId, content, parentId, operationId, location);
 
             rabbitTemplate.convertAndSend(
                     RabbitMQConfig.ARTICLE_EXCHANGE,
@@ -434,7 +469,8 @@ public class ArticleService {
             case "newest":
                 return Sort.by("createdAt").descending();
             case "hottest":
-                return Sort.by("views").descending();
+                // 使用 viewCount 字段（对应数据库列名 view_count）
+                return Sort.by("viewCount").descending();
             case "most_liked":
                 return Sort.by("likeCount").descending();
             default:
@@ -458,17 +494,64 @@ public class ArticleService {
 
     /**
      * 删除文章，通过用户id和文章id，删除成功返回true 失败返回false
+     * 删除前会先删除所有关联的评论、点赞、收藏等数据
      * @param authorId
      * @param articleId
      * @return
      */
     @Transactional
     public boolean  deleteByAuthorAndArticle(Long authorId, Long articleId) {
-
-        return articleRepository.findByAuthorIdAndId(authorId,articleId)
-                .map(article ->{
-                    articleRepository.delete(article);
-                    return true;
+        return articleRepository.findByAuthorIdAndId(authorId, articleId)
+                .map(article -> {
+                    try {
+                        // 1. 先删除所有关联的评论（包括子评论）
+                        // 使用 JPA 查询所有评论（包括已删除的，因为我们要物理删除）
+                        List<ArticleComment> allComments = commentRepository.findAll().stream()
+                                .filter(comment -> comment.getArticle() != null && comment.getArticle().getId().equals(articleId))
+                                .collect(Collectors.toList());
+                        
+                        if (allComments != null && !allComments.isEmpty()) {
+                            // 先删除所有子评论（回复）
+                            for (ArticleComment comment : allComments) {
+                                if (comment.getReplies() != null && !comment.getReplies().isEmpty()) {
+                                    commentRepository.deleteAll(comment.getReplies());
+                                }
+                            }
+                            // 再删除主评论
+                            commentRepository.deleteAll(allComments);
+                            log.info("已删除 {} 条评论", allComments.size());
+                        }
+                        
+                        // 2. 删除所有关联的点赞（通过 article 对象删除）
+                        List<ArticleLike> likes = likeRepository.findAll().stream()
+                                .filter(like -> like.getArticle() != null && like.getArticle().getId().equals(articleId))
+                                .collect(Collectors.toList());
+                        if (likes != null && !likes.isEmpty()) {
+                            likeRepository.deleteAll(likes);
+                            log.info("已删除 {} 条点赞记录", likes.size());
+                        }
+                        
+                        // 3. 删除所有关联的收藏（通过 article 对象删除）
+                        List<ArticleCollection> collections = collectionRepository.findAll().stream()
+                                .filter(collection -> collection.getArticle() != null && collection.getArticle().getId().equals(articleId))
+                                .collect(Collectors.toList());
+                        if (collections != null && !collections.isEmpty()) {
+                            collectionRepository.deleteAll(collections);
+                            log.info("已删除 {} 条收藏记录", collections.size());
+                        }
+                        
+                        // 4. 删除文章标签关联（ManyToMany 关系，JPA 会自动处理，但为了安全还是手动删除）
+                        article.getTags().clear();
+                        articleRepository.save(article);
+                        
+                        // 5. 最后删除文章本身
+                        articleRepository.delete(article);
+                        log.info("成功删除文章，文章ID: {}, 作者ID: {}", articleId, authorId);
+                        return true;
+                    } catch (Exception e) {
+                        log.error("删除文章失败，文章ID: {}, 作者ID: {}, 错误: {}", articleId, authorId, e.getMessage(), e);
+                        throw new RuntimeException("删除文章失败: " + e.getMessage());
+                    }
                 })
                 .orElse(false);
     }
@@ -488,10 +571,16 @@ public class ArticleService {
         User author = userRepository.findByPhone(phone)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        // 2. 构建 Articles 实体
+        // 2. 审核标题和内容
+        String auditResult = auditArticleContent(articleDTO.getTitle(), articleDTO.getContent());
+        if (auditResult != null) {
+            throw new BusinessException(auditResult);
+        }
+
+        // 3. 构建 Articles 实体
         Articles article = new Articles();
         article.setTitle(articleDTO.getTitle());
-        article.setContent(articleDTO.getContent());
+        article.setContent(articleDTO.getContent() != null ? articleDTO.getContent() : ""); // 处理 content 为空的情况
         article.setCoverImage(articleDTO.getCoverImage());
         article.setAuthor(author);
         article.setCreatedAt(LocalDateTime.now());
@@ -549,6 +638,11 @@ public class ArticleService {
     public ArticleDTO getArticleById(Long id, String nickname) {
         Articles article = articleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
+        
+        // 增加阅读量（用户查看文章详情时）
+        article.setViewCount(article.getViewCount() + 1);
+        articleRepository.save(article);
+        
         ArticleDTO dto = convertToDTO(article,article.getId(),article.getAuthor().getId());
 
         // 设置当前用户的互动状态
@@ -642,8 +736,6 @@ public class ArticleService {
         likeRepository.save(like);
         // 更新文章点赞数
         article.setLikeCount(article.getLikeCount() + 1);
-        // 增加浏览量
-        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
         log.info("成功插入点赞记录：{}", like);
     }
@@ -684,8 +776,6 @@ public class ArticleService {
 
             // 更新文章点赞数
             article.setLikeCount(article.getLikeCount() - 1);
-            // 增加浏览量
-            article.setViewCount(article.getViewCount() + 1);
             articleRepository.save(article);
             log.info("成功更新文章点赞数，新点赞数: {}", article.getLikeCount());
 
@@ -701,7 +791,15 @@ public class ArticleService {
      * 保存评论
      */
     @Transactional
-    public ArticleComment saveComment(Long articleId, Long userId, String content, Long parentId) {
+    public ArticleComment saveComment(Long articleId, Long userId, String content, Long parentId, String location) {
+        return saveCommentWithImages(articleId, userId, content, parentId, location, null);
+    }
+    
+    /**
+     * 保存评论（带图片）
+     */
+    @Transactional
+    public ArticleComment saveCommentWithImages(Long articleId, Long userId, String content, Long parentId, String location, List<String> imageUrls) {
         // 查找文章和用户
         Articles article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
@@ -713,6 +811,19 @@ public class ArticleService {
         comment.setArticle(article);
         comment.setUser(user);
         comment.setContent(content);
+        comment.setLocation(location); // 保存位置信息（永久存储）
+        
+        // 保存图片URL（JSON格式）
+        if (imageUrls != null && !imageUrls.isEmpty()) {
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                String imagesJson = objectMapper.writeValueAsString(imageUrls);
+                comment.setImages(imagesJson);
+            } catch (Exception e) {
+                log.error("保存评论图片URL失败", e);
+            }
+        }
+        
         comment.setCreatedAt(LocalDateTime.now());
         comment.setAuditStatus(CommentAuditStatus.PENDING); // 设置初始审核状态
 
@@ -734,11 +845,41 @@ public class ArticleService {
             log.info("文章{}评论计数增加1，当前计数: {}", articleId, article.getCommentCount());
         }
 
+        // 发布评论事件（触发通知）
+        try {
+            ArticleCommentEvent commentEvent = new ArticleCommentEvent(articleId, userId, content, parentId);
+            eventPublisher.publishEvent(commentEvent);
+            log.info("评论事件已发布: articleId={}, userId={}, parentId={}", articleId, userId, parentId);
+        } catch (Exception e) {
+            log.error("发布评论事件失败", e);
+        }
+
         // 异步审核评论
         auditService.autoAuditComment(comment);
-        // 增加浏览量
-        article.setViewCount(article.getViewCount() + 1);
         return comment;
+    }
+    
+    /**
+     * 评论文章（带图片，同步处理）
+     */
+    public Result<Object> commentArticleWithImages(Long articleId, Long userId, String content, Long parentId, String location, List<String> imageUrls) {
+        // 1. 验证资源存在性
+        if (!articleRepository.existsById(articleId)) {
+            return Result.notFound().message("文章不存在");
+        }
+        
+        try {
+            // 同步保存评论（包含图片）
+            saveCommentWithImages(articleId, userId, content, parentId, location, imageUrls);
+            
+            // 更新Redis计数
+            updateRedisCount(RedisKeys.ARTICLE_COMMENT_COUNT, articleId, true);
+            
+            return Result.success("操作成功");
+        } catch (Exception e) {
+            log.error("评论文章失败", e);
+            return Result.serverError("评论服务暂时不可用: " + e.getMessage());
+        }
     }
 
     /**
@@ -820,8 +961,6 @@ public class ArticleService {
 
         // 更新文章收藏数
         article.setCollection(article.getCollection() + 1);
-        // 增加浏览量
-        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
     }
 
@@ -840,8 +979,6 @@ public class ArticleService {
 
         // 更新文章收藏数
         article.setCollection(article.getCollection() - 1);
-        // 增加浏览量
-        article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
     }
 
@@ -849,12 +986,21 @@ public class ArticleService {
      * 将 User 实体转换为 AuthorDTO
      */
     private AuthorDTO convertToAuthorDTO(User user) {
+        if (user == null) {
+            return null;
+        }
         AuthorDTO dto = new AuthorDTO();
         dto.setId(user.getId());
-        dto.setNickname(user.getNickname());
+        // 确保 nickname 不为空，如果为空则使用默认值
+        dto.setNickname(user.getNickname() != null && !user.getNickname().trim().isEmpty() 
+            ? user.getNickname() 
+            : (user.getPhone() != null ? "用户" + user.getPhone().substring(7) : "匿名用户"));
         dto.setAvatar(user.getAvatar());
-        dto.setFollowerCount(user.getFollowerCount()); // 添加粉丝数
-        dto.setFollowingCount(user.getFollowingCount()); // 添加关注数
+        dto.setCover(user.getCover()); // 添加封面字段
+        dto.setBio(user.getBio()); // 添加简介字段
+        dto.setFollowerCount(user.getFollowerCount() != null ? user.getFollowerCount() : 0); // 添加粉丝数
+        dto.setFollowingCount(user.getFollowingCount() != null ? user.getFollowingCount() : 0); // 添加关注数
+        dto.setIpAddress(user.getIpAddress()); // 添加IP地址字段
         return dto;
     }
 
@@ -1211,5 +1357,102 @@ public class ArticleService {
         
         // 调用已有的转换方法，将实体转为 DTO
         return convertToDTO(article, article.getId(), article.getAuthor().getId());
+    }
+
+    /**
+     * 从HTML中提取纯文本
+     * @param html HTML内容
+     * @return 纯文本
+     */
+    private String extractPlainText(String html) {
+        if (html == null || html.trim().isEmpty()) {
+            return "";
+        }
+        // 移除HTML标签，保留文本内容
+        String plainText = html.replaceAll("<[^>]+>", " ");
+        // 解码HTML实体
+        plainText = plainText.replace("&nbsp;", " ")
+                             .replace("&amp;", "&")
+                             .replace("&lt;", "<")
+                             .replace("&gt;", ">")
+                             .replace("&quot;", "\"")
+                             .replace("&#39;", "'");
+        // 移除多余的空白字符
+        plainText = plainText.replaceAll("\\s+", " ").trim();
+        return plainText;
+    }
+
+    /**
+     * 审核文章内容（标题和内容）
+     * @param title 标题
+     * @param content 内容
+     * @return 如果审核不通过，返回错误信息；如果通过，返回 null
+     */
+    private String auditArticleContent(String title, String content) {
+        if (title == null || title.trim().isEmpty()) {
+            return "标题不能为空";
+        }
+
+        // 违规词库
+        List<String> violationWords = Arrays.asList(
+            // 政治敏感词
+            "政治", "政府", "官员", "腐败", "抗议", "示威",
+            // 暴力词汇
+            "暴力", "杀害", "伤害", "攻击", "打击", "破坏",
+            // 不当医疗建议
+            "包治百病", "神药", "特效药", "立即见效", "根治", "永不复发",
+            // 虚假宣传
+            "100%有效", "绝对安全", "无副作用", "立竿见影", "奇迹",
+            // 其他违规内容
+            "欺骗", "诈骗", "虚假", "谣言", "传销", "赌博", "垃圾", "广告", "刷单", "代购", "微商"
+        );
+
+        // 提取纯文本进行检查（避免HTML标签干扰）
+        String contentPlainText = extractPlainText(content);
+        String checkText = (title + " " + contentPlainText).toLowerCase();
+        
+        // 检查违规词
+        for (String word : violationWords) {
+            if (checkText.contains(word.toLowerCase())) {
+                return "内容包含违规词汇\"" + word + "\"，请修改后重试";
+            }
+        }
+
+        // 检查手机号（11位数字，可能包含空格、横线等）
+        // 使用更严格的模式，确保是完整的手机号格式
+        java.util.regex.Pattern phonePattern = java.util.regex.Pattern.compile("\\b1[3-9]\\d[\\s-]?\\d{4}[\\s-]?\\d{4}\\b|\\b1[3-9]\\d{9}\\b");
+        if (phonePattern.matcher(checkText).find()) {
+            return "内容不能包含手机号，请删除后重试";
+        }
+
+        // 检查QQ号（5-11位数字，必须以非数字开头或结尾，避免误判年份等）
+        // 改进：QQ号通常是独立的数字串，前后应该是非数字字符或字符串边界
+        java.util.regex.Pattern qqPattern = java.util.regex.Pattern.compile("(^|[^0-9])([1-9]\\d{4,10})([^0-9]|$)");
+        java.util.regex.Matcher qqMatcher = qqPattern.matcher(checkText);
+        // 进一步验证：QQ号不应该紧跟在常见年份、编号等后面
+        while (qqMatcher.find()) {
+            String qqNumber = qqMatcher.group(2);
+            int start = qqMatcher.start(2);
+            int end = qqMatcher.end(2);
+            // 检查前后文，避免误判
+            String before = start > 0 ? checkText.substring(Math.max(0, start - 10), start) : "";
+            String after = end < checkText.length() ? checkText.substring(end, Math.min(checkText.length(), end + 10)) : "";
+            // 如果前后文包含"年"、"号"、"第"等，可能是年份或编号，跳过
+            if (!before.matches(".*[年号第个].*") && !after.matches(".*[年号第个].*")) {
+                // 进一步检查：QQ号通常不会出现在URL、链接等上下文中
+                if (!before.contains("http") && !before.contains("www") && 
+                    !after.contains("http") && !after.contains("www")) {
+                    return "内容不能包含QQ号，请删除后重试";
+                }
+            }
+        }
+
+        // 检查邮箱
+        java.util.regex.Pattern emailPattern = java.util.regex.Pattern.compile("\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b");
+        if (emailPattern.matcher(checkText).find()) {
+            return "内容不能包含邮箱地址，请删除后重试";
+        }
+
+        return null; // 审核通过
     }
 }

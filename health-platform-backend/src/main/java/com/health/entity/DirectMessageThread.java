@@ -32,12 +32,24 @@ public class DirectMessageThread {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
     
+    @Column(name = "deleted_by_user_a", nullable = false)
+    private Boolean deletedByUserA = false; // 用户A是否删除了此会话
+    
+    @Column(name = "deleted_by_user_b", nullable = false)
+    private Boolean deletedByUserB = false; // 用户B是否删除了此会话
+    
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
         if (lastMessageAt == null) {
             lastMessageAt = LocalDateTime.now();
+        }
+        if (deletedByUserA == null) {
+            deletedByUserA = false;
+        }
+        if (deletedByUserB == null) {
+            deletedByUserB = false;
         }
     }
     

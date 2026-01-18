@@ -36,7 +36,7 @@
           <div v-for="article in myArticles" :key="article.id" class="article-item">
             <div class="article-content">
               <h4 class="article-title" @click="viewArticle(article.id)">{{ article.title }}</h4>
-              <p class="article-summary">{{ article.content?.substring(0, 100) }}...</p>
+              <p class="article-summary">{{ getPlainText(article.content)?.substring(0, 100) }}{{ getPlainText(article.content)?.length > 100 ? '...' : '' }}</p>
               <div class="article-meta">
                 <span class="article-date">{{ formatDate(article.createdAt) }}</span>
                 <div class="article-stats">
@@ -82,7 +82,7 @@
             <div class="collection-content">
               <h4 class="collection-title" @click="viewArticle(article.id)">{{ article.title }}</h4>
               <p class="collection-author">作者：{{ article.author?.nickname || '匿名用户' }}</p>
-              <p class="collection-summary">{{ article.content?.substring(0, 80) }}...</p>
+              <p class="collection-summary">{{ getPlainText(article.content)?.substring(0, 80) }}{{ getPlainText(article.content)?.length > 80 ? '...' : '' }}</p>
               <div class="collection-meta">
                 <span class="collection-date">{{ formatDate(article.createdAt) }}</span>
                 <div class="collection-stats">
@@ -130,7 +130,7 @@
               style="cursor: pointer;"
               :title="`进入${user.nickname}的主页`"
             >
-              <img :src="user.avatar || defaultAvatar" :alt="user.nickname" />
+              <img :src="user.avatar ? getFileUrl(user.avatar) : defaultAvatar" :alt="user.nickname" />
             </div>
             <div class="user-info">
               <h4 
@@ -139,7 +139,6 @@
                 style="cursor: pointer;"
                 :title="`进入${user.nickname}的主页`"
               >{{ user.nickname }}</h4>
-              <p class="user-bio">{{ user.bio || '暂无简介' }}</p>
               <div class="user-stats">
                 <span>{{ user.articleCount || 0 }} 文章</span>
                 <span>{{ user.followerCount || 0 }} 粉丝</span>
@@ -221,9 +220,11 @@ import {
   Document, Plus, Star, Collection, User, ChatDotRound, HomeFilled
 } from '@element-plus/icons-vue';
 import axios from '@/utils/axios.js';
-import defaultAvatar from '@/assets/default-avatar.jpg';
+// import defaultAvatar from '@/assets/default-avatar.jpg';
+const defaultAvatar = '/logo.png';
 import { articleApi } from '@/api/article.js';
 import { emitter } from '@/utils/eventBus.js';
+import { getFileUrl } from '@/utils/filePath.js';
 
 const router = useRouter();
 
@@ -270,8 +271,8 @@ const loadMyArticles = async () => {
     
     console.log('文章API响应:', response.data);
     
-    if (response.data && response.data.content) {
-      myArticles.value = response.data.content;
+    if (response.content) {
+      myArticles.value = response.content;
     }
   } catch (error) {
     console.error('获取我的文章失败:', error);
@@ -303,18 +304,23 @@ const loadMyCollections = async () => {
     console.log('收藏文章API响应:', response);
     
     // 处理不同的返回格式
+    // axios拦截器已经返回了response.data，所以response就是数据本身
     let articles = [];
-    if (response.data?.content) {
+    if (response?.content && Array.isArray(response.content)) {
+      // 直接是Page格式：{content: [], ...}
+      articles = response.content;
+    } else if (response?.data?.content && Array.isArray(response.data.content)) {
+      // Result<Page>格式：{success: true, data: {content: [], ...}}
       articles = response.data.content;
-    } else if (response.data?.data?.content) {
-      articles = response.data.data.content;
-    } else if (Array.isArray(response.data)) {
+    } else if (Array.isArray(response)) {
+      // 直接是数组
+      articles = response;
+    } else if (response?.data && Array.isArray(response.data)) {
+      // Result格式：{success: true, data: [...]}
       articles = response.data;
-    } else if (response.data?.data && Array.isArray(response.data.data)) {
-      articles = response.data.data;
     }
     
-    // 过滤出收藏的文章
+    // 过滤出收藏的文章（注意字段名是isCollected，不是isCollected === true）
     myCollections.value = articles.filter(article => article.isCollected === true);
     console.log('过滤后的收藏文章:', myCollections.value);
   } catch (error) {
@@ -359,15 +365,20 @@ const loadFollowingUsers = async () => {
     console.log('关注用户API响应:', response);
     
     // 处理不同的返回格式
+    // axios拦截器已经返回了response.data，所以response就是数据本身
     let articles = [];
-    if (response.data?.content) {
+    if (response?.content && Array.isArray(response.content)) {
+      // 直接是Page格式：{content: [], ...}
+      articles = response.content;
+    } else if (response?.data?.content && Array.isArray(response.data.content)) {
+      // Result<Page>格式：{success: true, data: {content: [], ...}}
       articles = response.data.content;
-    } else if (response.data?.data?.content) {
-      articles = response.data.data.content;
-    } else if (Array.isArray(response.data)) {
+    } else if (Array.isArray(response)) {
+      // 直接是数组
+      articles = response;
+    } else if (response?.data && Array.isArray(response.data)) {
+      // Result格式：{success: true, data: [...]}
       articles = response.data;
-    } else if (response.data?.data && Array.isArray(response.data.data)) {
-      articles = response.data.data;
     }
     
     // 提取所有已关注的作者，去重
@@ -379,7 +390,7 @@ const loadFollowingUsers = async () => {
           followedAuthorsMap.set(authorId, {
             id: article.author.id,
             nickname: article.author.nickname || '匿名用户',
-            avatar: article.author.avatar || defaultAvatar,
+            avatar: article.author.avatar ? getFileUrl(article.author.avatar) : defaultAvatar,
             bio: article.author.bio || '暂无简介',
             articleCount: article.author.articleCount || 0,
             followerCount: article.author.followerCount || 0
@@ -419,6 +430,24 @@ const formatDate = (dateString) => {
   return date.toLocaleDateString('zh-CN');
 };
 
+// 从HTML内容中提取纯文本（用于显示摘要）
+const getPlainText = (htmlContent) => {
+  if (!htmlContent) return '';
+  
+  // 如果是纯文本，直接返回
+  if (!htmlContent.includes('<')) {
+    return htmlContent.trim();
+  }
+  
+  // 如果是HTML，创建一个临时DOM元素来提取纯文本
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = htmlContent;
+  const plainText = tempDiv.textContent || tempDiv.innerText || '';
+  
+  // 清理多余的空白字符
+  return plainText.replace(/\s+/g, ' ').trim();
+};
+
 // 查看文章
 const viewArticle = (articleId) => {
   router.push(`/article/${articleId}`);
@@ -426,7 +455,10 @@ const viewArticle = (articleId) => {
 
 // 进入用户主页
 const goToUserProfile = (userId) => {
-  router.push(`/community/author/${userId}`);
+  router.push({
+    path: `/community/author/${userId}`,
+    query: { from: 'personal' }
+  });
 };
 
 // 编辑文章 - 使用弹窗编辑，而不是跳转页面
@@ -466,13 +498,24 @@ const deleteArticle = async (articleId) => {
     }
     
     const response = await axios.delete(`/api/article/deleteArticle/${userId}/${articleId}`);
-    if (response.data.success) {
+    
+    // 检查响应格式：后端返回 {"code": 200, "message": "删除成功"} 或 {"error": "..."}
+    if (response.data && (response.code === '200' || response.data.code === '200')) {
       ElMessage.success('删除成功');
-      await loadMyArticles(); // 重新加载文章列表
+      // 立即从列表中移除，避免等待重新加载
+      myArticles.value = myArticles.value.filter(article => article.id !== articleId);
+      // 重新加载文章列表以确保数据同步
+      await loadMyArticles();
+    } else if (response.data && response.data.error) {
+      ElMessage.error(response.data.error || '删除失败');
+    } else {
+      ElMessage.error('删除失败');
     }
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error('删除失败');
+      console.error('删除文章失败:', error);
+      const errorMessage = error.response?.data?.error || error.response?.data?.message || '删除失败';
+      ElMessage.error(errorMessage);
     }
   }
 };
@@ -548,7 +591,10 @@ const goToMyHomePage = () => {
   }
   
   // 跳转到用户主页
-  router.push(`/community/author/${userId}`);
+  router.push({
+    path: `/community/author/${userId}`,
+    query: { from: 'personal' }
+  });
 };
 
 // 去写文章 - 提示前往社区动态
@@ -597,17 +643,37 @@ const saveEditArticle = async () => {
     };
 
     const response = await axios.put(`/api/article/updateArticle/${editForm.value.id}`, updateData);
-    
-    if (response.data.success) {
+    console.log("shuju:",response);
+    console.error(response.code)
+    // 检查响应格式：后端返回 {"code": 200, "message": "修改成功", "data": {...}}
+    if (response.code === '200') {
       ElMessage.success('文章更新成功');
+      
+      // 立即更新本地列表中的文章，避免等待重新加载
+      const articleIndex = myArticles.value.findIndex(a => a.id === editForm.value.id);
+      if (articleIndex !== -1 && response.data) {
+        // 更新文章数据
+        myArticles.value[articleIndex] = {
+          ...myArticles.value[articleIndex],
+          title: response.data.title || editForm.value.title,
+          content: response.data.content || editForm.value.content,
+          tags: response.data.tags || editForm.value.tags,
+          mainTag: response.data.mainTag || editForm.value.mainTag
+        };
+      }
+      
       closeEditDialog();
-      await loadMyArticles(); // 重新加载文章列表
+      // 重新加载文章列表以确保数据同步
+      await loadMyArticles();
+    } else if (response.data && response.data.error) {
+      ElMessage.error(response.data.error || '更新失败');
     } else {
-      ElMessage.error(response.data.message || '更新失败');
+      ElMessage.error(response.data?.message || '更新失败');
     }
   } catch (error) {
     console.error('更新文章失败:', error);
-    ElMessage.error('更新失败，请重试');
+    const errorMessage = error.response?.data?.error || error.response?.data?.message || '更新失败，请重试';
+    ElMessage.error(errorMessage);
   } finally {
     saving.value = false;
   }
@@ -687,13 +753,73 @@ onMounted(() => {
   font-size: 16px;
 }
 
-/* 文章列表 */
+/* 文章列表 - 限制显示4个，超过的可滚动 */
 .articles-list,
-.collections-list,
-.following-list {
+.collections-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* 4个项目的高度：每个项目约140px（padding 32px + 标题24px + 摘要40px + 元数据24px + 间距20px），4个 = 560px + 3个gap 48px = 608px */
+  max-height: calc(4 * 140px + 3 * 16px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
+  padding-right: 4px; /* 为滚动条留出空间 */
+}
+
+.articles-list::-webkit-scrollbar,
+.collections-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.articles-list::-webkit-scrollbar-track,
+.collections-list::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+
+.articles-list::-webkit-scrollbar-thumb,
+.collections-list::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.3);
+  border-radius: 3px;
+}
+
+.articles-list::-webkit-scrollbar-thumb:hover,
+.collections-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.5);
+}
+
+/* 关注用户列表 - 网格布局，限制两行高度，超过的可滚动 */
+.following-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 16px;
+  /* 两行的高度：每个项目约170px（padding 32px + 头像64px + 间距12px + 昵称24px + 统计24px + 按钮32px + 间距），2行 = 340px + 1个gap 16px = 356px */
+  max-height: calc(2 * 170px + 1 * 16px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
+  padding-right: 4px; /* 为滚动条留出空间 */
+}
+
+.following-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.following-list::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+
+.following-list::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.3);
+  border-radius: 3px;
+}
+
+.following-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.5);
 }
 
 .article-item,
@@ -765,22 +891,33 @@ onMounted(() => {
 }
 
 .article-actions,
-.collection-actions,
-.user-actions {
+.collection-actions {
   display: flex;
   gap: 8px;
   margin-left: 16px;
 }
 
-/* 关注用户样式 */
+.user-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+  margin-top: auto;
+}
+
+/* 关注用户样式 - 卡片式布局 */
 .following-item {
+  flex-direction: column;
   align-items: center;
+  text-align: center;
+  width: 100px;
+  max-width: 100%;
 }
 
 .user-avatar {
-  width: 48px;
-  height: 48px;
-  margin-right: 16px;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
   transition: transform 0.2s ease;
 }
 
@@ -797,6 +934,8 @@ onMounted(() => {
 
 .user-info {
   flex: 1;
+  width: 100%;
+  margin-bottom: 12px;
 }
 
 .user-name {
@@ -811,17 +950,13 @@ onMounted(() => {
   color: #10b981;
 }
 
-.user-bio {
-  font-size: 14px;
-  color: #666;
-  margin: 0 0 8px 0;
-}
 
 .user-stats {
   display: flex;
   gap: 16px;
   font-size: 12px;
   color: #999;
+  justify-content: center;
 }
 
 /* 响应式设计 */
@@ -831,18 +966,29 @@ onMounted(() => {
   }
   
   .article-item,
-  .collection-item,
-  .following-item {
+  .collection-item {
     flex-direction: column;
     align-items: stretch;
   }
   
+  .following-list {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 12px;
+  }
+  
+  .following-item {
+    width: 100%;
+  }
+  
   .article-actions,
-  .collection-actions,
-  .user-actions {
+  .collection-actions {
     margin-left: 0;
     margin-top: 12px;
     justify-content: flex-end;
+  }
+  
+  .user-actions {
+    margin-top: 8px;
   }
 }
 
@@ -859,3 +1005,4 @@ onMounted(() => {
   z-index: 2147483646 !important;
 }
 </style>
+

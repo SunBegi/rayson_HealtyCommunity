@@ -82,8 +82,9 @@
                   <i class="fas fa-envelope"></i>
                   <span>邮箱</span>
                 </div>
-                <div class="info-value">
+                <div class="info-value editable" @click="editEmail">
                   <span>{{ adminInfo.email || '未设置' }}</span>
+                  <i class="fas fa-edit edit-icon"></i>
                 </div>
               </div>
               <div class="info-row">
@@ -228,7 +229,7 @@
                 <i class="fas fa-clock"></i>
               </div>
               <div class="stat-content">
-                <div class="stat-value">{{ activityStats.onlineTime }}h</div>
+                <div class="stat-value">{{ formatOnlineTime(activityStats.onlineTime) }}</div>
                 <div class="stat-label">在线时长</div>
               </div>
             </div>
@@ -238,7 +239,8 @@
     </div>
 
     <!-- 头像修改弹窗 -->
-    <div v-if="showAvatarDialog" class="modal-overlay" @click="closeAvatarModal">
+    <Teleport to="body">
+      <div v-if="showAvatarDialog" class="modal-overlay avatar-modal-overlay" @click="closeAvatarModal">
       <div class="modal-content avatar-modal" @click.stop>
         <div class="modal-header">
           <h3><i class="fas fa-camera"></i> 更换头像</h3>
@@ -268,14 +270,15 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary" @click="uploadAvatar" :disabled="!previewImage">
+            <button class="btn btn-primary" @click="uploadAvatar" :disabled="!previewImage || uploadingAvatar">
             <i class="fas fa-save"></i>
-            保存头像
+              {{ uploadingAvatar ? '上传中...' : '保存头像' }}
           </button>
           <button class="btn btn-secondary" @click="closeAvatarModal">取消</button>
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- 密码修改弹窗 -->
     <Teleport to="body">
@@ -414,7 +417,7 @@
                   </button>
                 </div>
               </div>
-              <div class="form-group">
+<!--              <div class="form-group">
                 <label>新密码 <span class="required">*</span></label>
                 <div class="password-input" style="width: 400px">
                   <input 
@@ -447,7 +450,7 @@
                   <i class="fas fa-exclamation-triangle"></i>
                   两次输入的密码不一致
                 </div>
-              </div>
+              </div>-->
             </form>
           </div>
         </div>
@@ -472,6 +475,68 @@
             {{ forgotPasswordLoading ? '重置中...' : '重置密码' }}
           </button>
           <button class="btn btn-secondary" @click="closePasswordModal">取消</button>
+        </div>
+      </div>
+      </div>
+    </Teleport>
+
+    <!-- 编辑信息弹窗 -->
+    <Teleport to="body">
+      <div v-if="showEditInfoDialog" class="modal-overlay edit-info-modal-overlay" @click="closeEditInfoModal">
+        <div class="modal-content edit-info-modal" @click.stop>
+          <div class="modal-header">
+            <h3><i class="fas fa-edit"></i> 编辑个人信息</h3>
+            <button class="close-btn" @click="closeEditInfoModal">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            <form @submit.prevent="saveEditInfo">
+              <div class="form-group">
+                <label>昵称 <span class="required">*</span></label>
+                <input 
+                  v-model="editInfoForm.nickname" 
+                  type="text" 
+                  class="form-control" 
+                  placeholder="请输入昵称" 
+                  required
+                  maxlength="20"
+                >
+              </div>
+              <div class="form-group">
+                <label>手机号 <span class="required">*</span></label>
+                <input 
+                  v-model="editInfoForm.phone" 
+                  type="tel" 
+                  class="form-control" 
+                  placeholder="请输入手机号" 
+                  required
+                  pattern="^1[3-9]\d{9}$"
+                >
+                <div class="form-tip" style="margin-top: 8px; color: #6b7280;">
+                  请输入11位手机号
+                </div>
+              </div>
+              <div class="form-group">
+                <label>邮箱</label>
+                <input 
+                  v-model="editInfoForm.email" 
+                  type="email" 
+                  class="form-control" 
+                  placeholder="请输入邮箱地址（可选）"
+                >
+                <div class="form-tip" style="margin-top: 8px; color: #6b7280;">
+                  邮箱用于接收系统通知和找回密码
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" @click="saveEditInfo" :disabled="!isEditInfoFormValid || savingEditInfo">
+              <i class="fas fa-save"></i>
+              {{ savingEditInfo ? '保存中...' : '保存' }}
+            </button>
+            <button class="btn btn-secondary" @click="closeEditInfoModal">取消</button>
         </div>
       </div>
       </div>
@@ -612,6 +677,16 @@
 
 <script>
 import adminAxios from '@/utils/adminAxios.js';
+import { ElMessage, ElMessageBox } from 'element-plus';
+
+// 创建高优先级的 ElMessage 包装函数，确保 z-index 最高
+// 使用最大 z-index 值 2147483647，确保在所有弹窗之上
+const showMessage = {
+  success: (message) => ElMessage.success({ message, zIndex: 2147483647 }),
+  error: (message) => ElMessage.error({ message, zIndex: 2147483647 }),
+  warning: (message) => ElMessage.warning({ message, zIndex: 2147483647 }),
+  info: (message) => ElMessage.info({ message, zIndex: 2147483647 })
+};
 
 export default {
   name: 'AdminCenter',
@@ -635,15 +710,18 @@ export default {
         onlineTime: 0
       },
       isRefreshing: false,
+      onlineTimeInterval: null, // 在线时长更新定时器
       
       // 弹窗状态
       showAvatarDialog: false,
       showPasswordDialog: false,
       showFaceRegisterDialog: false,
+      showEditInfoDialog: false,
       
       // 头像相关
       previewImage: null,
       selectedFile: null,
+      uploadingAvatar: false,
       
       // 密码相关
       passwordChangeMethod: 'current', // 'current' | 'email'
@@ -679,7 +757,15 @@ export default {
       capturedImage: null,
       isUpdateMode: false, // 标识是注册还是更新模式
 
-      defaultAvatar: '/default-avatar.png'
+      defaultAvatar: '/default-avatar.png',
+      
+      // 编辑信息相关
+      editInfoForm: {
+        nickname: '',
+        phone: '',
+        email: ''
+      },
+      savingEditInfo: false
     };
   },
   computed: {
@@ -733,11 +819,23 @@ export default {
              this.forgotPasswordForm.newPassword === this.forgotPasswordForm.confirmPassword &&
              this.forgotPasswordForm.newPassword.length >= 6 &&
              this.adminInfo.email; // 必须已绑定邮箱
+    },
+    isEditInfoFormValid() {
+      return this.editInfoForm.nickname && 
+             this.editInfoForm.nickname.trim() &&
+             this.editInfoForm.phone && 
+             /^1[3-9]\d{9}$/.test(this.editInfoForm.phone) &&
+             (!this.editInfoForm.email || /^[A-Za-z0-9+_.-]+@(.+)$/.test(this.editInfoForm.email));
     }
   },
   mounted() {
     this.loadAdminInfo();
     this.loadActivityStats();
+    
+    // 定时更新在线时长（每分钟更新一次）
+    this.onlineTimeInterval = setInterval(() => {
+      this.updateOnlineTime();
+    }, 60000); // 60秒更新一次
   },
   methods: {
     async loadAdminInfo() {
@@ -830,64 +928,39 @@ export default {
           return;
         }
 
-        // 获取今日开始和结束时间
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
+        // 从localStorage读取登录次数（前端存储）
+        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD格式
+        const totalLoginKey = `admin_login_count_${adminId}`;
+        const todayLoginKey = `admin_today_login_${adminId}_${today}`;
+        
+        const loginCount = parseInt(localStorage.getItem(totalLoginKey) || '0', 10);
+        const todayLogin = parseInt(localStorage.getItem(todayLoginKey) || '0', 10);
 
-        const startTime = today.toISOString().slice(0, 19).replace('T', ' ');
-        const endTime = tomorrow.toISOString().slice(0, 19).replace('T', ' ');
-
-        // 并行获取各项统计数据
-        const [operationCountRes, todayLoginRes, loginCountRes] = await Promise.allSettled([
-          // 1. 获取总操作次数
-          adminAxios.get(`/api/admin/system-logs/admin/${adminId}/count`),
-          // 2. 获取今日登录次数（通过多条件查询接口）
-          adminAxios.get('/api/admin/system-logs/search', {
-            params: {
-              adminId: adminId,
-              actionType: 'LOGIN',
-              startTime: startTime,
-              endTime: endTime,
-              page: 1,
-              size: 1 // 只需要获取总数，不需要实际数据
-            }
-          }),
-          // 3. 获取总登录次数（当前管理员的LOGIN操作总数）
-          adminAxios.get('/api/admin/system-logs/search', {
-            params: {
-              adminId: adminId,
-              actionType: 'LOGIN',
-              page: 1,
-              size: 1
-            }
-          })
-        ]);
-
-        // 处理操作次数
+        // 获取真实的操作次数（从后端API）
         let operationCount = 0;
-        if (operationCountRes.status === 'fulfilled' && operationCountRes.value.success) {
-          operationCount = operationCountRes.value.data || 0;
+        try {
+          const operationCountRes = await adminAxios.get(`/api/admin/system-logs/admin/${adminId}/count`);
+          if (operationCountRes && operationCountRes.success) {
+            operationCount = operationCountRes.data || 0;
+        }
+        } catch (error) {
+          console.error('获取操作次数失败:', error);
         }
 
-        // 处理今日登录次数（从search接口的total字段获取）
-        let todayLogin = 0;
-        if (todayLoginRes.status === 'fulfilled' && todayLoginRes.value.success) {
-          const searchResult = todayLoginRes.value.data;
-          todayLogin = searchResult?.total || 0;
+        // 计算在线时长（基于登录时间）
+        let onlineTime = 0;
+        try {
+          const loginTimeStr = sessionStorage.getItem('adminLoginTime');
+          if (loginTimeStr) {
+            const loginTime = new Date(loginTimeStr);
+            const now = new Date();
+            const diffMs = now - loginTime;
+            const diffHours = diffMs / (1000 * 60 * 60); // 转换为小时
+            onlineTime = Math.max(0, Math.floor(diffHours * 10) / 10); // 保留一位小数，最小为0
+          }
+        } catch (error) {
+          console.error('计算在线时长失败:', error);
         }
-
-        // 处理总登录次数（当前管理员的LOGIN操作总数）
-        let loginCount = 0;
-        if (loginCountRes.status === 'fulfilled' && loginCountRes.value.success) {
-          const searchResult = loginCountRes.value.data;
-          loginCount = searchResult?.total || 0;
-        }
-
-        // 在线时长暂时使用操作次数估算（实际操作中可能需要从会话记录中计算）
-        // 可以简化为：操作次数越多，在线时长可能越长，这里做个简单估算
-        const onlineTime = Math.max(1, Math.floor(operationCount / 50)); // 每50次操作约1小时
 
         this.activityStats = {
           loginCount: loginCount,
@@ -904,6 +977,23 @@ export default {
           operationCount: 0,
           onlineTime: 0
         };
+      }
+    },
+    
+    // 更新在线时长（不重新加载所有数据，只更新在线时长）
+    updateOnlineTime() {
+      try {
+        const loginTimeStr = sessionStorage.getItem('adminLoginTime');
+        if (loginTimeStr) {
+          const loginTime = new Date(loginTimeStr);
+          const now = new Date();
+          const diffMs = now - loginTime;
+          const diffHours = diffMs / (1000 * 60 * 60); // 转换为小时
+          const onlineTime = Math.max(0, Math.floor(diffHours * 10) / 10); // 保留一位小数，最小为0
+          this.activityStats.onlineTime = onlineTime;
+        }
+      } catch (error) {
+        console.error('更新在线时长失败:', error);
       }
     },
     
@@ -932,6 +1022,19 @@ export default {
       return `${year}-${month}-${day} ${hours}:${minutes}`;
     },
     
+    formatOnlineTime(hours) {
+      if (!hours || hours === 0) return '0h';
+      if (hours < 1) {
+        const minutes = Math.floor(hours * 60);
+        return minutes > 0 ? `${minutes}分钟` : '0h';
+      }
+      // 如果小时数有小数，保留一位小数
+      if (hours % 1 !== 0) {
+        return `${hours.toFixed(1)}h`;
+      }
+      return `${Math.floor(hours)}h`;
+    },
+    
     // 头像相关方法
     showAvatarModal() {
       this.showAvatarDialog = true;
@@ -943,6 +1046,7 @@ export default {
       this.showAvatarDialog = false;
       this.previewImage = null;
       this.selectedFile = null;
+      this.uploadingAvatar = false;
     },
     
     triggerFileInput() {
@@ -966,7 +1070,7 @@ export default {
     
     processFile(file) {
       if (file.size > 5 * 1024 * 1024) {
-        alert('文件大小不能超过5MB');
+        showMessage.error('文件大小不能超过5MB');
         return;
       }
       
@@ -981,26 +1085,61 @@ export default {
     async uploadAvatar() {
       if (!this.selectedFile) return;
       
+      this.uploadingAvatar = true;
       try {
-        const formData = new FormData();
-        formData.append('avatar', this.selectedFile);
+        // 第一步：上传文件到服务器
+        const uploadFormData = new FormData();
+        uploadFormData.append('file', this.selectedFile);
+        uploadFormData.append('type', 'image');
         
-        const response = await adminAxios.post('/api/admin/auth/uploadAvatar', formData, {
+        const uploadResponse = await adminAxios.post('/api/admin/upload', uploadFormData, {
           headers: {
             'Content-Type': 'multipart/form-data'
           }
         });
         
-        if (response.success) {
-          this.adminInfo.avatar = response.data.avatarUrl;
+        if (!uploadResponse.success && !uploadResponse.data?.success) {
+          throw new Error(uploadResponse.message || uploadResponse.data?.message || '文件上传失败');
+        }
+        
+        // 获取上传后的文件URL
+        const fileUrl = uploadResponse.data?.data?.url || uploadResponse.data?.url;
+        if (!fileUrl) {
+          throw new Error('未获取到文件URL');
+        }
+        
+        // 第二步：更新管理员头像
+        const updateResponse = await adminAxios.put('/api/admin/auth/updateProfile', {
+          avatar: fileUrl
+        });
+        
+        if (updateResponse.success || updateResponse.data?.success) {
+          const updatedAdmin = updateResponse.data || updateResponse.data?.data;
+          const avatarUrl = updatedAdmin?.avatar || fileUrl;
+          this.adminInfo.avatar = avatarUrl;
+          
+          // 同步更新 sessionStorage
+          const adminInfoStr = sessionStorage.getItem('adminInfo');
+          if (adminInfoStr) {
+            const storedAdminInfo = JSON.parse(adminInfoStr);
+            storedAdminInfo.avatar = avatarUrl;
+            sessionStorage.setItem('adminInfo', JSON.stringify(storedAdminInfo));
+            
+            // 触发自定义事件，通知其他组件更新
+            window.dispatchEvent(new CustomEvent('adminInfoUpdated'));
+          }
+          
           this.closeAvatarModal();
-          alert('头像更新成功');
+          showMessage.success('头像更新成功');
         } else {
-          alert(response.message || '头像上传失败');
+          throw new Error(updateResponse.message || updateResponse.data?.message || '头像更新失败');
         }
       } catch (error) {
         console.error('上传头像失败:', error);
-        alert('头像上传失败，请重试');
+        const errorMsg = error.response?.data?.message || error.message || '头像上传失败，请重试';
+        showMessage.error(errorMsg);
+      } finally {
+        this.uploadingAvatar = false;
       }
     },
     
@@ -1065,14 +1204,14 @@ export default {
         
         if (response.success) {
           this.closePasswordModal();
-          alert('密码修改成功');
+          showMessage.success('密码修改成功');
           this.adminInfo.passwordChangedAt = new Date().toISOString();
         } else {
-          alert(response.message || '密码修改失败');
+          showMessage.error(response.message || '密码修改失败');
         }
       } catch (error) {
         console.error('修改密码失败:', error);
-        alert('密码修改失败，请重试');
+        showMessage.error('密码修改失败，请重试');
       }
     },
     
@@ -1116,11 +1255,11 @@ export default {
         if (response.success) {
           this.currentStep = 2;
         } else {
-          alert(response.message || '密码验证失败');
+          showMessage.error(response.message || '密码验证失败');
         }
       } catch (error) {
         console.error('密码验证失败:', error);
-        alert('密码验证失败，请重试');
+        showMessage.error('密码验证失败，请重试');
       }
     },
 
@@ -1138,7 +1277,7 @@ export default {
         this.cameraStarted = true;
       } catch (error) {
         console.error('启动摄像头失败:', error);
-        alert('无法访问摄像头，请检查权限设置');
+        showMessage.error('无法访问摄像头，请检查权限设置');
       }
     },
 
@@ -1198,18 +1337,26 @@ export default {
           }
           this.stopCamera();
         } else {
-          alert(apiResponse.message || (this.isUpdateMode ? '人脸更新失败' : '人脸注册失败'));
+          showMessage.error(apiResponse.message || (this.isUpdateMode ? '人脸更新失败' : '人脸注册失败'));
         }
       } catch (error) {
         console.error('人脸操作失败:', error);
-        alert(this.isUpdateMode ? '人脸更新失败，请重试' : '人脸注册失败，请重试');
+        showMessage.error(this.isUpdateMode ? '人脸更新失败，请重试' : '人脸注册失败，请重试');
       }
     },
     
     async deleteFaceData() {
-      if (!confirm('确定要删除人脸数据吗？删除后将无法使用人脸登录。')) return;
-      
       try {
+        await ElMessageBox.confirm(
+          '确定要删除人脸数据吗？删除后将无法使用人脸登录。',
+          '确认删除',
+          {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            type: 'warning',
+          }
+        );
+      
         const response = await adminAxios.delete('/api/admin/auth/deleteFace');
         if (response.success) {
           this.adminInfo.faceRegistered = false;
@@ -1220,61 +1367,141 @@ export default {
             storedAdminInfo.faceRegistered = false;
             sessionStorage.setItem('adminInfo', JSON.stringify(storedAdminInfo));
           }
-          alert('人脸数据删除成功');
+          showMessage.success('人脸数据删除成功');
         } else {
-          alert(response.message || '删除失败');
+          showMessage.error(response.message || '删除失败');
         }
       } catch (error) {
+        if (error !== 'cancel') {
         console.error('删除人脸数据失败:', error);
-        alert('删除失败，请重试');
+          showMessage.error('删除失败，请重试');
+        }
       }
     },
     
     // 编辑信息方法
     editNickname() {
-      const newNickname = prompt('请输入新昵称:', this.adminInfo.nickname);
-      if (newNickname && newNickname !== this.adminInfo.nickname) {
-        this.updateAdminInfo({ nickname: newNickname });
-      }
+      this.editInfoForm = {
+        nickname: this.adminInfo.nickname || '',
+        phone: this.adminInfo.phone || '',
+        email: this.adminInfo.email || ''
+      };
+      this.showEditInfoDialog = true;
     },
     
     editPhone() {
-      const newPhone = prompt('请输入新手机号:', this.adminInfo.phone);
-      if (newPhone && newPhone !== this.adminInfo.phone) {
-        if (!/^1[3-9]\d{9}$/.test(newPhone)) {
-          alert('请输入正确的手机号格式');
-          return;
-        }
-        this.updateAdminInfo({ phone: newPhone });
-      }
+      this.editInfoForm = {
+        nickname: this.adminInfo.nickname || '',
+        phone: this.adminInfo.phone || '',
+        email: this.adminInfo.email || ''
+      };
+      this.showEditInfoDialog = true;
     },
     
-    async updateAdminInfo(updateData) {
+    editEmail() {
+      this.editInfoForm = {
+        nickname: this.adminInfo.nickname || '',
+        phone: this.adminInfo.phone || '',
+        email: this.adminInfo.email || ''
+      };
+      this.showEditInfoDialog = true;
+    },
+    
+    closeEditInfoModal() {
+      this.showEditInfoDialog = false;
+      this.editInfoForm = {
+        nickname: '',
+        phone: '',
+        email: ''
+      };
+      this.savingEditInfo = false;
+    },
+    
+    async saveEditInfo() {
+      if (!this.isEditInfoFormValid) {
+        if (!this.editInfoForm.nickname || !this.editInfoForm.nickname.trim()) {
+          showMessage.warning('请输入昵称');
+          return;
+        }
+        if (!this.editInfoForm.phone) {
+          showMessage.warning('请输入手机号');
+          return;
+        }
+        if (!/^1[3-9]\d{9}$/.test(this.editInfoForm.phone)) {
+          showMessage.warning('请输入正确的手机号格式');
+          return;
+        }
+        if (this.editInfoForm.email && !/^[A-Za-z0-9+_.-]+@(.+)$/.test(this.editInfoForm.email)) {
+          showMessage.warning('请输入正确的邮箱格式');
+          return;
+        }
+        return;
+      }
+      
+      this.savingEditInfo = true;
       try {
+        const updateData = {
+          nickname: this.editInfoForm.nickname.trim(),
+          phone: this.editInfoForm.phone.trim()
+        };
+        
+        // 如果邮箱有值，则添加邮箱字段
+        if (this.editInfoForm.email && this.editInfoForm.email.trim()) {
+          updateData.email = this.editInfoForm.email.trim();
+        }
+        
         const response = await adminAxios.put('/api/admin/auth/updateProfile', updateData);
-        if (response.success) {
-          Object.assign(this.adminInfo, updateData);
-          alert('信息更新成功');
+        
+        if (response.success || response.data?.success) {
+          const updatedAdmin = response.data || response.data?.data;
+          
+          // 更新本地数据
+          this.adminInfo.nickname = updateData.nickname;
+          this.adminInfo.phone = updateData.phone;
+          if (updateData.email) {
+            this.adminInfo.email = updateData.email;
+          }
+          
+          // 同步更新 sessionStorage
+          const adminInfoStr = sessionStorage.getItem('adminInfo');
+          if (adminInfoStr) {
+            const storedAdminInfo = JSON.parse(adminInfoStr);
+            storedAdminInfo.nickname = updateData.nickname;
+            storedAdminInfo.phone = updateData.phone;
+            if (updateData.email) {
+              storedAdminInfo.email = updateData.email;
+            }
+            sessionStorage.setItem('adminInfo', JSON.stringify(storedAdminInfo));
+            
+            // 触发自定义事件，通知其他组件更新
+            window.dispatchEvent(new CustomEvent('adminInfoUpdated'));
+          }
+          
+          this.closeEditInfoModal();
+          showMessage.success('信息更新成功');
         } else {
-          alert(response.message || '更新失败');
+          throw new Error(response.message || response.data?.message || '更新失败');
         }
       } catch (error) {
         console.error('更新信息失败:', error);
-        alert('更新失败，请重试');
+        const errorMsg = error.response?.data?.message || error.message || '更新失败，请重试';
+        showMessage.error(errorMsg);
+      } finally {
+        this.savingEditInfo = false;
       }
     },
 
     // 发送忘记密码验证码
     async sendForgotPasswordCode() {
       if (!this.adminInfo.email) {
-        alert('您尚未绑定邮箱，请先绑定邮箱');
+        showMessage.warning('您尚未绑定邮箱，请先绑定邮箱');
         return;
       }
 
       const email = this.forgotPasswordForm.email || this.adminInfo.email;
       const emailRegex = /^[A-Za-z0-9+_.-]+@(.+)$/;
       if (!emailRegex.test(email)) {
-        alert('请输入正确的邮箱格式');
+        showMessage.warning('请输入正确的邮箱格式');
         return;
       }
 
@@ -1286,7 +1513,7 @@ export default {
         // adminAxios返回的响应结构是 response.data
         const result = response.data || response;
         if (result.success || result.code === '200') {
-          alert('验证码已发送到您的邮箱，请查收');
+          showMessage.success('验证码已发送到您的邮箱，请查收');
           // 开始倒计时
           this.forgotPasswordCodeCountdown = 120;
           this.forgotPasswordCodeTimer = setInterval(() => {
@@ -1297,24 +1524,24 @@ export default {
             }
           }, 1000);
         } else {
-          alert(result.message || '发送验证码失败');
+          showMessage.error(result.message || '发送验证码失败');
         }
       } catch (error) {
         console.error('发送邮箱验证码失败:', error);
         const errorMsg = error.response?.data?.message || error.message || '发送验证码失败，请稍后重试';
-        alert(errorMsg);
+        showMessage.error(errorMsg);
       }
     },
 
     // 处理忘记密码（通过邮箱验证重置）
     async handleForgotPassword() {
       if (!this.isForgotPasswordFormValid) {
-        alert('请填写完整信息');
+        showMessage.warning('请填写完整信息');
         return;
       }
 
       if (!this.adminInfo.email) {
-        alert('您尚未绑定邮箱，无法使用此功能');
+        showMessage.warning('您尚未绑定邮箱，无法使用此功能');
         return;
       }
 
@@ -1334,17 +1561,17 @@ export default {
         // adminAxios返回的响应结构是 response.data
         const result = response.data || response;
         if (result.success || result.code === '200') {
-          alert(result.message || '密码重置成功');
+          showMessage.success(result.message || '密码重置成功');
           this.closePasswordModal();
           // 更新密码修改时间
           this.adminInfo.passwordChangedAt = new Date().toISOString();
         } else {
-          alert(result.message || '密码重置失败');
+          showMessage.error(result.message || '密码重置失败');
         }
       } catch (error) {
         console.error('通过邮箱重置密码失败:', error);
         const errorMsg = error.response?.data?.message || error.message || '密码重置失败，请稍后重试';
-        alert(errorMsg);
+        showMessage.error(errorMsg);
       } finally {
         this.forgotPasswordLoading = false;
       }
@@ -1354,6 +1581,9 @@ export default {
     // 清理定时器
     if (this.forgotPasswordCodeTimer) {
       clearInterval(this.forgotPasswordCodeTimer);
+    }
+    if (this.onlineTimeInterval) {
+      clearInterval(this.onlineTimeInterval);
     }
   }
 };
@@ -1931,7 +2161,7 @@ export default {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  z-index: 2147483647 !important; /* 使用最大 z-index 值 */
+  z-index: 2147483646 !important; /* 比 ElMessage 低一级，确保 ElMessage 在最上层 */
   backdrop-filter: blur(6px) !important;
   -webkit-backdrop-filter: blur(6px) !important;
   overflow: auto !important;
@@ -1952,7 +2182,7 @@ export default {
   overflow: hidden !important;
   animation: modal-appear 0.3s ease !important;
   position: relative !important;
-  z-index: 2147483647 !important; /* 使用最大 z-index 值 */
+  z-index: 2147483646 !important; /* 比 ElMessage 低一级，确保 ElMessage 在最上层 */
   margin: auto !important;
   display: flex !important;
   flex-direction: column !important;
@@ -2592,6 +2822,8 @@ div.modal-overlay {
   bottom: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
+  isolation: isolate;
+  contain: layout style paint;
 }
 
 body .modal-content,
@@ -2602,20 +2834,29 @@ div.modal-content {
   z-index: 2147483647 !important; /* 最大整数 z-index 值 */
 }
 
-/* 确保密码管理和人脸识别弹窗覆盖菜单栏 */
+/* 确保所有弹窗覆盖菜单栏，但比 ElMessage 低一级 */
 .password-modal-overlay,
-.face-modal-overlay {
-  z-index: 2147483647 !important;
+.face-modal-overlay,
+.avatar-modal-overlay,
+.edit-info-modal-overlay {
+  z-index: 2147483646 !important; /* 比 ElMessage 低一级 */
 }
 
 .password-modal,
-.face-modal {
-  z-index: 2147483647 !important;
+.face-modal,
+.avatar-modal,
+.edit-info-modal {
+  z-index: 2147483646 !important; /* 比 ElMessage 低一级 */
 }
 
 /* 人脸注册弹窗样式 */
 .face-modal {
   max-width: 600px;
+}
+
+/* 头像弹窗样式 */
+.avatar-modal {
+  max-width: 500px;
 }
 
 .face-register-content {

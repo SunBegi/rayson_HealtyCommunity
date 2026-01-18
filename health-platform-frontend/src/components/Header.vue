@@ -13,8 +13,8 @@
           <img :src="logoImg" alt="智慧健康社区" class="logo">
         </router-link>
         <h1 class="site-title" >
-          智慧健康社区
-          <span class="site-title-en">Smart Health Community</span>
+          {{ systemName }}
+          <span class="site-title-en">{{ systemNameEn }}</span>
         </h1>
       </div>
 
@@ -133,6 +133,9 @@
             direction="rtl"
             size="280px"
             :with-header="true"
+            :modal="true"
+            :modal-append-to-body="false"
+            :append-to-body="true"
             class="mobile-menu-drawer"
           >
             <div class="mobile-menu-content">
@@ -259,7 +262,7 @@
         <div v-else class="user-panel">
           <el-dropdown trigger="hover" @command="handleUserCommand">
             <div class="profile-btn">
-              <img :src="userInfo?.avatar || user" alt="用户头像">
+              <img :src="userInfo?.avatar ? getFileUrl(userInfo.avatar) : user" alt="用户头像">
               <span class="ml-2 d-none d-md-inline">个人中心</span>
               <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
             </div>
@@ -268,6 +271,10 @@
                 <el-dropdown-item command="profile">
                   <el-icon><User /></el-icon>
                   个人中心
+                </el-dropdown-item>
+                <el-dropdown-item command="community">
+                  <el-icon><UserFilled /></el-icon>
+                  社区主页
                 </el-dropdown-item>
                 <el-dropdown-item command="health">
                   <el-icon><DataAnalysis /></el-icon>
@@ -293,8 +300,6 @@
     </div>
   </header>
 
-  <!-- 登录注册弹窗 -->
-  <LoginRegisterDialog v-model:visible="testLoginDialogVisible" :initial-tab="loginDialogTab" @close="handleTestLoginClose" />
 </template>
 
 <script setup>
@@ -303,13 +308,16 @@ import { useRouter, useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { 
   Message, Menu, ArrowDown, User, DataAnalysis, SwitchButton,
-  HomeFilled, Reading, ChatLineRound, Food, ChatDotRound, EditPen, InfoFilled
+  HomeFilled, Reading, ChatLineRound, Food, ChatDotRound, EditPen, InfoFilled, UserFilled
 } from '@element-plus/icons-vue';
 import user from '@/assets/userPanel.png';
 import logoImg from '@/assets/picture/logo/logo.png';
 import NotificationComponent from '../views/notification.vue';
-import LoginRegisterDialog from './LoginRegisterDialog.vue';
 import { useUserStore } from '@/stores/userStore';
+import { getFileUrl } from '@/utils/filePath.js';
+import { openLoginDialog } from '@/utils/authDialog';
+import wsManager from '@/utils/websocket.js';
+import request from '@/utils/axios.js';
 
 // pinia
 const userStore = useUserStore();
@@ -320,18 +328,27 @@ const route = useRoute();
 
 // 数据状态
 const scrolled = ref(false);
-const isLoggedIn = ref(false);
+const isLoggedIn = computed(() => !!userStore.token);
 const notificationCount = ref(0);
 const isMobile = ref(false);
 const isHeaderHidden = ref(false); // 社区页面导航隐藏状态
-const testLoginDialogVisible = ref(false);
-const loginDialogTab = ref('login'); // 'login' 或 'register'
 const mobileMenuVisible = ref(false); // 移动端菜单显示状态
+const systemName = ref('智慧健康社区');
+const systemNameEn = ref('Smart Health Community');
 
 
 // 判断当前路由是否匹配
 const isActive = (path) => {
-  return route.path === path;
+  const currentPath = route.path;
+  
+  // 对于首页路径 '/'，需要精确匹配，不能匹配其他路径
+  if (path === '/') {
+    return currentPath === '/' || currentPath === '';
+  }
+  
+  // 对于其他路径，使用精确匹配
+  // 注意：不使用 startsWith，避免子路径误匹配
+  return currentPath === path;
 };
 
 // 监听窗口大小变化
@@ -355,31 +372,18 @@ const handleScroll = () => {
 };
 
 // 检查登录状态
-const checkLoginStatus = () => {
-  const token = sessionStorage.getItem('token');
-  isLoggedIn.value = token ? true : false;
-};
-
 // 导航方法（已改为使用弹窗，保留方法避免其他地方调用报错）
 const toLogin = () => showLoginDialog();
 const toRegister = () => showRegisterDialog();
 
 // 显示登录弹窗
 const showLoginDialog = () => {
-  loginDialogTab.value = 'login';
-  testLoginDialogVisible.value = true;
+  openLoginDialog({ tab: 'login' });
 };
 
 // 显示注册弹窗
 const showRegisterDialog = () => {
-  loginDialogTab.value = 'register';
-  testLoginDialogVisible.value = true;
-};
-
-// 关闭测试登录弹窗后的处理
-const handleTestLoginClose = () => {
-  // 检查登录状态，如果已登录则更新
-  checkLoginStatus();
+  openLoginDialog({ tab: 'register' });
 };
 
 // 处理移动端菜单点击
@@ -392,6 +396,9 @@ const handleUserCommand = async (command) => {
   switch (command) {
     case 'profile':
       viewAuthor();
+      break;
+    case 'community':
+      viewCommunityProfile();
       break;
     case 'health':
       handleHealthManagementClick();
@@ -423,9 +430,6 @@ const handleLogout = async () => {
     localStorage.removeItem('user');
     userStore.clearUserInfo();
     
-    // 更新登录状态
-    isLoggedIn.value = false;
-    
     ElMessage.success('已退出登录');
     
     // 跳转到首页
@@ -448,6 +452,43 @@ const viewAuthor = () => {
   }
 };
 
+// 跳转到社区主页
+const viewCommunityProfile = () => {
+  // 检查登录状态
+  const token = sessionStorage.getItem('token');
+  if (token) {
+    // 获取当前用户ID
+    const userInfo = userStore.userInfo;
+    if (userInfo && userInfo.id) {
+      // 跳转到当前用户的社区主页
+      router.push({
+        path: `/community/author/${userInfo.id}`,
+        query: { from: 'header' }
+      });
+    } else {
+      // 如果userStore中没有用户信息，尝试从sessionStorage获取
+      try {
+        const storedUserInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
+        if (storedUserInfo && storedUserInfo.id) {
+          router.push({
+            path: `/community/author/${storedUserInfo.id}`,
+            query: { from: 'header' }
+          });
+        } else {
+          ElMessage.warning('无法获取用户信息，请重新登录');
+          toLogin();
+        }
+      } catch (error) {
+        ElMessage.warning('无法获取用户信息，请重新登录');
+        toLogin();
+      }
+    }
+  } else {
+    ElMessage.warning('请先登录');
+    toLogin();
+  }
+};
+
 // 处理健康管理点击
 const handleHealthManagementClick = async () => {
   // 检查登录状态
@@ -459,7 +500,7 @@ const handleHealthManagementClick = async () => {
     // 未登录，显示确认对话框
     try {
       await ElMessageBox.confirm(
-        '您还未登录，需要登录后才能使用健康管理功能。是否前往登录页面？',
+        '您还未登录，需要登录后才能使用健康管理功能。是否立即登录？',
         '需要登录',
         {
           confirmButtonText: '去登录',
@@ -470,31 +511,477 @@ const handleHealthManagementClick = async () => {
           closeOnPressEscape: false
         }
       );
-      // 用户点击确认，跳转到登录页面
-      router.push('/login');
+      showLoginDialog();
     } catch {
       // 用户点击取消，不做任何操作
     }
   }
 };
 
+// ========== 通知检测逻辑（全局） ==========
+// 记录已处理过的警告和封禁通知ID，避免重复提示
+const processedNotificationIds = ref(new Set())
+
+// 从 sessionStorage 加载已处理的通知ID
+const loadProcessedNotifications = () => {
+  try {
+    const saved = sessionStorage.getItem('processedNotificationIds')
+    if (saved) {
+      const ids = JSON.parse(saved)
+      processedNotificationIds.value = new Set(ids)
+    }
+  } catch (error) {
+    console.error('加载已处理通知记录失败:', error)
+  }
+}
+
+// 保存已处理的通知ID到 sessionStorage
+const saveProcessedNotifications = () => {
+  try {
+    sessionStorage.setItem('processedNotificationIds', JSON.stringify(Array.from(processedNotificationIds.value)))
+  } catch (error) {
+    console.error('保存已处理通知记录失败:', error)
+  }
+}
+
+// 标记通知为已处理
+const markNotificationAsProcessed = (notificationId, isBanNotification = false) => {
+  if (notificationId) {
+    const id = isBanNotification ? `ban_${notificationId}` : notificationId
+    processedNotificationIds.value.add(id)
+    saveProcessedNotifications()
+  }
+}
+
+// 检查通知是否已处理
+const isNotificationProcessed = (notificationId, isBanNotification = false) => {
+  if (!notificationId) return false
+  if (isBanNotification) {
+    return processedNotificationIds.value.has(`ban_${notificationId}`) || 
+           processedNotificationIds.value.has(notificationId)
+  }
+  return processedNotificationIds.value.has(notificationId)
+}
+
+// 清除封禁相关的处理记录（解封后调用）
+const clearBanNotificationRecords = () => {
+  const idsToRemove = []
+  processedNotificationIds.value.forEach(id => {
+    if (typeof id === 'string' && id.startsWith('ban_')) {
+      idsToRemove.push(id)
+    }
+  })
+  idsToRemove.forEach(id => processedNotificationIds.value.delete(id))
+  saveProcessedNotifications()
+}
+
+// 检查用户当前的真实封禁状态
+const checkUserBanStatus = async () => {
+  try {
+    const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+    if (!userInfo.id) {
+      return false
+    }
+    
+    const response = await request.get(`/api/user/${userInfo.id}`)
+    if (response.code === '200' && response.data) {
+      const isBanned = response.data.isBanned === true || response.data.isBanned === 'true'
+      
+      if (!isBanned) {
+        clearBanNotificationRecords()
+        const updatedUserInfo = { ...userInfo, isBanned: false, banUntil: null, banReason: null }
+        sessionStorage.setItem('userInfo', JSON.stringify(updatedUserInfo))
+      } else {
+        const updatedUserInfo = { 
+          ...userInfo, 
+          isBanned: true,
+          banUntil: response.data.banUntil || null,
+          banReason: response.data.banReason || null
+        }
+        sessionStorage.setItem('userInfo', JSON.stringify(updatedUserInfo))
+      }
+      
+      return isBanned
+    }
+    return false
+  } catch (error) {
+    console.error('检查用户封禁状态失败:', error)
+    return false
+  }
+}
+
+// 处理警告通知
+const handleWarningNotification = (notification, notificationId) => {
+  try {
+    const eventData = notification.eventData || {}
+    const title = eventData.title || notification.title || '违规行为警告'
+    const message = eventData.message || eventData.content || notification.content || '检测到您的账号存在违规行为'
+    
+    ElMessageBox.alert(
+      `${title}\n\n${message}\n\n请遵守社区规范，避免账号被封禁。`,
+      '违规行为警告',
+      {
+        confirmButtonText: '我知道了',
+        type: 'warning',
+        center: true,
+        dangerouslyUseHTMLString: false,
+        closeOnClickModal: false,
+        closeOnPressEscape: false,
+        callback: () => {
+          markNotificationAsProcessed(notificationId, false)
+        }
+      }
+    )
+  } catch (error) {
+    console.error('处理警告通知失败:', error)
+  }
+}
+
+// 处理封禁通知（带60秒倒计时）
+const handleBanNotification = (notification, notificationId) => {
+  try {
+    const eventData = notification.eventData || {}
+    const title = eventData.title || notification.title || '账号已被封禁'
+    const message = eventData.message || eventData.content || notification.content || '您的账号因违规行为已被封禁'
+    const banDays = eventData.banDays || 0
+    const banReason = eventData.banReason || ''
+    
+    let countdown = 60
+    let countdownTimer = null
+    
+    // 强制退出函数
+    const forceLogout = () => {
+      if (countdownTimer) {
+        clearInterval(countdownTimer)
+        countdownTimer = null
+      }
+      markNotificationAsProcessed(notificationId, true)
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('userInfo')
+      sessionStorage.removeItem('userId')
+      sessionStorage.removeItem('processedNotificationIds')
+      if (wsManager && wsManager.isConnected) {
+        wsManager.close()
+      }
+      window.location.href = '/'
+    }
+    
+    // 创建倒计时弹窗
+    const messageContent = `${title}\n\n${message}${banReason ? '\n\n封禁理由：' + banReason : ''}\n\n<span id="ban-countdown" style="font-size: 18px; font-weight: bold; color: #dc2626;">${countdown}</span> 秒后自动退出登录\n\n如有疑问请联系客服：rayson_sun@foxmail.com`
+    
+    ElMessageBox.alert(
+      messageContent,
+      '账号已被封禁',
+      {
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '确认退出',
+        type: 'error',
+        center: true,
+        closeOnClickModal: false,
+        closeOnPressEscape: false,
+        callback: () => {
+          if (countdownTimer) {
+            clearInterval(countdownTimer)
+            countdownTimer = null
+          }
+          forceLogout()
+        }
+      }
+    )
+    
+    // 等待DOM渲染后启动倒计时
+    setTimeout(() => {
+      // 启动倒计时
+      countdownTimer = setInterval(() => {
+        countdown--
+        const countdownEl = document.getElementById('ban-countdown')
+        if (countdownEl) {
+          countdownEl.textContent = countdown
+        }
+        
+        if (countdown <= 0) {
+          clearInterval(countdownTimer)
+          countdownTimer = null
+          ElMessageBox.close()
+          forceLogout()
+        }
+      }, 1000)
+    }, 100)
+    
+    // 标记通知已处理
+    markNotificationAsProcessed(notificationId, true)
+  } catch (error) {
+    console.error('处理封禁通知失败:', error)
+    // 出错时也强制退出
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('userInfo')
+    sessionStorage.removeItem('userId')
+    sessionStorage.removeItem('processedNotificationIds')
+    if (wsManager && wsManager.isConnected) {
+      wsManager.close()
+    }
+    window.location.href = '/'
+  }
+}
+
+// 加载系统通知并检测警告/封禁通知
+const loadAndCheckSystemNotifications = async () => {
+  try {
+    if (!isLoggedIn.value) {
+      return
+    }
+    
+    const response = await request.get('/api/notifications')
+    if (response.code === '200') {
+      const processed = response.data.map(notif => {
+        notif.isRead = notif.read !== undefined ? notif.read : (notif.isRead ?? false)
+        if (notif.eventData && typeof notif.eventData === 'string') {
+          try { notif.eventData = JSON.parse(notif.eventData) } catch { notif.eventData = {} }
+        }
+        if (typeof notif.eventData !== 'object' || notif.eventData === null) notif.eventData = {}
+        return notif
+      })
+      
+      // 过滤系统通知
+      const systemNotifications = processed.filter(n => {
+        if (n.type === 'PASSWORD_RESET' || n.type === 'SYSTEM_NOTIFICATION') return true
+        if (!n.senderId || n.senderId === null) return true
+        if (n.type === 'LIKE' || n.type === 'COLLECT' || n.type === 'FOLLOW' || n.type === 'COMMENT' || n.type === 'DIRECT_MESSAGE') return false
+        return false
+      })
+      
+      // 先检查用户当前的真实封禁状态
+      const isUserBanned = await checkUserBanStatus()
+      
+      if (!isUserBanned) {
+        clearBanNotificationRecords()
+      }
+      
+      // 检测封禁通知和警告通知
+      systemNotifications.forEach(notif => {
+        const notificationId = notif.id || notif.createdAt || `${notif.title}_${notif.createdAt}`
+        
+        const eventData = notif.eventData || {}
+        const title = (eventData.title || notif.title || '').toString()
+        const message = (eventData.message || eventData.content || notif.content || '').toString()
+        
+        const isBanNotification = (title.includes('已被封禁') || message.includes('已被封禁') ||
+                                  title.includes('账号已被封禁') || message.includes('账号已被封禁') ||
+                                  title.includes('永久封禁') || message.includes('永久封禁')) &&
+                                  !title.includes('警告') && !message.includes('警告')
+        
+        // 处理封禁通知
+        if (isBanNotification) {
+          if (!isUserBanned) {
+            markNotificationAsProcessed(notificationId, true)
+            return
+          }
+          
+          if (isNotificationProcessed(notificationId, true)) {
+            return
+          }
+          
+          handleBanNotification(notif, notificationId)
+          return
+        }
+        
+        // 处理警告通知
+        const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
+                                      title.includes('提醒') || message.includes('提醒') ||
+                                      title.includes('违规') || message.includes('违规')) &&
+                                      !isBanNotification
+        
+        if (isWarningNotification) {
+          if (isNotificationProcessed(notificationId, false)) {
+            return
+          }
+          
+          handleWarningNotification(notif, notificationId)
+          return
+        }
+      })
+    }
+  } catch (error) {
+    console.error('加载系统通知失败:', error)
+  }
+}
+
+// WebSocket 收到系统通知的处理函数
+const handleWsNotification = async (notif) => {
+  try {
+    if (!isLoggedIn.value) {
+      return // 未登录时不处理通知
+    }
+    
+    let n = { ...notif }
+    if (typeof n.eventData === 'string') {
+      try { n.eventData = JSON.parse(n.eventData) } catch { n.eventData = {} }
+    }
+    n.isRead = n.read !== undefined ? n.read : (n.isRead ?? false)
+
+    const notificationId = n.id || n.createdAt || `${n.title}_${n.createdAt}`
+    
+    const eventData = n.eventData || {}
+    const title = (eventData.title || n.title || '').toString()
+    const message = (eventData.message || eventData.content || n.content || '').toString()
+    
+    const isBanNotification = (title.includes('已被封禁') || message.includes('已被封禁') ||
+                              title.includes('账号已被封禁') || message.includes('账号已被封禁') ||
+                              title.includes('永久封禁') || message.includes('永久封禁')) &&
+                              !title.includes('警告') && !message.includes('警告')
+    
+    // 处理封禁通知
+    if (isBanNotification) {
+      const isUserBanned = await checkUserBanStatus()
+      
+      if (!isUserBanned) {
+        markNotificationAsProcessed(notificationId, true)
+        return
+      }
+      
+      if (isNotificationProcessed(notificationId, true)) {
+        return
+      }
+      
+      handleBanNotification(n, notificationId)
+      return
+    }
+    
+    // 处理警告通知
+    const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
+                                  title.includes('提醒') || message.includes('提醒') ||
+                                  title.includes('违规') || message.includes('违规')) &&
+                                  !isBanNotification
+    
+    if (isWarningNotification) {
+      if (isNotificationProcessed(notificationId, false)) {
+        return
+      }
+      
+      handleWarningNotification(n, notificationId)
+      return
+    }
+    
+    // 处理所有类型的通知 - 通过事件总线通知notification.vue
+    // 包括：点赞、评论、收藏、关注、私信、系统通知、密码重置等
+    const { emitter } = await import('@/utils/eventBus.js')
+    emitter.emit('new-notification', n)
+    // 增加通知计数（如果通知未读）
+    if (!n.isRead && !n.read) {
+      notificationCount.value++
+    }
+  } catch (error) {
+    console.error('处理WebSocket通知失败:', error)
+  }
+}
+
+// 处理通知计数更新
+const handleNotificationCountUpdate = async (count) => {
+  console.log('[Header] 收到通知计数更新:', count)
+  let newCount = 0
+  if (typeof count === 'number') {
+    newCount = count
+  } else if (count && typeof count === 'object' && typeof count.data === 'number') {
+    newCount = count.data
+  }
+  notificationCount.value = newCount
+  
+  // 通过事件总线转发给notification.vue
+  const { emitter } = await import('@/utils/eventBus.js')
+  emitter.emit('notification-count-update', newCount)
+}
+
+// 获取通知计数
+const fetchNotificationCount = async () => {
+  try {
+    if (!isLoggedIn.value) {
+      return
+    }
+    
+    const response = await request.get('/api/notifications')
+    if (response.code === '200') {
+      // 计算未读通知数量
+      const unreadCount = (response.data || []).filter(n => {
+        const isRead = n.read !== undefined ? n.read : (n.isRead ?? false)
+        return !isRead
+      }).length
+      
+      notificationCount.value = unreadCount
+    }
+  } catch (error) {
+    console.error('获取通知计数失败:', error)
+    // 静默失败，不影响其他功能
+  }
+}
+
+// 加载系统配置
+const loadSystemConfig = async () => {
+  try {
+    const response = await request.get('/api/system-config/system-name')
+    if (response && (response.success || response.code === '200' || response.code === 200)) {
+      if (response.data?.systemName) {
+        systemName.value = response.data.systemName
+      }
+      if (response.data?.systemNameEn) {
+        systemNameEn.value = response.data.systemNameEn
+      }
+    }
+  } catch (error) {
+    console.warn('加载系统配置失败:', error)
+  }
+}
+
 // 生命周期钩子
 onMounted(() => {
-  checkLoginStatus();
   window.addEventListener('scroll', handleScroll);
   window.addEventListener('resize', handleResize);
   handleResize(); // 初始化调用
   handleScroll(); // 初始化滚动状态，确保页面加载时正确设置隐藏状态
+  
+  // 加载系统配置
+  loadSystemConfig()
+  
+  // 加载已处理的通知记录
+  loadProcessedNotifications()
+  
+  // 如果已登录，注册 WebSocket 通知监听器并加载系统通知
+  if (isLoggedIn.value) {
+    // 初始化 WebSocket 连接
+    if (!wsManager.isConnected) {
+      wsManager.init()
+    }
+    
+    // 注册通知监听器
+    wsManager.on('notification', handleWsNotification)
+    
+    // 注册通知计数更新监听器
+    wsManager.on('countUpdate', handleNotificationCountUpdate)
+    
+    // 检查用户封禁状态（页面加载时检查一次）
+    checkUserBanStatus()
+    
+    // 加载系统通知并检测警告/封禁通知（延迟一下，确保 WebSocket 连接建立）
+    setTimeout(() => {
+      loadAndCheckSystemNotifications()
+      // 获取初始通知计数
+      fetchNotificationCount()
+    }, 1000)
+  }
 });
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
   window.removeEventListener('resize', handleResize);
+  
+  // 移除 WebSocket 通知监听器
+  if (isLoggedIn.value) {
+    wsManager.off('notification', handleWsNotification)
+    wsManager.off('countUpdate', handleNotificationCountUpdate)
+  }
 });
 
 // 监听路由变化
 watch(() => route.path, () => {
-  checkLoginStatus();
   // 路由变化时立即检查滚动状态
   handleScroll();
 });
@@ -513,24 +1000,130 @@ $scrolled-bg: #f0fdf4;
 
 // 导航栏样式
 .app-header {
-  padding: 8px 0;
-  position: sticky;
+  padding: 2px 0;
+  position: sticky; // 使用sticky定位，滚动时固定在顶部
   top: 0;
-  z-index: 100;
+  z-index: 1000; // 设置为1000，确保覆盖页面内容但低于ElMessage（3000）和其他弹窗
   transition: all 0.3s ease;
-  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  width: 100vw;
+  max-width: 100vw;
+  margin: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+
+
+  // 背景使用半透明，便于与页面背景融合
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 2px 10px rgba(16, 185, 129, 0.08);
-  border-bottom: 1px solid rgba(16, 185, 129, 0.1);
+  // 底部渐变缓冲，与页面背景融合
+  border-bottom: none;
+  
+  // 移动端：移除底部间距，只在边缘添加一点点虚化
+  @media (max-width: 768px) {
+    padding: 8px 0 0 0; // 移除底部padding，确保贴合页面内容
+    margin-bottom: 0; // 移除底部margin
+    
+    // 只在左右边缘添加一点点虚化效果
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      background: linear-gradient(to right,
+        transparent 0%,
+        rgba(255, 255, 255, 0.3) 2%,
+        rgba(255, 255, 255, 0.95) 4%,
+        rgba(255, 255, 255, 0.95) 96%,
+        rgba(255, 255, 255, 0.3) 98%,
+        transparent 100%
+      );
+      pointer-events: none;
+      z-index: -1;
+    }
+    
+    // 移除底部渐变遮罩，确保没有间距
+    &::after {
+      display: none;
+    }
+  }
+  
+  // PC端：移除底部渐变遮罩，确保与页面内容无间距
+  @media (min-width: 769px) {
+    // 移除底部渐变遮罩，去掉与页面内容的间距
+    &::after {
+      display: none;
+    }
+    
+    // 左右边缘渐变缓冲（保留，但不影响底部间距）
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      background: linear-gradient(to right,
+        rgba(255, 255, 255, 0.98) 0%,
+        rgba(255, 255, 255, 0.95) 2%,
+        transparent 5%,
+        transparent 95%,
+        rgba(255, 255, 255, 0.95) 98%,
+        rgba(255, 255, 255, 0.98) 100%
+      );
+      pointer-events: none;
+      z-index: -1;
+    }
+  }
 
   &.scrolled-header {
     padding: 8px 0;
-    background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(236, 253, 245, 0.98) 100%);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
     box-shadow: 0 4px 16px rgba(16, 185, 129, 0.12);
+
+    // 移动端：滚动时也移除底部间距
+    @media (max-width: 768px) {
+      padding: 8px 0 0 0;
+      &::after {
+        display: none;
+      }
+    }
+    
+    // PC端：滚动时也移除底部渐变遮罩
+    @media (min-width: 769px) {
+      &::after {
+        display: none; // 移除底部渐变遮罩
+      }
+      
+      &::before {
+        background: linear-gradient(to right,
+          rgba(255, 255, 255, 0.99) 0%,
+          rgba(255, 255, 255, 0.97) 2%,
+          transparent 5%,
+          transparent 95%,
+          rgba(255, 255, 255, 0.97) 98%,
+          rgba(255, 255, 255, 0.99) 100%
+        );
+      }
+    }
   }
 
   &.transparent-header {
     background-color: transparent;
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    
+    &::after {
+      display: none;
+    }
   }
 
   // 社区页面隐藏效果
@@ -538,15 +1131,28 @@ $scrolled-bg: #f0fdf4;
     transform: translateY(-100%);
     opacity: 0;
     pointer-events: none;
+    transition: transform 0.3s ease, opacity 0.3s ease;
   }
 }
 
 .header-content {
   display: flex;
   align-items: center;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 24px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 24px; // 恢复左右padding，让内容有适当间距
+  width: 100%;
+  position: relative;
+  box-sizing: border-box;
+  
+  // 移动端：宽度100%贴合，保留最小内边距
+  @media (max-width: 768px) {
+    max-width: 100%;
+    width: 100%;
+    padding: 0 16px; // 移动端保留最小内边距
+    margin: 0;
+    z-index: 1000; // 设置为1000，确保覆盖页面内容但低于ElMessage（3000）和其他弹窗
+  }
 }
 
 .brand-group {
@@ -699,6 +1305,8 @@ $scrolled-bg: #f0fdf4;
   align-items: center;
   gap: 12px;
   margin-left: auto; // 推到最后
+  position: relative;
+  z-index: 1000; // 与导航栏保持一致，下拉菜单会通过Element Plus自动设置更高的z-index
 }
 
 .auth-group {
@@ -901,18 +1509,109 @@ $scrolled-bg: #f0fdf4;
   }
 }
 
-// 移动端菜单样式
+// 移动端菜单样式 - 使用最大z-index确保在最顶层
 .mobile-menu-drawer {
+  // 使用最大z-index值（2147483647），确保drawer在所有页面内容之上
+  // 这是CSS中允许的最大整数z-index值
+  :deep(.el-drawer) {
+    z-index: 2147483647 !important; // 使用最大z-index值，确保不被任何内容覆盖
+    width: 280px !important; // 确保drawer宽度正确
+    max-width: 85vw !important; // 移动端最大宽度不超过视口的85%
+    position: fixed !important; // 使用fixed定位，确保不受父元素影响
+  }
+  
   :deep(.el-drawer__header) {
     margin-bottom: 0;
     padding: 20px;
     border-bottom: 1px solid rgba(16, 185, 129, 0.1);
+    position: sticky;
+    top: 0;
+    background: #ffffff;
+    z-index: 1;
+    flex-shrink: 0; // 防止header被压缩
   }
   
   :deep(.el-drawer__title) {
     font-size: 20px;
     font-weight: 600;
     color: $primary-color;
+    white-space: nowrap; // 防止标题换行
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  // 确保drawer遮罩层也有足够高的z-index
+  :deep(.el-overlay) {
+    z-index: 2147483646 !important; // 遮罩层略低于drawer本身，但仍然是最大值-1
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+  }
+  
+  // 确保drawer容器也在最顶层
+  :deep(.el-drawer__wrapper) {
+    z-index: 2147483647 !important;
+    position: fixed !important;
+  }
+  
+  // 确保drawer的所有子元素都在最顶层
+  :deep(.el-drawer__body) {
+    z-index: 2147483647 !important; // 使用最大z-index，确保body内容也在最顶层
+    position: relative !important;
+    padding: 0 !important; // 移除默认padding，使用自定义padding
+    overflow-y: auto !important; // 允许内容滚动
+    overflow-x: visible !important; // 确保横向不被裁剪
+    -webkit-overflow-scrolling: touch; // iOS平滑滚动
+    height: 100% !important; // 确保body占满高度
+    min-height: 100% !important; // 确保最小高度
+    display: block !important; // 确保显示
+    visibility: visible !important; // 确保可见
+    opacity: 1 !important; // 确保不透明
+  }
+  
+  // 确保菜单内容区域正确显示
+  :deep(.mobile-menu-content) {
+    width: 100% !important;
+    padding: 16px 0 !important;
+    box-sizing: border-box !important;
+    display: block !important; // 确保显示
+    visibility: visible !important; // 确保可见
+    opacity: 1 !important; // 确保不透明
+    position: relative !important;
+    z-index: 2147483647 !important; // 确保内容区域也在最顶层
+    overflow: visible !important; // 确保不被裁剪
+  }
+  
+  // 确保菜单项正确显示
+  :deep(.mobile-menu-item) {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    display: flex !important; // 强制显示
+    align-items: center !important;
+    white-space: nowrap !important; // 防止文字换行
+    visibility: visible !important; // 确保可见
+    opacity: 1 !important; // 确保不透明
+    position: relative !important;
+    z-index: 2147483647 !important; // 确保菜单项也在最顶层
+  }
+  
+  // 确保drawer内部所有元素都不被裁剪
+  :deep(.el-drawer__body *) {
+    position: relative !important;
+    z-index: 2147483647 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  
+  // 确保drawer本身不被任何父元素裁剪
+  :deep(.el-drawer) {
+    overflow: visible !important;
+  }
+  
+  :deep(.el-drawer__wrapper) {
+    overflow: visible !important;
   }
 }
 
@@ -1053,5 +1752,67 @@ $scrolled-bg: #f0fdf4;
 
 :deep(.el-dropdown .el-button:hover) {
   border: none !important;
+}
+
+// 移动端下拉菜单样式优化 - 确保不被页面内容覆盖
+@media (max-width: 768px) {
+  // 移动端导航栏z-index设置为1000，确保覆盖页面内容但低于ElMessage（3000）和其他弹窗
+  .app-header {
+    z-index: 1000 !important; // 降低z-index，确保ElMessage能正常显示
+    position: sticky !important;
+    top: 0 !important;
+  }
+  
+  .header-content {
+    z-index: 1000 !important; // 与导航栏保持一致
+    position: relative;
+  }
+  
+  .header-right {
+    z-index: 1000 !important; // 与导航栏保持一致，下拉菜单会通过Element Plus自动设置更高的z-index
+    position: relative;
+  }
+  
+  // 下拉菜单样式 - Element Plus会自动设置合适的z-index（通常为2000+），不需要手动设置
+  :deep(.el-dropdown-menu) {
+    // 移除手动设置的z-index，让Element Plus自动管理
+    position: fixed !important; // 使用fixed定位，避免被页面内容覆盖
+    margin-top: 8px !important; // 增加与触发按钮的间距
+  }
+  
+  // 确保下拉菜单的定位容器 - Element Plus会自动设置合适的z-index
+  // Element Plus会自动管理z-index（默认z-index通常是2000+），无需手动设置
+  
+  // 确保popper的遮罩 - Element Plus会自动设置合适的z-index
+  // Element Plus会自动管理z-index，无需手动设置
+  
+  // 移动端用户下拉菜单特殊处理
+  .user-panel {
+    position: relative;
+    z-index: 1000 !important; // 降低z-index，确保ElMessage能正常显示
+    
+    :deep(.el-dropdown) {
+      position: relative;
+      z-index: 1000 !important; // 降低z-index，下拉菜单会通过Element Plus自动设置更高的z-index
+    }
+  }
+  
+  // 移动端菜单按钮
+  .mobile-menu-btn {
+    position: relative;
+    z-index: 1000 !important; // 降低z-index
+  }
+  
+  // 确保导航包装器
+  .nav-wrapper {
+    position: relative;
+    z-index: 1000 !important; // 降低z-index
+  }
+  
+  .mobile-nav {
+    position: relative;
+    z-index: 1000 !important; // 降低z-index
+  }
+  
 }
 </style>

@@ -175,6 +175,8 @@ public class AdminHealthScienceController {
             actionType = "UPDATE",
             actionDetail = "更新健康科普卡片: #{#id} -> #{#request.title}",
             targetType = "HEALTH_SCIENCE_CARD",
+            targetIdParam = "id",
+            recordBefore = true,
             recordAfter = true
     )
     @PutMapping("/cards/{id}")
@@ -199,7 +201,8 @@ public class AdminHealthScienceController {
             actionType = "DELETE",
             actionDetail = "删除健康科普卡片: #{#id}",
             targetType = "HEALTH_SCIENCE_CARD",
-            recordAfter = true
+            targetIdParam = "id",
+            recordBefore = true
     )
     @DeleteMapping("/cards/{id}")
     public ResponseEntity<Result<Void>> deleteKnowledgeCard(
@@ -245,6 +248,8 @@ public class AdminHealthScienceController {
             actionType = "UPDATE",
             actionDetail = "更新健康科普视频: #{#id} -> #{#request.title}",
             targetType = "HEALTH_SCIENCE_VIDEO",
+            targetIdParam = "id",
+            recordBefore = true,
             recordAfter = true
     )
     @PutMapping("/videos/{id}")
@@ -269,7 +274,8 @@ public class AdminHealthScienceController {
             actionType = "DELETE",
             actionDetail = "删除健康科普视频: #{#id}",
             targetType = "HEALTH_SCIENCE_VIDEO",
-            recordAfter = true
+            targetIdParam = "id",
+            recordBefore = true
     )
     @DeleteMapping("/videos/{id}")
     public ResponseEntity<Result<Void>> deleteKnowledgeVideo(

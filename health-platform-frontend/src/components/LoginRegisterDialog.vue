@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <transition name="dialog-fade">
-      <div v-if="visible" class="dialog-overlay" @click.self="handleClose">
+      <div v-if="visible" class="dialog-overlay">
         <div class="dialog-container" @click.stop>
           <!-- 关闭按钮（放在容器内，但显示在容器外） -->
           <button class="close-btn" @click="handleClose">
@@ -14,6 +14,10 @@
             </el-icon>
             <img :src="systemLogo" alt="logo" class="title-logo" />
             <span>{{ getTitleText() }}</span>
+            <!-- 登录提示图标（放在文字旁边） -->
+            <el-icon v-if="activeTab === 'login'" class="info-icon" @click="showLoginInfoDialog = true" title="点击查看登录说明">
+              <InfoFilled />
+            </el-icon>
           </div>
 
           <!-- 登录表单 -->
@@ -110,7 +114,7 @@
                   </svg>
                   <span>人脸登录</span>
                 </div>
-                <div class="icon-item" @click="loginType = 'email'" title="邮箱登录">
+                <div class="icon-item" @click="loginType = 'email'" title="邮箱验证码登录">
                   <svg t="1762478676511" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="32" height="32">
                     <path d="M714.643 355.676H317.194a4.392 4.392 0 0 0-4.411 4.411c0 1.348 0.615 2.634 1.717 3.492l193.331 150.39a13.157 13.157 0 0 0 16.235 0l193.271-150.39a4.406 4.406 0 0 0 0.795-6.188 4.399 4.399 0 0 0-3.489-1.715z" fill="#3982C5"></path>
                     <path d="M512 64.5c-247.407 0-448 200.576-448 448 0 247.404 200.593 448 448 448s448-200.596 448-448c0-247.424-200.593-448-448-448z m274.438 644.026c0 10.844-8.76 19.604-19.603 19.604H257.162c-10.844 0-19.603-8.76-19.603-19.604V316.47c0-10.843 8.759-19.603 19.603-19.603h509.674c10.843 0 19.603 8.76 19.603 19.603v392.056z" fill="#3982C5"></path>
@@ -169,11 +173,15 @@
                     type="primary"
                     size="large"
                     @click="sendSmsLoginCode"
-                    :disabled="smsCodeCountdown > 0 || !smsLoginForm.phone"
+                    :disabled="smsCodeCountdown > 0 || !smsLoginForm.phone || smsCodeSending"
                     class="code-btn"
+                    :loading="smsCodeSending"
                   >
-                    {{ smsCodeCountdown > 0 ? `${smsCodeCountdown}秒` : '获取验证码' }}
+                    {{ smsCodeCountdown > 0 ? `${smsCodeCountdown}秒后重发` : '获取验证码' }}
                   </el-button>
+                </div>
+                <div v-if="sentSmsPhone" class="code-tip">
+                  验证码已发送至 {{ sentSmsPhone }}
                 </div>
               </el-form-item>
 
@@ -191,20 +199,23 @@
 
             </el-form>
 
-            <!-- 邮箱登录表单 -->
+            <!-- 邮箱验证码登录表单 -->
             <el-form v-if="loginType === 'email'" ref="emailLoginFormRef" :rules="emailLoginRules" :model="emailLoginForm" label-width="0">
               <!-- 邮箱 -->
               <el-form-item prop="email">
-                <el-input
+                <el-autocomplete
                   v-model="emailLoginForm.email"
-                  size="large"
+                  :fetch-suggestions="queryEmailSuggestions"
+                  :trigger-on-focus="false"
                   placeholder="请输入邮箱地址"
-                  class="custom-input"
+                  size="large"
+                  class="custom-input email-autocomplete"
+                  @select="handleEmailSelect"
                 >
                   <template #prefix>
                     <el-icon class="input-icon"><Message /></el-icon>
                   </template>
-                </el-input>
+                </el-autocomplete>
               </el-form-item>
 
               <!-- 验证码 -->
@@ -226,10 +237,11 @@
                     type="primary"
                     size="large"
                     @click="sendEmailLoginCode"
-                    :disabled="emailCodeCountdown > 0 || !emailLoginForm.email"
+                    :disabled="emailCodeCountdown > 0 || emailCodeLoading || !emailLoginForm.email"
+                    :loading="emailCodeLoading"
                     class="code-btn"
                   >
-                    {{ emailCodeCountdown > 0 ? `${emailCodeCountdown}秒` : '获取验证码' }}
+                    {{ emailCodeCountdown > 0 ? `${emailCodeCountdown}秒后重发` : '获取验证码' }}
                   </el-button>
                 </div>
               </el-form-item>
@@ -246,13 +258,86 @@
                 </el-button>
               </el-form-item>
 
-              <!-- 注册链接 -->
+              <!-- 切换登录方式 -->
+              <div class="auth-link">
+                使用密码登录？
+                <el-link type="primary" @click="loginType = 'email-password'" class="link-text">
+                  邮箱密码登录
+                </el-link>
+              </div>
+
+<!--              &lt;!&ndash; 注册链接 &ndash;&gt;
               <div class="auth-link">
                 还没有账号？
                 <el-link type="primary" @click="activeTab = 'register'" class="link-text">
                   立即注册
                 </el-link>
+              </div>-->
+            </el-form>
+
+            <!-- 邮箱密码登录表单 -->
+            <el-form v-if="loginType === 'email-password'" ref="emailPasswordLoginFormRef" :rules="emailPasswordLoginRules" :model="emailPasswordLoginForm" label-width="0">
+              <!-- 邮箱 -->
+              <el-form-item prop="email">
+                <el-autocomplete
+                  v-model="emailPasswordLoginForm.email"
+                  :fetch-suggestions="queryEmailSuggestions"
+                  :trigger-on-focus="false"
+                  placeholder="请输入邮箱地址"
+                  size="large"
+                  class="custom-input email-autocomplete"
+                  @select="handleEmailSelect"
+                >
+                  <template #prefix>
+                    <el-icon class="input-icon"><Message /></el-icon>
+                  </template>
+                </el-autocomplete>
+              </el-form-item>
+
+              <!-- 密码 -->
+              <el-form-item prop="password">
+                <el-input
+                  v-model="emailPasswordLoginForm.password"
+                  size="large"
+                  type="password"
+                  show-password
+                  placeholder="请输入密码"
+                  class="custom-input"
+                  @keyup.enter="handleEmailPasswordLogin"
+                >
+                  <template #prefix>
+                    <el-icon class="input-icon"><Lock /></el-icon>
+                  </template>
+                </el-input>
+              </el-form-item>
+
+              <!-- 登录按钮 -->
+              <el-form-item>
+                <el-button
+                  size="large"
+                  @click="handleEmailPasswordLogin"
+                  class="submit-btn"
+                  :loading="loginLoading"
+                >
+                  立即登录
+                </el-button>
+              </el-form-item>
+
+              <!-- 切换登录方式 -->
+              <div class="auth-link">
+                使用验证码登录？
+                <el-link type="primary" @click="loginType = 'email'" class="link-text">
+                  邮箱验证码登录
+                </el-link>
               </div>
+
+<!--              &lt;!&ndash; 注册链接 &ndash;&gt;
+              <div class="auth-link">
+                还没有账号？
+                <el-link type="primary" @click="activeTab = 'register'" class="link-text">
+                  立即注册
+                </el-link>
+              </div>-->
             </el-form>
           </div>
 
@@ -392,6 +477,68 @@
       </transition>
     </Teleport>
 
+    <!-- 登录说明对话框 -->
+    <Teleport to="body">
+      <transition name="dialog-fade">
+        <div v-if="showLoginInfoDialog" class="dialog-overlay" @click.self="showLoginInfoDialog = false">
+          <div class="dialog-container info-dialog" @click.stop>
+            <!-- 关闭按钮 -->
+            <button class="close-btn" @click="showLoginInfoDialog = false">
+              <el-icon><Close /></el-icon>
+            </button>
+            <!-- 标题 -->
+            <div class="dynamic-title">
+              <el-icon class="info-title-icon"><InfoFilled /></el-icon>
+              <span>登录说明</span>
+            </div>
+            
+            <div class="info-content">
+              <div class="info-section">
+                <h3 class="info-section-title">
+                  <el-icon><User /></el-icon>
+                  登录方式
+                </h3>
+                <p class="info-text">
+                  <strong>手机号密码登录：</strong>使用手机号和您设置的密码登录（需图形验证码）。
+                </p>
+                <p class="info-text">
+                  <strong>手机号验证码登录：</strong>使用手机号和短信验证码登录，系统会自动创建密码。
+                </p>
+                <p class="info-text">
+                  <strong>邮箱验证码登录：</strong>使用邮箱和邮箱验证码登录，系统会自动生成账号和密码。
+                </p>
+                <p class="info-text">
+                  <strong>邮箱密码登录：</strong>使用邮箱和密码登录，与账号密码登录不同，仅适用于通过邮箱验证码登录创建的账号。
+                </p>
+                <p class="info-text">
+                  <strong>人脸识别登录：</strong>使用已注册的人脸信息进行登录，需先在个人中心完成人脸注册。
+                </p>
+                <p class="info-text">
+                  <strong>注册账号：</strong>使用手机号注册，密码由您自己设置。
+                </p>
+              </div>
+
+              <div class="info-section">
+                <h3 class="info-section-title">
+                  <el-icon><InfoFilled /></el-icon>
+                  账号说明
+                </h3>
+                <p class="info-text">
+                  系统以<strong>手机号作为唯一标识</strong>。邮箱登录时，如未绑定手机号，系统会自动生成账号标识（不符合常规手机号格式）。在个人中心可查看账号类型。
+                </p>
+              </div>
+            </div>
+
+            <div class="info-dialog-footer">
+              <el-button type="primary" @click="showLoginInfoDialog = false" size="large" class="submit-btn">
+                我知道了
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
+
     <!-- 忘记密码对话框 -->
     <Teleport to="body">
       <transition name="dialog-fade">
@@ -464,37 +611,6 @@
             </div>
           </el-form-item>
 
-          <el-form-item prop="newPassword">
-            <el-input
-              v-model="phoneRecoveryForm.newPassword"
-              size="large"
-              type="password"
-              show-password
-              placeholder="请输入新密码"
-              class="custom-input"
-            >
-              <template #prefix>
-                <el-icon class="input-icon"><Lock /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <el-form-item prop="confirmPassword">
-            <el-input
-              v-model="phoneRecoveryForm.confirmPassword"
-              size="large"
-              type="password"
-              show-password
-              placeholder="请确认新密码"
-              class="custom-input"
-              @keyup.enter="handlePhoneRecovery"
-            >
-              <template #prefix>
-                <el-icon class="input-icon"><Lock /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-
           <el-form-item>
             <el-button
               type="primary"
@@ -504,7 +620,7 @@
               :loading="recoveryLoading"
               style="width: 100%"
             >
-              重置密码
+              找回密码
             </el-button>
           </el-form-item>
         </el-form>
@@ -512,16 +628,19 @@
         <!-- 邮箱找回表单 -->
         <el-form v-if="recoveryType === 'email'" ref="emailRecoveryFormRef" :rules="emailRecoveryRules" :model="emailRecoveryForm" label-width="0">
           <el-form-item prop="email">
-            <el-input
+            <el-autocomplete
               v-model="emailRecoveryForm.email"
-              size="large"
+              :fetch-suggestions="queryEmailSuggestions"
+              :trigger-on-focus="false"
               placeholder="请输入邮箱地址"
-              class="custom-input"
+              size="large"
+              class="custom-input email-autocomplete"
+              @select="handleEmailSelect"
             >
               <template #prefix>
                 <el-icon class="input-icon"><Message /></el-icon>
               </template>
-            </el-input>
+            </el-autocomplete>
           </el-form-item>
 
           <el-form-item prop="code">
@@ -541,43 +660,13 @@
                 type="primary"
                 size="large"
                 @click="sendEmailRecoveryCode"
-                :disabled="emailRecoveryCountdown > 0 || !emailRecoveryForm.email"
+                :disabled="emailRecoveryCountdown > 0 || emailRecoveryLoading || !emailRecoveryForm.email"
+                :loading="emailRecoveryLoading"
                 class="code-btn"
               >
-                {{ emailRecoveryCountdown > 0 ? `${emailRecoveryCountdown}秒` : '获取验证码' }}
+                {{ emailRecoveryCountdown > 0 ? `${emailRecoveryCountdown}秒后重发` : '获取验证码' }}
               </el-button>
             </div>
-          </el-form-item>
-
-          <el-form-item prop="newPassword">
-            <el-input
-              v-model="emailRecoveryForm.newPassword"
-              size="large"
-              type="password"
-              show-password
-              placeholder="请输入新密码"
-              class="custom-input"
-            >
-              <template #prefix>
-                <el-icon class="input-icon"><Lock /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <el-form-item prop="confirmPassword">
-            <el-input
-              v-model="emailRecoveryForm.confirmPassword"
-              size="large"
-              type="password"
-              show-password
-              placeholder="请确认新密码"
-              class="custom-input"
-              @keyup.enter="handleEmailRecovery"
-            >
-              <template #prefix>
-                <el-icon class="input-icon"><Lock /></el-icon>
-              </template>
-            </el-input>
           </el-form-item>
 
           <el-form-item>
@@ -589,7 +678,7 @@
               :loading="recoveryLoading"
               style="width: 100%"
             >
-              重置密码
+              找回密码
             </el-button>
           </el-form-item>
         </el-form>
@@ -597,13 +686,112 @@
           </div>
         </div>
       </transition>
+
+    <!-- 密码显示弹窗 -->
+    <Teleport to="body">
+      <transition name="dialog-fade">
+        <div v-if="showPasswordDialog" class="dialog-overlay" @click.self="showPasswordDialog = false">
+          <div class="dialog-container password-dialog" @click.stop>
+            <!-- 关闭按钮 -->
+            <button class="close-btn" @click="showPasswordDialog = false">
+              <el-icon><Close /></el-icon>
+            </button>
+            <!-- 标题 -->
+            <div class="dynamic-title">
+              <img :src="systemLogo" alt="logo" class="title-logo" />
+              <span>密码重置成功</span>
+            </div>
+
+            <div class="password-display-container">
+              <div class="password-warning">
+                <el-icon class="warning-icon"><WarningFilled /></el-icon>
+                <p>请谨慎保管您的新密码，关闭此窗口后将无法再次查看</p>
+              </div>
+              <div class="password-display">
+                <label>您的新密码：</label>
+                <div class="password-value">
+                  <span class="password-text">{{ recoveredPassword }}</span>
+                  <el-button
+                    text
+                    @click="copyPassword"
+                    class="copy-btn"
+                  >
+                    <el-icon><DocumentCopy /></el-icon>
+                    复制
+                  </el-button>
+                </div>
+              </div>
+              <div class="password-tips">
+                <p>• 请立即使用新密码登录</p>
+                <p>• 登录后建议立即修改密码</p>
+                <p>• 请妥善保管密码，避免泄露</p>
+              </div>
+            </div>
+
+            <div class="dialog-footer">
+              <el-button
+                type="primary"
+                size="large"
+                @click="showPasswordDialog = false"
+                class="submit-btn"
+                style="width: 100%"
+              >
+                我知道了
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </transition>
     </Teleport>
+
+    <!-- 封禁提示弹窗 -->
+    <Teleport to="body">
+      <el-dialog
+        v-model="showBanDialog"
+        title="账号已被封禁"
+        width="500px"
+        :close-on-click-modal="false"
+        :close-on-press-escape="false"
+        :show-close="false"
+        center
+        class="ban-dialog"
+      >
+        <div class="ban-dialog-content">
+          <div class="ban-icon">
+            <i class="fas fa-ban"></i>
+          </div>
+          <div class="ban-message">
+            <p class="ban-title">您的账号已被封禁</p>
+            <p v-if="banInfo.reason" class="ban-reason">
+              <strong>封禁理由：</strong>{{ banInfo.reason }}
+            </p>
+            <p v-if="banInfo.until" class="ban-time">
+              <strong>封禁至：</strong>{{ formatBanTime(banInfo.until) }}
+            </p>
+            <p v-else-if="banInfo.reason" class="ban-time">
+              <strong>封禁类型：</strong>永久封禁
+            </p>
+            <div class="ban-appeal">
+              <p>如需申诉，请联系官方：</p>
+              <p class="contact-email">
+                <i class="fas fa-envelope"></i>
+                <a href="mailto:rayson_sun@foxmail.com">rayson_sun@foxmail.com</a>
+              </p>
+            </div>
+          </div>
+        </div>
+        <template #footer>
+          <el-button type="primary" @click="closeBanDialog">我知道了</el-button>
+        </template>
+      </el-dialog>
+    </Teleport>
+  </Teleport>
 </template>
 
 <script setup>
-import { ref, reactive, watch, onUnmounted } from 'vue'
+import { ref, reactive, watch, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { User, Lock, Picture, Phone, Key, Close, Message, ArrowLeft } from '@element-plus/icons-vue'
+import { User, Lock, Picture, Phone, Key, Close, Message, ArrowLeft, InfoFilled, DocumentCopy, View, WarningFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import axios from '@/utils/axios.js'
 import systemLogo from '@/assets/picture/logo/logo.png'
@@ -628,7 +816,7 @@ const userStore = useUserStore()
 
 // 切换标签
 const activeTab = ref(props.initialTab || 'login')
-const loginType = ref('phone') // 'phone'、'sms' 或 'email'
+const loginType = ref('phone') // 'phone'、'sms'、'email' 或 'email-password'
 
 // 获取标题文本
 const getTitleText = () => {
@@ -638,7 +826,9 @@ const getTitleText = () => {
   if (loginType.value === 'phone') {
     return '密码登录'
   } else if (loginType.value === 'email') {
-    return '邮箱登录'
+    return '邮箱验证码登录'
+  } else if (loginType.value === 'email-password') {
+    return '邮箱密码登录'
   } else if (loginType.value === 'sms') {
     return '手机登录'
   }
@@ -663,11 +853,19 @@ const emailLoginForm = reactive({
   email: '',
   code: ''
 })
+const emailPasswordLoginForm = reactive({
+  email: '',
+  password: ''
+})
+const emailPasswordLoginFormRef = ref()
 const loginCaptchaKey = ref('')
 const loginCaptchaUrl = ref('')
 const loginLoading = ref(false)
 const emailCodeCountdown = ref(0)
+const emailCodeLoading = ref(false)
 const smsCodeCountdown = ref(0)
+const sentSmsPhone = ref('')
+const smsCodeSending = ref(false)
 let emailCodeTimer = null
 let smsCodeTimer = null
 let lastLoginRefreshTime = 0
@@ -682,7 +880,7 @@ const registerForm = reactive({
 })
 const registerCodeButtonText = ref('获取验证码')
 const registerCodeDisabled = ref(false)
-const registerCountdown = ref(120)
+const registerCountdown = ref(240)
 const sentPhone = ref('')
 const registerLoading = ref(false)
 
@@ -693,6 +891,9 @@ const canvasRef = ref(null)
 const isRecognizing = ref(false)
 const faceStream = ref(null)
 
+// 登录说明对话框
+const showLoginInfoDialog = ref(false)
+
 // 忘记密码相关
 const forgotPasswordVisible = ref(false)
 const recoveryType = ref('phone') // 'phone' 或 'email'
@@ -700,21 +901,29 @@ const phoneRecoveryFormRef = ref()
 const emailRecoveryFormRef = ref()
 const phoneRecoveryForm = reactive({
   phone: '',
-  code: '',
-  newPassword: '',
-  confirmPassword: ''
+  code: ''
 })
 const emailRecoveryForm = reactive({
   email: '',
-  code: '',
-  newPassword: '',
-  confirmPassword: ''
+  code: ''
 })
 const phoneRecoveryCountdown = ref(0)
 const emailRecoveryCountdown = ref(0)
+const emailRecoveryLoading = ref(false)
 const recoveryLoading = ref(false)
 let phoneRecoveryTimer = null
 let emailRecoveryTimer = null
+
+// 密码显示弹窗
+const showPasswordDialog = ref(false)
+const recoveredPassword = ref('')
+
+// 封禁提示相关
+const showBanDialog = ref(false)
+const banInfo = reactive({
+  reason: '',
+  until: null
+})
 
 // 验证规则
 const loginRules = {
@@ -754,6 +963,17 @@ const emailLoginRules = {
   ]
 }
 
+const emailPasswordLoginRules = {
+  email: [
+    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 6, message: '密码长度至少为6位', trigger: 'blur' }
+  ]
+}
+
 const registerRules = {
   phone: [
     { required: true, message: '请输入手机号', trigger: 'blur' },
@@ -790,23 +1010,6 @@ const phoneRecoveryRules = {
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { len: 6, message: '验证码为6位数字', trigger: 'blur' }
-  ],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码长度至少为6位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请确认新密码', trigger: 'blur' },
-    {
-      validator: (rule, value, callback) => {
-        if (value !== phoneRecoveryForm.newPassword) {
-          callback(new Error('两次输入的密码不一致'))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'blur'
-    }
   ]
 }
 
@@ -818,23 +1021,6 @@ const emailRecoveryRules = {
   code: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { len: 6, message: '验证码为6位数字', trigger: 'blur' }
-  ],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码长度至少为6位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请确认新密码', trigger: 'blur' },
-    {
-      validator: (rule, value, callback) => {
-        if (value !== emailRecoveryForm.newPassword) {
-          callback(new Error('两次输入的密码不一致'))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'blur'
-    }
   ]
 }
 
@@ -854,15 +1040,52 @@ const refreshLoginCaptcha = () => {
 const sendRegisterCode = () => {
   registerFormRef.value.validateField('phone', (valid) => {
     if (valid) {
+      // 立即禁用按钮并开始倒计时（防止重复点击）
+      registerCodeDisabled.value = true
+      registerCountdown.value = 240
+      
       axios.post('/api/auth/sendCode', { phone: registerForm.phone })
         .then((res) => {
           if (res.code === '200') {
-            ElMessage.success(`验证码已发送至 ${registerForm.phone}，验证码为：${res.codeValue}`)
+            // 检查是否使用了真实短信
+            const realSms = res.realSms !== false // 如果realSms为undefined或true，表示使用了真实短信
+            
+            if (realSms) {
+              // 使用真实短信
+              ElMessage.success(`验证码已发送至 ${registerForm.phone}`)
+            } else {
+              // 使用系统生成验证码，显示验证码1分钟
+              const codeValue = res.codeValue
+              if (codeValue) {
+                // 显示验证码消息，持续1分钟
+                const codeMessage = ElMessage({
+                  message: `验证码：${codeValue}（1分钟内有效）`,
+                  type: 'info',
+                  duration: 60000, // 60秒 = 1分钟
+                  showClose: true,
+                  dangerouslyUseHTMLString: false
+                })
+                
+                // 1分钟后自动关闭
+                setTimeout(() => {
+                  codeMessage.close()
+                }, 60000)
+              }
+              ElMessage.success('验证码已生成')
+            }
             sentPhone.value = registerForm.phone
             startRegisterCountdown()
+          } else {
+            // 发送失败，重置状态
+            registerCodeDisabled.value = false
+            registerCountdown.value = 240
+            ElMessage.error(res.message || '验证码发送失败')
           }
         })
         .catch(error => {
+          // 发送失败，重置状态
+          registerCodeDisabled.value = false
+          registerCountdown.value = 240
           ElMessage.error(error.response?.data?.message || '验证码发送失败')
         })
     } else {
@@ -873,14 +1096,13 @@ const sendRegisterCode = () => {
 
 // 注册验证码倒计时
 const startRegisterCountdown = () => {
-  registerCodeDisabled.value = true
   const timer = setInterval(() => {
     registerCountdown.value--
     registerCodeButtonText.value = `${registerCountdown.value}秒后重发`
     if (registerCountdown.value <= 0) {
       clearInterval(timer)
       registerCodeButtonText.value = '获取验证码'
-      registerCountdown.value = 120
+      registerCountdown.value = 240
       registerCodeDisabled.value = false
     }
   }, 1000)
@@ -890,6 +1112,18 @@ const startRegisterCountdown = () => {
 const handleLogin = () => {
   loginFormRef.value.validate((valid) => {
     if (valid) {
+      // 检查验证码key是否存在
+      if (!loginCaptchaKey.value) {
+        ElMessage.warning('验证码未初始化，请刷新页面重试')
+        refreshLoginCaptcha()
+        return
+      }
+      // 检查验证码是否输入
+      if (!loginForm.code || loginForm.code.trim() === '') {
+        ElMessage.warning('请输入验证码')
+        return
+      }
+
       loginLoading.value = true
       const params = {
         phone: loginForm.phone,
@@ -908,6 +1142,7 @@ const handleLogin = () => {
           sessionStorage.setItem('userInfo', JSON.stringify(res.data.user))
           sessionStorage.setItem('userId', res.data.user.id)
           userStore.loginSuccess(res.data.token, res.data.user)
+          // 登录成功后立即开始获取位置信息（已在userStore.loginSuccess中调用）
           ElMessage.success(res.message)
           handleClose()
           router.push('/healthKnowledge')
@@ -917,8 +1152,14 @@ const handleLogin = () => {
         }
       }).catch((error) => {
         refreshLoginCaptcha()
-        // axios拦截器已经处理了错误显示，这里只记录日志
-        console.error('登录失败:', error)
+        // 检查是否是封禁错误
+        const isBanError = handleBanError(error)
+        // 如果不是封禁错误，且错误消息还没有被显示（axios拦截器可能已经显示了），则不再重复显示
+        // axios拦截器会自动显示错误消息，这里只需要处理封禁错误
+        if (!isBanError && error.response?.data?.message) {
+          // 错误消息应该已经被axios拦截器显示了，这里不需要再次显示
+          console.error('登录失败:', error)
+        }
       }).finally(() => {
         loginLoading.value = false
       })
@@ -941,26 +1182,70 @@ const sendSmsLoginCode = () => {
     return
   }
 
+  // 防止重复点击
+  if (smsCodeCountdown.value > 0 || smsCodeSending.value) {
+    return
+  }
+
+  // 立即禁用按钮并开始倒计时（防止重复点击）
+  smsCodeSending.value = true
+  smsCodeCountdown.value = 240
+  smsCodeTimer = setInterval(() => {
+    smsCodeCountdown.value--
+    if (smsCodeCountdown.value <= 0) {
+      clearInterval(smsCodeTimer)
+      smsCodeTimer = null
+    }
+  }, 1000)
+
+  // 发送请求
   axios.post('/api/auth/sendCode', {
     phone: smsLoginForm.phone
   }).then((res) => {
+    smsCodeSending.value = false
     if (res.code === '200') {
-      ElMessage.success(`验证码已发送至 ${smsLoginForm.phone}，验证码为：${res.codeValue}`)
-      // 开始倒计时
-      smsCodeCountdown.value = 120
-      smsCodeTimer = setInterval(() => {
-        smsCodeCountdown.value--
-        if (smsCodeCountdown.value <= 0) {
-          clearInterval(smsCodeTimer)
-          smsCodeTimer = null
+      // 检查是否使用了真实短信
+      const realSms = res.realSms !== false // 如果realSms为undefined或true，表示使用了真实短信
+      
+      if (realSms) {
+        // 使用真实短信
+        ElMessage.success('验证码已发送到手机')
+      } else {
+        // 使用系统生成验证码，显示验证码1分钟
+        const codeValue = res.codeValue
+        if (codeValue) {
+          // 显示验证码消息，持续1分钟
+          const codeMessage = ElMessage({
+            message: `验证码：${codeValue}（1分钟内有效）`,
+            type: 'info',
+            duration: 60000, // 60秒 = 1分钟
+            showClose: true,
+            dangerouslyUseHTMLString: false
+          })
+          
+          // 1分钟后自动关闭
+          setTimeout(() => {
+            codeMessage.close()
+          }, 60000)
         }
-      }, 1000)
+        ElMessage.success('验证码已生成')
+      }
+      sentSmsPhone.value = smsLoginForm.phone
     } else {
+      // 发送失败，重置倒计时
+      clearInterval(smsCodeTimer)
+      smsCodeTimer = null
+      smsCodeCountdown.value = 0
       ElMessage.error(res.message || '发送验证码失败')
     }
   }).catch((error) => {
+    smsCodeSending.value = false
+    // 发送失败，重置倒计时
+    clearInterval(smsCodeTimer)
+    smsCodeTimer = null
+    smsCodeCountdown.value = 0
     console.error('发送短信验证码失败:', error)
-    // axios拦截器已处理错误提示
+    ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试')
   })
 }
 
@@ -969,7 +1254,7 @@ const handleSmsLogin = () => {
   smsLoginFormRef.value.validate((valid) => {
     if (valid) {
       loginLoading.value = true
-      axios.post('/api/auth/login-by-sms', {
+      axios.post('/api/auth/login-by-phone', {
         phone: smsLoginForm.phone,
         code: smsLoginForm.code
       }, {
@@ -978,7 +1263,7 @@ const handleSmsLogin = () => {
         if (res.code === '200') {
           // 处理不同的返回结构
           const token = res.data?.token || res.token
-          const user = res.data?.user || res.data?.data?.user || res.user
+          const user = res.data?.user || res.user
           
           if (token && user) {
             sessionStorage.setItem('token', token)
@@ -992,11 +1277,12 @@ const handleSmsLogin = () => {
             ElMessage.error('登录失败：无法获取用户信息')
           }
         } else {
+          // 业务逻辑错误（如验证码错误等）
           ElMessage.error(res.message || '登录失败')
         }
       }).catch((error) => {
-        // axios拦截器已经处理了400错误并显示了ElMessage，这里不需要重复显示
-        console.error('手机号验证码登录失败:', error)
+        // 检查是否是封禁错误
+        handleBanError(error)
       }).finally(() => {
         loginLoading.value = false
       })
@@ -1017,30 +1303,50 @@ const sendEmailLoginCode = () => {
     return
   }
 
+  // 防止重复点击
+  if (emailCodeLoading.value || emailCodeCountdown.value > 0) {
+    return
+  }
+
+  // 立即开始倒计时和禁用按钮（乐观更新）
+  emailCodeLoading.value = true
+  emailCodeCountdown.value = 120
+  emailCodeTimer = setInterval(() => {
+    emailCodeCountdown.value--
+    if (emailCodeCountdown.value <= 0) {
+      clearInterval(emailCodeTimer)
+      emailCodeTimer = null
+    }
+  }, 1000)
+
+  // 发送请求
   axios.post('/api/auth/sendEmailCode', {
     email: emailLoginForm.email
+  }, {
+    timeout: 30000 // 增加超时时间到30秒，因为发送邮件可能需要更长时间
   }).then((res) => {
     if (res.code === '200') {
       ElMessage.success('验证码已发送到您的邮箱，请查收')
-      // 开始倒计时
-      emailCodeCountdown.value = 120
-      emailCodeTimer = setInterval(() => {
-        emailCodeCountdown.value--
-        if (emailCodeCountdown.value <= 0) {
-          clearInterval(emailCodeTimer)
-          emailCodeTimer = null
-        }
-      }, 1000)
     } else {
+      // 发送失败，重置倒计时
+      clearInterval(emailCodeTimer)
+      emailCodeTimer = null
+      emailCodeCountdown.value = 0
       ElMessage.error(res.message || '发送验证码失败')
     }
   }).catch((error) => {
+    // 发送失败，重置倒计时
+    clearInterval(emailCodeTimer)
+    emailCodeTimer = null
+    emailCodeCountdown.value = 0
     console.error('发送邮箱验证码失败:', error)
     ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试')
+  }).finally(() => {
+    emailCodeLoading.value = false
   })
 }
 
-// 邮箱登录
+// 邮箱验证码登录
 const handleEmailLogin = () => {
   emailLoginFormRef.value.validate((valid) => {
     if (valid) {
@@ -1072,9 +1378,49 @@ const handleEmailLogin = () => {
           ElMessage.error(res.message || '登录失败')
         }
       }).catch((error) => {
-        // axios拦截器已经处理了400错误并显示了ElMessage，这里不需要重复显示
-        // 只记录错误日志，不显示提示（避免重复）
-        console.error('邮箱登录失败:', error)
+        // 检查是否是封禁错误
+        handleBanError(error)
+      }).finally(() => {
+        loginLoading.value = false
+      })
+    }
+  })
+}
+
+// 邮箱密码登录
+const handleEmailPasswordLogin = () => {
+  emailPasswordLoginFormRef.value.validate((valid) => {
+    if (valid) {
+      loginLoading.value = true
+      axios.post('/api/auth/login-by-email-password', {
+        email: emailPasswordLoginForm.email,
+        password: emailPasswordLoginForm.password
+      }, {
+        headers: { 'Content-Type': 'application/json' }
+      }).then((res) => {
+        if (res.code === '200') {
+          // 处理不同的返回结构
+          const token = res.data?.token || res.token
+          const user = res.data?.user || res.user
+          
+          if (token && user) {
+            sessionStorage.setItem('token', token)
+            sessionStorage.setItem('userInfo', JSON.stringify(user))
+            sessionStorage.setItem('userId', user.id)
+            userStore.loginSuccess(token, user)
+            ElMessage.success(res.message || '登录成功')
+            handleClose()
+            router.push('/healthKnowledge')
+          } else {
+            ElMessage.error('登录失败：无法获取用户信息')
+          }
+        } else {
+          // 业务逻辑错误（如密码错误等）
+          ElMessage.error(res.message || '登录失败')
+        }
+      }).catch((error) => {
+        // 检查是否是封禁错误
+        handleBanError(error)
       }).finally(() => {
         loginLoading.value = false
       })
@@ -1129,12 +1475,19 @@ const showForgotPasswordDialog = () => {
   // 重置表单
   phoneRecoveryForm.phone = ''
   phoneRecoveryForm.code = ''
-  phoneRecoveryForm.newPassword = ''
-  phoneRecoveryForm.confirmPassword = ''
   emailRecoveryForm.email = ''
   emailRecoveryForm.code = ''
-  emailRecoveryForm.newPassword = ''
-  emailRecoveryForm.confirmPassword = ''
+  // 清理倒计时
+  if (phoneRecoveryTimer) {
+    clearInterval(phoneRecoveryTimer)
+    phoneRecoveryTimer = null
+  }
+  if (emailRecoveryTimer) {
+    clearInterval(emailRecoveryTimer)
+    emailRecoveryTimer = null
+  }
+  phoneRecoveryCountdown.value = 0
+  emailRecoveryCountdown.value = 0
 }
 
 // 发送手机号找回验证码
@@ -1150,24 +1503,63 @@ const sendPhoneRecoveryCode = () => {
     return
   }
 
+  // 防止重复点击
+  if (phoneRecoveryCountdown.value > 0) {
+    return
+  }
+
+  // 开始倒计时
+  phoneRecoveryCountdown.value = 240
+  phoneRecoveryTimer = setInterval(() => {
+    phoneRecoveryCountdown.value--
+    if (phoneRecoveryCountdown.value <= 0) {
+      clearInterval(phoneRecoveryTimer)
+      phoneRecoveryTimer = null
+    }
+  }, 1000)
+
   axios.post('/api/auth/sendCode', {
     phone: phoneRecoveryForm.phone
   }).then((res) => {
     if (res.code === '200') {
-      ElMessage.success(`验证码已发送至 ${phoneRecoveryForm.phone}，验证码为：${res.codeValue}`)
-      // 开始倒计时
-      phoneRecoveryCountdown.value = 120
-      phoneRecoveryTimer = setInterval(() => {
-        phoneRecoveryCountdown.value--
-        if (phoneRecoveryCountdown.value <= 0) {
-          clearInterval(phoneRecoveryTimer)
-          phoneRecoveryTimer = null
+      // 检查是否使用了真实短信
+      const realSms = res.realSms !== false // 如果realSms为undefined或true，表示使用了真实短信
+      
+      if (realSms) {
+        // 使用真实短信
+        ElMessage.success(`验证码已发送至 ${phoneRecoveryForm.phone}`)
+      } else {
+        // 使用系统生成验证码，显示验证码1分钟
+        const codeValue = res.codeValue
+        if (codeValue) {
+          // 显示验证码消息，持续1分钟
+          const codeMessage = ElMessage({
+            message: `验证码：${codeValue}（1分钟内有效）`,
+            type: 'info',
+            duration: 60000, // 60秒 = 1分钟
+            showClose: true,
+            dangerouslyUseHTMLString: false
+          })
+          
+          // 1分钟后自动关闭
+          setTimeout(() => {
+            codeMessage.close()
+          }, 60000)
         }
-      }, 1000)
+        ElMessage.success('验证码已生成')
+      }
     } else {
+      // 发送失败，重置倒计时
+      clearInterval(phoneRecoveryTimer)
+      phoneRecoveryTimer = null
+      phoneRecoveryCountdown.value = 0
       ElMessage.error(res.message || '发送验证码失败')
     }
   }).catch((error) => {
+    // 发送失败，重置倒计时
+    clearInterval(phoneRecoveryTimer)
+    phoneRecoveryTimer = null
+    phoneRecoveryCountdown.value = 0
     console.error('发送短信验证码失败:', error)
     ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试')
   })
@@ -1186,26 +1578,46 @@ const sendEmailRecoveryCode = () => {
     return
   }
 
+  // 防止重复点击
+  if (emailRecoveryLoading.value || emailRecoveryCountdown.value > 0) {
+    return
+  }
+
+  // 立即开始倒计时和禁用按钮（乐观更新）
+  emailRecoveryLoading.value = true
+  emailRecoveryCountdown.value = 120
+  emailRecoveryTimer = setInterval(() => {
+    emailRecoveryCountdown.value--
+    if (emailRecoveryCountdown.value <= 0) {
+      clearInterval(emailRecoveryTimer)
+      emailRecoveryTimer = null
+    }
+  }, 1000)
+
+  // 发送请求
   axios.post('/api/auth/sendEmailCode', {
     email: emailRecoveryForm.email
+  }, {
+    timeout: 30000 // 增加超时时间到30秒，因为发送邮件可能需要更长时间
   }).then((res) => {
     if (res.code === '200') {
       ElMessage.success('验证码已发送到您的邮箱，请查收')
-      // 开始倒计时
-      emailRecoveryCountdown.value = 120
-      emailRecoveryTimer = setInterval(() => {
-        emailRecoveryCountdown.value--
-        if (emailRecoveryCountdown.value <= 0) {
-          clearInterval(emailRecoveryTimer)
-          emailRecoveryTimer = null
-        }
-      }, 1000)
     } else {
+      // 发送失败，重置倒计时
+      clearInterval(emailRecoveryTimer)
+      emailRecoveryTimer = null
+      emailRecoveryCountdown.value = 0
       ElMessage.error(res.message || '发送验证码失败')
     }
   }).catch((error) => {
+    // 发送失败，重置倒计时
+    clearInterval(emailRecoveryTimer)
+    emailRecoveryTimer = null
+    emailRecoveryCountdown.value = 0
     console.error('发送邮箱验证码失败:', error)
     ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试')
+  }).finally(() => {
+    emailRecoveryLoading.value = false
   })
 }
 
@@ -1217,18 +1629,18 @@ const handlePhoneRecovery = () => {
       axios.post('/api/auth/resetPasswordByPhone', {
         phone: phoneRecoveryForm.phone,
         code: phoneRecoveryForm.code,
-        newPassword: phoneRecoveryForm.newPassword
+        source: 'login' // 标识为登录页面调用
       }, {
         headers: { 'Content-Type': 'application/json' }
       }).then((res) => {
-        if (res.code === '200') {
-          ElMessage.success(res.message || '密码重置成功')
+        if (res.code === '200' && res.password) {
+          // 显示密码弹窗
+          recoveredPassword.value = res.password
           forgotPasswordVisible.value = false
+          showPasswordDialog.value = true
           // 清空表单
           phoneRecoveryForm.phone = ''
           phoneRecoveryForm.code = ''
-          phoneRecoveryForm.newPassword = ''
-          phoneRecoveryForm.confirmPassword = ''
         } else {
           ElMessage.error(res.message || '密码重置失败')
         }
@@ -1250,18 +1662,18 @@ const handleEmailRecovery = () => {
       axios.post('/api/auth/resetPasswordByEmail', {
         email: emailRecoveryForm.email,
         code: emailRecoveryForm.code,
-        newPassword: emailRecoveryForm.newPassword
+        source: 'login' // 标识为登录页面调用
       }, {
         headers: { 'Content-Type': 'application/json' }
       }).then((res) => {
-        if (res.code === '200') {
-          ElMessage.success(res.message || '密码重置成功')
+        if (res.code === '200' && res.password) {
+          // 显示密码弹窗
+          recoveredPassword.value = res.password
           forgotPasswordVisible.value = false
+          showPasswordDialog.value = true
           // 清空表单
           emailRecoveryForm.email = ''
           emailRecoveryForm.code = ''
-          emailRecoveryForm.newPassword = ''
-          emailRecoveryForm.confirmPassword = ''
         } else {
           ElMessage.error(res.message || '密码重置失败')
         }
@@ -1272,6 +1684,15 @@ const handleEmailRecovery = () => {
         recoveryLoading.value = false
       })
     }
+  })
+}
+
+// 复制密码
+const copyPassword = () => {
+  navigator.clipboard.writeText(recoveredPassword.value).then(() => {
+    ElMessage.success('密码已复制到剪贴板')
+  }).catch(() => {
+    ElMessage.error('复制失败，请手动复制')
   })
 }
 
@@ -1289,17 +1710,7 @@ const checkFaceRegistrationStatus = async (phone) => {
 
 // 显示人脸识别登录对话框
 const showFaceLoginDialog = async () => {
-  if (loginForm.phone) {
-    const hasFace = await checkFaceRegistrationStatus(loginForm.phone)
-    if (!hasFace) {
-      ElMessage.warning('该手机号尚未注册人脸，请先进行人脸注册')
-      return
-    }
-  } else {
-    ElMessage.warning('请先输入手机号')
-    return
-  }
-
+  // 直接打开人脸识别对话框，不检查手机号
   faceLoginVisible.value = true
   try {
     faceStream.value = await navigator.mediaDevices.getUserMedia({ video: true })
@@ -1356,13 +1767,111 @@ const startFaceLogin = async () => {
         ElMessage.error('登录失败：无法获取用户信息')
       }
     } else {
-      ElMessage.error(response.message || '人脸识别失败')
+      // 识别失败，提示用户未注册人脸
+      ElMessage.warning('你没有注册人脸，也就是没有你的人脸信息')
     }
   } catch (error) {
-    ElMessage.error('人脸识别过程出错')
+    // 识别失败，提示用户未注册人脸
+    const errorMessage = error.response?.data?.message || error.message || ''
+    if (errorMessage.includes('未注册人脸') || errorMessage.includes('未找到匹配')) {
+      ElMessage.warning('你没有注册人脸，也就是没有你的人脸信息')
+    } else {
+      ElMessage.error('人脸识别过程出错')
+    }
   } finally {
     isRecognizing.value = false
   }
+}
+
+// 邮箱自动补全相关
+const commonEmailSuffixes = [
+  '@qq.com',
+  '@163.com',
+  '@126.com',
+  '@gmail.com',
+  '@sina.com',
+  '@sina.cn',
+  '@sohu.com',
+  '@yahoo.com',
+  '@outlook.com',
+  '@hotmail.com',
+  '@foxmail.com',
+  '@139.com',
+  '@yeah.net',
+  '@vip.qq.com',
+  '@vip.163.com'
+]
+
+// 邮箱自动补全查询函数
+const queryEmailSuggestions = (queryString, cb) => {
+  if (!queryString || queryString.includes('@')) {
+    // 如果已经包含@，或者输入为空，不显示建议
+    cb([])
+    return
+  }
+  
+  // 生成建议列表
+  const suggestions = commonEmailSuffixes.map(suffix => ({
+    value: queryString + suffix
+  }))
+  
+  cb(suggestions)
+}
+
+// 处理邮箱选择
+const handleEmailSelect = (item) => {
+  // 选择后自动聚焦到下一个输入框或按钮
+  // 这里可以添加额外的逻辑，比如自动聚焦到验证码输入框
+}
+
+// 封禁相关函数
+// 统一的封禁错误处理函数
+const handleBanError = (error) => {
+  const errorMessage = error?.response?.data?.message || error?.message || ''
+  if (errorMessage.includes('封禁') || errorMessage.includes('被封禁')) {
+    // 解析封禁信息
+    banInfo.reason = extractBanReason(errorMessage)
+    banInfo.until = extractBanUntil(errorMessage)
+    showBanDialog.value = true
+    // 阻止默认错误提示（因为我们已经显示了封禁对话框）
+    return true
+  } else {
+    // 非封禁错误，让axios拦截器处理
+    console.error('登录失败:', error)
+    return false
+  }
+}
+
+const extractBanReason = (message) => {
+  const reasonMatch = message.match(/原因[：:]([^，,]+)/)
+  return reasonMatch ? reasonMatch[1].trim() : ''
+}
+
+const extractBanUntil = (message) => {
+  const untilMatch = message.match(/封禁至[：:]([^，,]+)/)
+  return untilMatch ? untilMatch[1].trim() : null
+}
+
+const formatBanTime = (timeStr) => {
+  if (!timeStr) return ''
+  try {
+    const date = new Date(timeStr)
+    return date.toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  } catch (e) {
+    return timeStr
+  }
+}
+
+const closeBanDialog = () => {
+  showBanDialog.value = false
+  banInfo.reason = ''
+  banInfo.until = null
 }
 
 // 关闭弹窗
@@ -1389,6 +1898,19 @@ watch(() => props.visible, (newVal) => {
       registerForm.confirmPassword = ''
       registerForm.code = ''
       sentPhone.value = ''
+    } else {
+      // 重置登录表单
+      loginForm.phone = ''
+      loginForm.password = ''
+      loginForm.code = ''
+      smsLoginForm.phone = ''
+      smsLoginForm.code = ''
+      sentSmsPhone.value = ''
+      smsCodeSending.value = false
+      emailLoginForm.email = ''
+      emailLoginForm.code = ''
+      emailPasswordLoginForm.email = ''
+      emailPasswordLoginForm.password = ''
     }
   }
 })
@@ -1542,6 +2064,7 @@ $border-color: #d1fae5;
     font-size: 20px;
     color: $text-light;
     transition: all 0.3s ease;
+    flex-shrink: 0;
 
     &:hover {
       color: $primary-color;
@@ -1552,16 +2075,30 @@ $border-color: #d1fae5;
   .title-logo {
     width: 28px;
     height: 28px;
+    flex-shrink: 0;
   }
 
   span {
-    flex: 1;
     color: $primary-color;
     font-size: 20px;
     font-weight: 600;
     letter-spacing: 1px;
+    flex-shrink: 0;
   }
 
+  .info-icon {
+    cursor: pointer;
+    font-size: 18px;
+    color: #f59e0b;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+    margin-left: 4px; // 紧贴文字
+
+    &:hover {
+      color: #d97706;
+      transform: scale(1.1);
+    }
+  }
 }
 
 // 标签切换
@@ -1663,6 +2200,39 @@ $border-color: #d1fae5;
     color: $primary-color;
     font-size: 18px;
     margin-right: 8px;
+  }
+}
+
+// 邮箱自动补全样式
+.email-autocomplete {
+  width: 100%;
+
+  :deep(.el-autocomplete-suggestion) {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+    border: 1px solid $border-color;
+  }
+
+  :deep(.el-autocomplete-suggestion__list) {
+    padding: 4px 0;
+  }
+
+  :deep(.el-autocomplete-suggestion__list li) {
+    padding: 8px 14px;
+    color: $text-dark;
+    font-size: 14px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: rgba(16, 185, 129, 0.1);
+      color: $primary-color;
+    }
+
+    &.highlighted {
+      background: rgba(16, 185, 129, 0.15);
+      color: $primary-color;
+      font-weight: 500;
+    }
   }
 }
 
@@ -1953,6 +2523,79 @@ $border-color: #d1fae5;
   }
 }
 
+// 登录说明对话框样式
+.info-dialog {
+  max-width: 420px;
+  width: 85%;
+}
+
+.info-content {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 8px;
+  margin-bottom: 16px;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: $primary-color;
+    border-radius: 3px;
+  }
+}
+
+.info-section {
+  margin-bottom: 18px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.info-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: $primary-color;
+  margin: 0 0 10px 0;
+
+  .el-icon {
+    font-size: 16px;
+  }
+}
+
+.info-text {
+  font-size: 13px;
+  line-height: 1.7;
+  color: $text-dark;
+  margin: 0;
+  text-align: justify;
+
+  strong {
+    color: $primary-color;
+    font-weight: 600;
+  }
+}
+
+.info-title-icon {
+  font-size: 24px;
+  color: #f59e0b;
+}
+
+.info-dialog-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: 1px solid $border-color;
+
+  .submit-btn {
+    width: 100%;
+  }
+}
+
 // 响应式
 @media (max-width: 768px) {
   .dialog-container {
@@ -1976,6 +2619,415 @@ $border-color: #d1fae5;
     height: 40px;
     font-size: 14px;
   }
+
+  // 动态标题移动端适配
+  .dynamic-title {
+    gap: 8px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+  }
+
+  .dynamic-title .back-icon {
+    font-size: 18px;
+  }
+
+  .dynamic-title .title-logo {
+    width: 24px;
+    height: 24px;
+  }
+
+  .dynamic-title span {
+    font-size: 18px;
+  }
+
+  .dynamic-title .info-icon {
+    font-size: 16px;
+    margin-left: 3px;
+  }
+
+  // 登录说明对话框移动端适配
+  .info-dialog {
+    width: 90%;
+    max-width: 380px;
+    padding: 20px 16px;
+  }
+
+  .info-content {
+    max-height: 50vh;
+    margin-bottom: 16px;
+  }
+
+  .info-section {
+    margin-bottom: 16px;
+  }
+
+  .info-section-title {
+    font-size: 14px;
+    margin-bottom: 8px;
+    gap: 6px;
+
+    .el-icon {
+      font-size: 15px;
+    }
+  }
+
+  .info-text {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .info-title-icon {
+    font-size: 20px;
+  }
+
+  .info-dialog-footer {
+    padding-top: 12px;
+
+    .submit-btn {
+      height: 40px;
+      font-size: 14px;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .dialog-container {
+    width: 92%;
+    max-width: 92%;
+    padding: 20px 16px;
+  }
+
+  // 动态标题小屏移动端适配
+  .dynamic-title {
+    gap: 6px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+  }
+
+  .dynamic-title .back-icon {
+    font-size: 16px;
+  }
+
+  .dynamic-title .title-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .dynamic-title span {
+    font-size: 16px;
+  }
+
+  .dynamic-title .info-icon {
+    font-size: 15px;
+    margin-left: 2px;
+  }
+
+  // 登录说明对话框小屏移动端适配
+  .info-dialog {
+    width: 92%;
+    max-width: 92%;
+    padding: 16px 12px;
+  }
+
+  .info-content {
+    max-height: 45vh;
+    margin-bottom: 12px;
+  }
+
+  .info-section {
+    margin-bottom: 14px;
+  }
+
+  .info-section-title {
+    font-size: 13px;
+    margin-bottom: 6px;
+    gap: 5px;
+
+    .el-icon {
+      font-size: 14px;
+    }
+  }
+
+  .info-text {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .info-title-icon {
+    font-size: 18px;
+  }
+
+  .info-dialog-footer {
+    padding-top: 10px;
+
+    .submit-btn {
+      height: 38px;
+      font-size: 13px;
+    }
+  }
+}
+
+/* 封禁提示弹窗样式 */
+:deep(.ban-dialog) {
+  .el-dialog__header {
+    background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+    padding: 20px 24px;
+    border-bottom: 2px solid #fca5a5;
+  }
+  
+  .el-dialog__title {
+    color: #dc2626;
+    font-weight: 700;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .el-dialog__body {
+    padding: 24px;
+  }
+  
+  .el-dialog__footer {
+    padding: 16px 24px;
+    border-top: 1px solid #f3f4f6;
+  }
+}
+
+.ban-dialog-content {
+  text-align: center;
+}
+
+.ban-icon {
+  font-size: 64px;
+  color: #dc2626;
+  margin-bottom: 20px;
+  animation: shake 0.5s ease-in-out;
+}
+
+.ban-message {
+  text-align: left;
+  color: #374151;
+}
+
+.ban-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #dc2626;
+  margin: 0 0 16px 0;
+  text-align: center;
+}
+
+.ban-reason,
+.ban-time {
+  margin: 12px 0;
+  padding: 12px;
+  background: #fef2f2;
+  border-left: 4px solid #dc2626;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ban-reason strong,
+.ban-time strong {
+  color: #991b1b;
+}
+
+.ban-appeal {
+  margin-top: 20px;
+  padding: 16px;
+  background: #f0fdf4;
+  border-radius: 8px;
+  border: 1px solid #bbf7d0;
+}
+
+.ban-appeal p {
+  margin: 8px 0;
+  font-size: 14px;
+  color: #374151;
+}
+
+.contact-email {
+  margin-top: 12px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 16px !important;
+  font-weight: 600;
+}
+
+.contact-email i {
+  color: #16a34a;
+}
+
+.contact-email a {
+  color: #16a34a;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.contact-email a:hover {
+  color: #059669;
+  text-decoration: underline;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
+// 密码显示弹窗样式
+.password-dialog {
+  width: 400px;
+}
+
+.password-display-container {
+  padding: 20px 0;
+}
+
+.password-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #fff7e6;
+  border-radius: 8px;
+  border-left: 4px solid #faad14;
+  margin-bottom: 20px;
+  color: #faad14;
+  font-size: 13px;
+}
+
+.warning-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.password-display {
+  margin-bottom: 20px;
+}
+
+.password-display label {
+  display: block;
+  font-size: 14px;
+  color: #606266;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.password-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  border: 2px solid #e4e7ed;
+}
+
+.password-text {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 2px;
+  user-select: all;
+}
+
+.copy-btn {
+  flex-shrink: 0;
+  color: $primary-color;
+  padding: 4px 8px;
+}
+
+.password-tips {
+  padding: 12px;
+  background: #f0f9ff;
+  border-radius: 8px;
+  border-left: 4px solid #409EFF;
+}
+
+.password-tips p {
+  margin: 6px 0;
+  font-size: 13px;
+  color: #606266;
+  line-height: 1.6;
+}
+
+// 人脸找回样式
+.face-recovery-container {
+  padding: 20px 0;
+}
+
+.face-recovery-tips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #f0f9ff;
+  border-radius: 8px;
+  border-left: 4px solid #409EFF;
+  margin-bottom: 20px;
+  color: #409EFF;
+  font-size: 13px;
+}
+
+.face-recovery-video-container {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto 20px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid #e4e7ed;
+}
+
+.face-recovery-video {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.face-recovery-canvas {
+  display: none;
+}
+
+// 找回方式切换按钮样式
+.recovery-type-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 4px;
+  background: #f5f7fa;
+  border-radius: 8px;
+}
+
+.recovery-type-btn {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.recovery-type-btn:hover {
+  background: rgba(16, 185, 129, 0.1);
+  color: $primary-color;
+}
+
+.recovery-type-btn.active {
+  background: linear-gradient(135deg, $primary-color 0%, $primary-dark 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 </style>
 

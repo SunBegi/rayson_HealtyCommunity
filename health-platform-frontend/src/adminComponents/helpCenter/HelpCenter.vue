@@ -178,7 +178,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { helpCenterApi } from '@/api/helpCenter.js'
 import FeedbackModal from './FeedbackModal.vue'
 import ArticleModal from './ArticleModal.vue'
 import ArticleListModal from './ArticleListModal.vue'
@@ -197,33 +196,26 @@ const selectedCategoryId = ref(null)
 
 // 页面加载时获取数据
 onMounted(async () => {
-  await loadData()
+  // 帮助中心功能已移除，使用静态数据
+  loadStaticData()
 })
 
-// 加载页面数据
-const loadData = async () => {
-  try {
-    // 并行加载数据
-    const [categoriesRes, pinnedRes, popularRes] = await Promise.all([
-      helpCenterApi.getCategories(),
-      helpCenterApi.getPinnedArticles(),
-      helpCenterApi.getPopularArticles(6)
-    ])
+// 加载静态数据
+const loadStaticData = () => {
+  // 使用静态数据替代API调用
+  categories.value = [
+    { id: 1, name: '账户问题', articleCount: 5 },
+    { id: 2, name: '使用指南', articleCount: 8 },
+    { id: 3, name: '常见问题', articleCount: 12 }
+  ]
+  pinnedArticles.value = []
+  popularArticles.value = []
+}
 
-    if (categoriesRes.success) {
-      categories.value = categoriesRes.data
-    }
-    
-    if (pinnedRes.success) {
-      pinnedArticles.value = pinnedRes.data
-    }
-    
-    if (popularRes.success) {
-      popularArticles.value = popularRes.data
-    }
-  } catch (error) {
-    console.error('加载帮助中心数据失败:', error)
-  }
+// 加载页面数据（已废弃）
+const loadData = async () => {
+  // 帮助中心功能已移除，使用静态数据
+  loadStaticData()
 }
 
 // 搜索文章

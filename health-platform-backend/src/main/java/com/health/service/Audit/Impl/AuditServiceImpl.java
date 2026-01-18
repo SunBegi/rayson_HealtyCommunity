@@ -285,6 +285,11 @@ public class AuditServiceImpl implements AuditService {
      * 更新评论状态（AI审核专用）
      */
     private void updateCommentStatus(ArticleComment comment, CommentAuditStatus status, String reason) {
+        // 记录之前的状态，用于判断是否需要恢复计数
+        CommentAuditStatus previousStatus = comment.getAuditStatus();
+        boolean wasRejected = CommentAuditStatus.REJECTED.equals(previousStatus);
+        boolean wasDeleted = Boolean.TRUE.equals(comment.getDeleted());
+        
         comment.setAuditStatus(status);
         comment.setAuditReason(reason);
         comment.setAuditTime(LocalDateTime.now());
@@ -296,8 +301,8 @@ public class AuditServiceImpl implements AuditService {
             comment.setDeleted(true);
             commentRepository.save(comment);
             
-            // 如果是根评论，减少文章评论计数
-            if (comment.getParentComment() == null) {
+            // 如果是根评论，减少文章评论计数（只有在之前没有被拒绝过的情况下才减少）
+            if (comment.getParentComment() == null && !wasRejected) {
                 Articles article = comment.getArticle();
                 article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
                 articleRepository.save(article);
@@ -305,6 +310,23 @@ public class AuditServiceImpl implements AuditService {
             }
             
             log.info("评论被拒绝并删除: ID={}", comment.getId());
+        } else if (CommentAuditStatus.APPROVED.equals(status)) {
+            // AI审核通过：如果之前被拒绝过，需要恢复计数和删除标记
+            if (wasRejected || wasDeleted) {
+                comment.setDeleted(false);
+                commentRepository.save(comment);
+                
+                // 如果是根评论，且之前被拒绝过，需要恢复计数
+                if (comment.getParentComment() == null && wasRejected) {
+                    Articles article = comment.getArticle();
+                    article.setCommentCount(article.getCommentCount() + 1);
+                    articleRepository.save(article);
+                    log.info("AI审核通过评论（从拒绝状态恢复），文章{}评论计数增加1，当前计数: {}", article.getId(), article.getCommentCount());
+                }
+            } else {
+                commentRepository.save(comment);
+            }
+            log.info("AI审核通过评论: ID={}, 状态={}", comment.getId(), status);
         } else {
             commentRepository.save(comment);
             log.info("评论状态更新: ID={}, 状态={}", comment.getId(), status);
@@ -315,6 +337,11 @@ public class AuditServiceImpl implements AuditService {
      * 更新评论状态（人工审核专用）
      */
     private void updateCommentStatusManual(ArticleComment comment, CommentAuditStatus status, String reason, Long auditorId) {
+        // 记录之前的状态，用于判断是否需要恢复计数
+        CommentAuditStatus previousStatus = comment.getAuditStatus();
+        boolean wasRejected = CommentAuditStatus.REJECTED.equals(previousStatus);
+        boolean wasDeleted = Boolean.TRUE.equals(comment.getDeleted());
+        
         comment.setAuditStatus(status);
         comment.setAuditReason(reason);
         comment.setAuditTime(LocalDateTime.now());
@@ -327,8 +354,8 @@ public class AuditServiceImpl implements AuditService {
             comment.setDeleted(true);
             commentRepository.save(comment);
             
-            // 如果是根评论，减少文章评论计数
-            if (comment.getParentComment() == null) {
+            // 如果是根评论，减少文章评论计数（只有在之前没有被拒绝过的情况下才减少）
+            if (comment.getParentComment() == null && !wasRejected) {
                 Articles article = comment.getArticle();
                 article.setCommentCount(Math.max(0, article.getCommentCount() - 1));
                 articleRepository.save(article);
@@ -336,6 +363,23 @@ public class AuditServiceImpl implements AuditService {
             }
             
             log.info("人工审核拒绝并删除评论: ID={}", comment.getId());
+        } else if (CommentAuditStatus.APPROVED.equals(status)) {
+            // 审核通过：如果之前被拒绝过，需要恢复计数和删除标记
+            if (wasRejected || wasDeleted) {
+                comment.setDeleted(false);
+                commentRepository.save(comment);
+                
+                // 如果是根评论，且之前被拒绝过，需要恢复计数
+                if (comment.getParentComment() == null && wasRejected) {
+                    Articles article = comment.getArticle();
+                    article.setCommentCount(article.getCommentCount() + 1);
+                    articleRepository.save(article);
+                    log.info("人工审核通过评论（从拒绝状态恢复），文章{}评论计数增加1，当前计数: {}", article.getId(), article.getCommentCount());
+                }
+            } else {
+                commentRepository.save(comment);
+            }
+            log.info("人工审核通过评论: ID={}, 状态={}", comment.getId(), status);
         } else {
             commentRepository.save(comment);
             log.info("人工审核更新评论状态: ID={}, 状态={}", comment.getId(), status);
@@ -466,7 +510,7 @@ public class AuditServiceImpl implements AuditService {
             // 查询所有评论的总数进行对比
             Long totalComments = commentRepository.count();
 
-            log.info("=== 审核状态统计详情 ===");
+          /*  log.info("=== 审核状态统计详情 ===");
             log.info("评论总数: {}", totalComments);
             log.info("APPROVED(已通过): {}", totalApproved);
             log.info("REJECTED(已拒绝): {}", totalRejected);
@@ -476,7 +520,7 @@ public class AuditServiceImpl implements AuditService {
             log.info("总审核数(通过+拒绝): {}", totalAudited);
             log.info("状态分布验证: {} + {} + {} + {} + {} = {}",
                     totalApproved, totalRejected, totalPending, totalPendingHuman, totalFailed,
-                    totalApproved + totalRejected + totalPending + totalPendingHuman + totalFailed);
+                    totalApproved + totalRejected + totalPending + totalPendingHuman + totalFailed);*/
 
             // 设置总体统计数据
             statistics.setTotalApproved(totalApproved);
@@ -560,6 +604,17 @@ public class AuditServiceImpl implements AuditService {
         dto.setAuditReason(comment.getAuditReason());
         dto.setAuditTime(comment.getAuditTime());
         dto.setIsAiAudit(comment.getIsAiAudit());
+        
+        // 映射图片字段，确保即使为null也设置
+        String images = comment.getImages();
+        dto.setImages(images); // 映射图片字段
+        
+        // 调试日志：记录评论内容和图片信息
+        log.debug("转换评论DTO - ID: {}, Content长度: {}, Images: {}", 
+                comment.getId(), 
+                comment.getContent() != null ? comment.getContent().length() : 0,
+                images != null ? images : "null");
+        
         return dto;
     }
 }

@@ -3,7 +3,13 @@
     <div v-if="!disableAvatarClick && isLoggedIn" style="padding-bottom: 20px">
       <AddArticles />
     </div>
-    <div v-for="(article, articleIndex) in safeArticles" :key="article.articleId" class="article-item" :data-id="article.articleId">
+    <div v-for="(article, articleIndex) in safeArticles" :key="article.articleId" class="article-item" :data-id="article.articleId" :class="{ 'is-loading': article._isLoading }">
+      <!-- 缓冲进度条 -->
+      <div v-if="article._isLoading" class="buffer-progress-bar">
+        <div class="progress-fill" :style="{ width: (article._bufferProgress || 0) + '%' }"></div>
+        <div class="progress-text">正在同步文章数据... {{ Math.round(article._bufferProgress || 0) }}%</div>
+      </div>
+      
       <!-- 作者信息区域 -->
       <div class="article-meta"
            @click="!disableAvatarClick && viewAuthor(article.author.id)"
@@ -11,7 +17,7 @@
            @mouseleave="hoverAuthor = false"
            :class="{ 'author-hover': hoverAuthor }"
            :title="!disableAvatarClick ? '点击进入主页' : ''">
-        <img :src="article.author.avatar"
+        <img :src="article.author?.avatar || DEFAULT_AVATAR"
              class="author-avatar"
              :class="{ 'avatar-hover': hoverAuthor }">
         <div class="author-info">
@@ -43,14 +49,13 @@
       </h3>
 
       <!-- 文章内容 -->
-      <div class="article-content">
+      <div class="article-content" v-if="article.content">
         <div
             ref="contentEl"
             class="content-preview"
             :class="{ truncated: isTruncated }"
-        >
-          {{ article.content }}
-        </div>
+            v-html="article.content"
+        ></div>
       </div>
 
       <!-- 媒体展示区域 -->
@@ -69,7 +74,7 @@
         >
           <img
               v-if="item.type === 'IMAGE'"
-              :src="item.url"
+              :src="getFileUrl(item.url)"
               :alt="`文章图片-${index + 1}`"
               loading="lazy"
               @error="handleImageError($event, articleIndex, index)"
@@ -79,9 +84,9 @@
           <video
               v-else-if="item.type === 'VIDEO'"
               controls
-              :poster="item.poster"
+              :poster="item.poster ? getFileUrl(item.poster) : undefined"
           >
-            <source :src="item.url" type="video/mp4">
+            <source :src="getFileUrl(item.url)" type="video/mp4">
           </video>
         </div>
       </div>
@@ -101,7 +106,7 @@
                 @click="selectThumbnail(articleIndex, index)"
             >
               <img
-                  :src="item.url"
+                  :src="getFileUrl(item.url)"
                   alt="缩略图"
                   :class="{ 'active': expandedIndex === (currentPage * thumbnailsPerPage + index) }"
               />
@@ -258,8 +263,8 @@
           >
             <div class="media-preview" >
               <div v-for="(file, index) in editFormData.mediaFileList" :key="index" class="preview-item">
-                <img v-if="file.type === 'IMAGE'" :src="file.url" alt="预览图" class="preview-image" style="background-color: #1a1c23">
-                <video v-else-if="file.type === 'VIDEO'" :src="file.url" controls style="width: 100px" />
+                <img v-if="file.type === 'IMAGE'" :src="getFileUrl(file.url)" alt="预览图" class="preview-image" style="background-color: #1a1c23">
+                <video v-else-if="file.type === 'VIDEO'" :src="getFileUrl(file.url)" controls style="width: 100px" />
               </div>
             </div>
             <i class="el-icon-plus" style="opacity: 0.5; pointer-events: none;"></i>
@@ -278,9 +283,9 @@
     </Teleport>
 
     <!-- 全局错误提示 -->
-    <div v-if="errorMessage" class="error-message">
+<!--    <div v-if="errorMessage" class="error-message">
       {{ errorMessage }}
-    </div>
+    </div>-->
   </div>
 </template>
 
@@ -288,7 +293,7 @@
 import { computed, ref, reactive, onMounted, onBeforeUnmount, watch, Teleport } from 'vue'
 import { formatDate } from '@/utils/date'
 import { ArrowLeft, ArrowRight, View, Comment, Edit, Delete, Star } from '@element-plus/icons-vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import AddArticles from "@/components/AddArticles.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
@@ -305,25 +310,23 @@ import comment_empty from '@/assets/picture/icon/comment_empty.png'
 import wsManager from '@/utils/websocket.js';
 import CommentSection from '@/components/CommentSection.vue'
 import { getUploadUrl, getFileUrl } from '@/utils/filePath';
+import { useUserStore } from '@/stores/userStore';
 
 // 路由相关
 const router = useRouter()
-const route = useRoute()
 
 // 状态管理
 const articleList = ref([]);
 const hoverAuthor = ref(false)
 const hoverTitle = ref(false)
-const isLoggedIn = ref(false)
+const userStore = useUserStore();
+const isLoggedIn = computed(() => !!userStore.token);
+const currentUserInfo = computed(() => userStore.userInfo || {});
 // 判断当前用户是否是文章作者
 const isArticleAuthor = (article) => {
   if (!isLoggedIn.value) return false;
-  
-  // 获取当前用户信息
-  const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}');
-  const currentUserId = userInfo.id;
-  
-  // 比较文章作者ID和当前用户ID
+
+  const currentUserId = currentUserInfo.value?.id;
   return currentUserId && article.author && currentUserId === article.author.id;
 }
 const loading = ref(false)
@@ -337,8 +340,8 @@ const expandedArticleIndex = ref(null)
 const currentPage = ref(0)
 const thumbnailsPerPage = 8
 
-// 默认配置常量（使用统一的文件路径处理）
-const DEFAULT_AVATAR = getUploadUrl('/Sun_Hrs.jpg');
+// 默认配置常量
+const DEFAULT_AVATAR = '/default-avatar.jpg';
 const DEFAULT_NICKNAME = '匿名用户'
 
 // 预设可用标签
@@ -398,8 +401,18 @@ const editRules = reactive({
 // 处理作者信息
 const viewAuthor = (authorId) => {
   console.log("传过来的authorId:" + authorId)
+  
+  // 保存当前滚动位置（从社区页面进入作者页）
+  const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+  console.log('从文章列表跳转到作者主页前保存滚动位置:', currentScrollPosition);
+  console.log('当前页面高度:', document.documentElement.scrollHeight);
+  console.log('当前窗口高度:', window.innerHeight);
+  sessionStorage.setItem('communityScrollPositionFromAuthor', currentScrollPosition.toString());
+  console.log('已保存到 sessionStorage，键: communityScrollPositionFromAuthor，值:', currentScrollPosition);
+  
   router.push({
     name: 'Author',
+    query: { from: 'articleList' },
     params: { id: authorId }
   })
 }
@@ -415,14 +428,27 @@ const goToArticleDetail = (articleId) => {
   router.push(`/article/${articleId}`);
 }
 
-// 验证URL有效性
+// 验证URL有效性（支持完整URL和相对路径）
 const isValidUrl = (url) => {
-  try {
-    new URL(url)
-    return true
-  } catch (e) {
-    return false
+  if (!url || !url.trim()) return false;
+  
+  // 如果是完整URL（http://或https://开头），使用URL构造函数验证
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    try {
+      new URL(url);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
+  
+  // 如果是相对路径（以/开头），认为是有效的
+  if (url.startsWith('/')) {
+    return true;
+  }
+  
+  // 其他情况认为无效
+  return false;
 }
 const hashCode = (str) => {
   let hash = 0;
@@ -439,19 +465,44 @@ const hashCode = (str) => {
 const safeArticles = computed(() => {
   return props.articles.map(article => {
     const articleId = article.id || article.articleId;
-    console.log('[ArticleList] 处理文章:', {
-      id: article.id,
-      articleId: article.articleId,
-      unifiedId: articleId
-    });
+    // 移除频繁的日志输出，减少性能影响
+    // 只在开发环境且文章数量少时输出
+    if (process.env.NODE_ENV === 'development' && props.articles.length <= 3) {
+      console.log('[ArticleList] 处理文章:', {
+        id: article.id,
+        articleId: article.articleId,
+        unifiedId: articleId
+      });
+    }
 
-    const author = article.author ? {
-      id: article.author.id,
-      nickname: article.author.nickname || DEFAULT_NICKNAME,
-      avatar: article.author.avatar ? getFileUrl(article.author.avatar) : DEFAULT_AVATAR
-    } : {
-      nickname: '未知作者',
+    // 处理作者信息，确保始终有有效的作者信息
+    let author = {
+      id: null,
+      nickname: DEFAULT_NICKNAME,
       avatar: DEFAULT_AVATAR
+    }
+    
+    if (article.author) {
+      // 如果 article.author 存在，使用它
+      author = {
+        id: article.author.id || null,
+        nickname: article.author.nickname || DEFAULT_NICKNAME,
+        avatar: article.author.avatar ? getFileUrl(article.author.avatar) : DEFAULT_AVATAR
+      }
+    } else {
+      // 如果 article.author 不存在，尝试从当前用户信息中获取（仅当是当前用户发布的文章时）
+      try {
+        const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+        if (userInfo.id && userInfo.nickname) {
+          author = {
+            id: userInfo.id,
+            nickname: userInfo.nickname,
+            avatar: userInfo.avatar ? getFileUrl(userInfo.avatar) : DEFAULT_AVATAR
+          }
+        }
+      } catch (error) {
+        console.error('获取用户信息失败:', error)
+      }
     }
 
     if (!author.avatar?.trim() || !isValidUrl(author.avatar)) {
@@ -496,7 +547,7 @@ const safeArticles = computed(() => {
       content: article.content || '无内容',
       createdAt: article.createdAt ? formatDate(article.createdAt) : '未知时间',
       updatedAt: article.updatedAt ? formatDate(article.updatedAt) : '',
-      authorId: article.author.id,
+      authorId: author.id || null, // 修复：使用 author.id，如果 author 不存在则为 null
       author,
       tags,
       media: media.slice(0, 9),
@@ -549,17 +600,6 @@ const navigateToImage = (articleIndex, targetIndex) => {
   expandedIndex.value = targetIndex
   currentPage.value = Math.floor(targetIndex / thumbnailsPerPage)
 }
-
-// 检查登录状态
-const checkLoginStatus = () => {
-  const token = sessionStorage.getItem('token')
-  isLoggedIn.value = token ? true : false
-  // 同步更新 wsManager 的 token
-  if (token && wsManager) {
-    wsManager.token = token
-  }
-}
-
 
 // 处理文章编辑
 const handleEdit = (article) => {
@@ -699,39 +739,18 @@ const handleArticleStateUpdate = (data) => {
   console.log('[ArticleList] 收到文章状态更新:', data);
   const { articleId, count, eventType, isActive } = data;
 
-  const articleIndex = props.articles.findIndex(article => {
-    const currentId = article.id || article.articleId;
-    return currentId === articleId;
+  // 通过emitter通知父组件更新文章状态，而不是直接修改props
+  emitter.emit('article-state-update', {
+    articleId,
+    count,
+    eventType,
+    isActive,
+    data
   });
 
-  if (articleIndex !== -1) {
-    const article = props.articles[articleIndex];
-    if(data.eventType === 'LIKE'){
-      article.likeCount = count;
-      article.isLiked = isActive;
-    }else if (data.eventType === 'COMMENT') {
-      const articleIndex = props.articles.findIndex(
-          article => article.articleId === data.articleId
-      );
-
-      if (articleIndex !== -1) {
-        props.articles[articleIndex].commentCount = data.count;
-        if (data.comment) {
-          newComments.value[data.articleId] = data.comment;
-        }
-      }
-    }else if(data.eventType === 'COLLECT'){
-      article.collection = count;
-      article.isCollected = isActive;
-    }
-
-    const updatedArticles = [...props.articles];
-    updatedArticles[articleIndex] = article;
-    props.articles = updatedArticles;
-
-    console.log('[ArticleList] 文章状态已更新:', article);
-  } else {
-    console.warn('[ArticleList] 未找到要更新的文章:', articleId);
+  // 如果是评论，显示新评论提示
+  if (eventType === 'COMMENT' && data.comment) {
+    newComments.value[articleId] = data.comment;
   }
 };
 
@@ -751,7 +770,7 @@ const handleCoverUpload = () => {
 }
 
 // 媒体文件处理
-const uploadUrl = 'https://example.com/upload'
+const uploadUrl = getUploadUrl()
 const handleBeforeUpload = (file) => {
   const isImage = file.type.startsWith('image/')
   const isVideo = file.type.startsWith('video/')
@@ -831,8 +850,8 @@ const handleDialogClose = () => {
   }
 }
 
-// 监听路由变化，确保登录状态及时更新
-let stopRouteWatcher = null;
+// 监听登录态变化，确保交互及时更新
+let stopTokenWatcher = null;
 
 onMounted(() => {
   console.log('[ArticleList] 组件挂载');
@@ -843,29 +862,44 @@ onMounted(() => {
   wsManager.on('articleStateUpdate', handleArticleStateUpdate);
 
   window.addEventListener('keydown', handleKeyDown);
-  checkLoginStatus();
-  
-  // 监听路由变化，确保登录状态及时更新
-  stopRouteWatcher = watch(() => route.path, () => {
-    checkLoginStatus();
-  });
+  if (userStore.token && wsManager) {
+    wsManager.token = userStore.token;
+  }
+
+  stopTokenWatcher = watch(
+    () => userStore.token,
+    (token) => {
+      if (wsManager) {
+        wsManager.token = token || null;
+      }
+    }
+  );
 });
 
-// 监听文章数据变化
+// 监听文章数据变化（添加防抖，避免频繁触发）
+let watchTimer = null
 watch(() => props.articles, (newArticles) => {
-  console.log('[ArticleList] 文章数据变化:', newArticles);
-  expandedIndex.value = -1;
-  expandedArticleIndex.value = null;
-  currentPage.value = 0;
+  // 清除之前的定时器
+  if (watchTimer) {
+    clearTimeout(watchTimer)
+  }
+  
+  // 防抖：只在数据稳定后处理
+  watchTimer = setTimeout(() => {
+    console.log('[ArticleList] 文章数据变化（防抖后）:', newArticles.length, '篇文章');
+    expandedIndex.value = -1;
+    expandedArticleIndex.value = null;
+    currentPage.value = 0;
+  }, 100); // 100ms防抖
 }, { deep: true });
 
 onBeforeUnmount(() => {
   console.log('[ArticleList] 组件卸载，移除事件监听');
   window.removeEventListener('keydown', handleKeyDown);
   wsManager.off('articleStateUpdate');
-  // 停止路由监听
-  if (stopRouteWatcher) {
-    stopRouteWatcher();
+  if (stopTokenWatcher) {
+    stopTokenWatcher();
+    stopTokenWatcher = null;
   }
 })
 
@@ -880,8 +914,7 @@ const handleLike = async (article) => {
     }
   });
 
-  // 检查登录状态，直接从 sessionStorage 获取最新的 token
-  const token = sessionStorage.getItem('token')
+  const token = userStore.token || sessionStorage.getItem('token')
   if (!token) {
     console.log('[ArticleList] 用户未登录，无法点赞');
     ElMessage.warning('请先登录');
@@ -900,10 +933,7 @@ const handleLike = async (article) => {
     console.error('[ArticleList] 点赞操作失败:', error);
     if (error.response?.status === 401 || error.response?.data?.code === '401') {
       ElMessage.warning('登录已过期，请重新登录');
-      // 清除过期的 token
-      sessionStorage.removeItem('token')
-      sessionStorage.removeItem('userInfo')
-      isLoggedIn.value = false
+      userStore.clearUserInfo();
     } else {
       ElMessage.error('操作失败，请重试');
     }
@@ -921,8 +951,7 @@ const handleCollect = async (article) => {
     }
   });
 
-  // 检查登录状态，直接从 sessionStorage 获取最新的 token
-  const token = sessionStorage.getItem('token')
+  const token = userStore.token || sessionStorage.getItem('token')
   if (!token) {
     console.log('[ArticleList] 用户未登录，无法收藏');
     ElMessage.warning('请先登录');
@@ -941,10 +970,7 @@ const handleCollect = async (article) => {
     console.error('[ArticleList] 收藏操作失败:', error);
     if (error.response?.status === 401 || error.response?.data?.code === '401') {
       ElMessage.warning('登录已过期，请重新登录');
-      // 清除过期的 token
-      sessionStorage.removeItem('token')
-      sessionStorage.removeItem('userInfo')
-      isLoggedIn.value = false
+      userStore.clearUserInfo();
     } else {
       ElMessage.error('操作失败，请重试');
     }

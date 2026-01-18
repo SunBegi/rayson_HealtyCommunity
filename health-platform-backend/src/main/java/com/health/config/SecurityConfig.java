@@ -1,6 +1,7 @@
 package com.health.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -19,6 +20,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * @Author: 黄日盛
@@ -32,6 +34,10 @@ import java.util.Arrays;
 public class SecurityConfig {
     @Autowired
     private JwtAuthenticationFilter jwtAuthFilter;
+
+    // 从配置文件读取CORS允许的源地址（如果配置不存在，使用默认值）
+    @Value("${cors.allowed-origins:http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn}")
+    private String allowedOriginsString;
 
     /**
      * 配置Spring Security的安全过滤链
@@ -70,9 +76,12 @@ public class SecurityConfig {
                                 "/api/article/getAllArticles",  // 获取文章列表（公共接口，必须放在前面）
                                 "/api/article/getAuthorArticles", // 获取作者文章（公共接口）
                                 "/api/article/**",      // 其他文章查询类接口
+                                "/api/user/top-bloggers", // 获取优质博主（公共接口）
+                                "/api/user/*",          // 根据ID获取用户信息（公共接口，用于作者主页，已移除敏感信息）
                                 "/api/upload",          // 上传入口
                                 "/files/**",            // 文件访问
                                 "/upload/**",           // 上传目录
+                                "/logo.png",            // 系统logo
                                 "/v3/api-docs/swagger-config",
                                 "/v3/api-docs",
                                 "/swagger-ui/**",       // 放行OpenAPI JSON
@@ -89,6 +98,8 @@ public class SecurityConfig {
                                 "/api/food/generate-meal-plan",
                                 "/api/ai/hotQuestions",
                                 "/api/ai/chat",
+                                "/api/ai/image/**",
+                                "/api/ai/video/**",
                                 "/api/face/login",
                                 "/api/face/**",
                                 "/api/face/register",
@@ -98,6 +109,9 @@ public class SecurityConfig {
                                 "/api/admin/article/**",
                                 "/api/feedback/list",   // 获取反馈列表（公共）
                                 "/api/feedback/stats",  // 获取反馈统计（公共）
+                                "/api/system-config/maintenance",  // 获取维护模式状态（公共）
+                                "/api/system-config/system-name",  // 获取系统名称（公共）
+                                "/api/system-config/system-logo",  // 获取系统Logo（公共）
                                 "/error"                // 错误页面
                         ).permitAll()
 
@@ -149,17 +163,37 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173")); // 前端地址
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // 从配置文件读取允许的源地址（支持逗号分隔的字符串或列表格式）
+        if (allowedOriginsString != null && !allowedOriginsString.isEmpty()) {
+            // 如果是逗号分隔的字符串，分割成列表
+            List<String> origins = Arrays.asList(allowedOriginsString.split(",\\s*"));
+            configuration.setAllowedOrigins(origins);
+        } else {
+            // 如果配置不存在，使用默认值
+            configuration.setAllowedOrigins(Arrays.asList(
+                    "http://localhost:5173",
+                    "http://180.76.135.54",
+                    "http://180.76.135.54:80",
+                    "http://180.76.135.54:8080"
+            ));
+        }
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList(
                 "Authorization",
                 "Content-Type",
                 "X-Requested-With",
                 "Accept",
-                "Origin"
+                "Origin",
+                "Access-Control-Request-Method",
+                "Access-Control-Request-Headers"
         ));
         configuration.setAllowCredentials(true);
-        configuration.setExposedHeaders(Arrays.asList("Authorization", "content-type"));
+        configuration.setExposedHeaders(Arrays.asList(
+                "Authorization", 
+                "content-type",
+                "Content-Length",
+                "Content-Type"
+        ));
 
         configuration.setMaxAge(3600L);
 

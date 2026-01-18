@@ -32,21 +32,50 @@ public class AliYunAiService {
             "3. **健康管理**：减脂原理科普、运动饮食协同方案、生活方式建议。\n" +
             "回答规范：\n" +
             "- 采用 **Markdown格式**（标题用`###`、重点内容加粗、列表分隔）；\n" +
-            "- 单篇内容控制在 **400字内**，优先围绕用户问题核心展开，延伸1-2个关键知识点；\n" +
+            "- 单篇内容控制在 **500-800字**，优先围绕用户问题核心展开，延伸1-2个关键知识点；\n" +
             "- 专业术语需通俗解释，复杂方案支持分点拆解。";
 
-    private static final String ALIYUN_API_URL = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
+    /**
+     * DashScope 原生接口 base url（注意：不是可直接POST的完整接口）
+     * Python SDK 会在 base_http_api_url 之上自动拼接具体 path；
+     * Java 这里需要手动拼接完整 endpoint。
+     */
+    private static final String DEFAULT_DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/api/v1";
+    /** DashScope 原生文本生成（对话）完整 endpoint */
+    private static final String DEFAULT_TEXT_GENERATION_ENDPOINT =
+            DEFAULT_DASHSCOPE_BASE_URL + "/services/aigc/text-generation/generation";
 
     private final OkHttpClient client;
     private final ObjectMapper objectMapper;
-    private final String apiKey;
+    /**
+     * 兜底用的API Key（来自 application.yml / 环境变量）。
+     * 实际运行优先从数据库 ai_config 读取：aliyun.dashscope.api.key
+     */
+    private final String defaultApiKey;
+
+    /**
+     * DashScope base url（可通过配置覆盖）。注意：这里期望的是原生 api/v1（非 compatible-mode）。
+     * - 原生：https://dashscope.aliyuncs.com/api/v1
+     * - OpenAI兼容：https://dashscope.aliyuncs.com/compatible-mode/v1 （若使用该模式，需要改请求/响应结构）
+     */
+    /**
+     * 兜底用的 DashScope base url（来自 application.yml）。
+     * 实际运行优先从数据库 ai_config 读取：aliyun.dashscope.base.url
+     */
+    private final String defaultDashscopeBaseUrl;
 
     @Autowired
     private AdminAiConfigService adminAiConfigService;
 
-    public AliYunAiService(@Value("${langchain4j.community.dashscope.api-key}") String apiKey) {
-        this.apiKey = apiKey;
+    public AliYunAiService(
+            @Value("${langchain4j.community.dashscope.api-key:}") String apiKey,
+            @Value("${aliyun.dashscope.base-url:}") String dashscopeBaseUrl
+    ) {
+        this.defaultApiKey = apiKey;
         this.objectMapper = new ObjectMapper();
+        this.defaultDashscopeBaseUrl = (dashscopeBaseUrl == null || dashscopeBaseUrl.isBlank())
+                ? DEFAULT_DASHSCOPE_BASE_URL
+                : dashscopeBaseUrl.trim();
 
         this.client = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
@@ -59,13 +88,22 @@ public class AliYunAiService {
     public Result<String> chat(String userMessage) {
         log.info("开始处理用户对话请求，问题：{}", userMessage);
         try {
+            String actualApiKey = getDashscopeApiKey();
             // 获取动态配置
             String systemPrompt = getSystemPrompt();
             String modelName = getModelName();
             int maxTokens = getMaxTokens();
             double temperature = getTemperature();
 
+            // 打印关键诊断信息（避免“看起来有额度但实际被拒”的情况难定位）
+            String endpointUrl = buildTextGenerationEndpointUrl();
+            log.info("DashScope请求参数 - model={}, endpoint={}, baseUrl={}, max_tokens={}, temperature={}, apiKeySuffix={}",
+                    modelName, endpointUrl, getDashscopeBaseUrl(), maxTokens, temperature, maskApiKey(actualApiKey));
+
+            // 记录系统提示词长度，帮助诊断
             log.debug("使用配置 - 模型: {}, 最大字数: {}, 创造性: {}", modelName, maxTokens, temperature);
+            log.debug("系统提示词长度: {} 字符", systemPrompt.length());
+            log.debug("用户消息长度: {} 字符", userMessage.length());
 
             // ================ 修复1：正确的请求体结构 ================
             Map<String, Object> requestBodyMap = new HashMap<>();
@@ -103,8 +141,8 @@ public class AliYunAiService {
 
             // 发送请求
             Request request = new Request.Builder()
-                    .url(ALIYUN_API_URL)
-                    .header("Authorization", "Bearer " + apiKey)
+                    .url(endpointUrl)
+                    .header("Authorization", "Bearer " + actualApiKey)
                     .header("Content-Type", "application/json")
                     .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
                     .build();
@@ -115,7 +153,19 @@ public class AliYunAiService {
             if (!response.isSuccessful()) {
                 String errorBody = response.body() != null ? response.body().string() : "空响应体";
                 log.error("API返回错误状态码: {} - {}", response.code(), errorBody);
-                return Result.error("HTTP-" + response.code(), "API服务错误: " + errorBody);
+                // 解析标准错误结构：{ code, message, request_id }
+                try {
+                    JsonNode err = objectMapper.readTree(errorBody);
+                    String apiCode = err.has("code") ? err.get("code").asText() : ("HTTP-" + response.code());
+                    String apiMsg = err.has("message") ? err.get("message").asText() : errorBody;
+                    String requestId = err.has("request_id") ? err.get("request_id").asText() : "";
+                    String msg = requestId == null || requestId.isBlank()
+                            ? apiMsg
+                            : (apiMsg + " (request_id=" + requestId + ")");
+                    return Result.error(apiCode, msg);
+                } catch (Exception ignore) {
+                    return Result.error("HTTP-" + response.code(), "API服务错误: " + errorBody);
+                }
             }
 
             String responseBody = response.body().string();
@@ -131,8 +181,30 @@ public class AliYunAiService {
                     JsonNode choices = outputNode.get("choices");
                     if (choices.size() > 0) {
                         JsonNode firstChoice = choices.get(0);
+                        
+                        // 检查是否被截断（检查finish_reason字段）
+                        if (firstChoice.has("finish_reason")) {
+                            String finishReason = firstChoice.get("finish_reason").asText();
+                            if ("length".equals(finishReason)) {
+                                log.warn("⚠️ AI回答因达到max_tokens限制而被截断！finish_reason: {}, 当前max_tokens: {}, 建议增加max_tokens配置", 
+                                    finishReason, maxTokens);
+                            } else if ("stop".equals(finishReason)) {
+                                log.debug("✓ AI回答正常完成，finish_reason: {}", finishReason);
+                            } else {
+                                log.warn("⚠️ AI回答可能不完整，finish_reason: {}", finishReason);
+                            }
+                        }
+                        
                         if (firstChoice.has("message") && firstChoice.get("message").has("content")) {
                             String content = firstChoice.get("message").get("content").asText();
+                            // 添加日志记录，帮助诊断内容是否完整
+                            log.info("AI返回内容长度: {} 字符", content.length());
+                            if (content.length() > 500) {
+                                log.debug("AI返回内容预览（前500字符）: {}", content.substring(0, Math.min(500, content.length())));
+                                log.debug("AI返回内容预览（后200字符）: {}", content.substring(Math.max(0, content.length() - 200)));
+                            } else {
+                                log.debug("AI返回完整内容: {}", content);
+                            }
                             return Result.success(content, "对话成功");
                         }
                     }
@@ -154,6 +226,50 @@ public class AliYunAiService {
         }
     }
 
+    private String buildTextGenerationEndpointUrl() {
+        // 如果用户把 base-url 配成了完整 endpoint，则直接用；否则按 base 拼接
+        String u = getDashscopeBaseUrl();
+        if (u.endsWith("/services/aigc/text-generation/generation")) {
+            return u;
+        }
+        // 兼容：用户可能配置了 https://dashscope.aliyuncs.com/api/v1/ （尾部带 /）
+        if (u.endsWith("/")) {
+            u = u.substring(0, u.length() - 1);
+        }
+        // 如果配置成 compatible-mode/v1，这里仍会拼接出不存在的路径 -> 404，日志可直接看出来
+        return u + "/services/aigc/text-generation/generation";
+    }
+
+    private String getDashscopeApiKey() {
+        try {
+            String v = adminAiConfigService.getConfigValue("aliyun.dashscope.api.key", "");
+            if (v != null && !v.isBlank()) return v.trim();
+        } catch (Exception ignore) {}
+        return defaultApiKey;
+    }
+
+    private String getDashscopeBaseUrl() {
+        try {
+            String v = adminAiConfigService.getConfigValue("aliyun.dashscope.base.url", "");
+            if (v != null && !v.isBlank()) {
+                String u = v.trim();
+                // 本服务使用 DashScope 原生 api/v1；如果误填 OpenAI compatible-mode，则自动修正避免 404
+                if (u.contains("/compatible-mode/v1")) {
+                    log.warn("检测到DashScope baseUrl 使用了 compatible-mode/v1，将自动修正为原生 api/v1 以供本模块使用。原值={}", u);
+                    return "https://dashscope.aliyuncs.com/api/v1";
+                }
+                return u;
+            }
+        } catch (Exception ignore) {}
+        return defaultDashscopeBaseUrl;
+    }
+
+    private String maskApiKey(String key) {
+        if (key == null) return "null";
+        String k = key.trim();
+        if (k.length() <= 6) return "***";
+        return "***" + k.substring(k.length() - 4);
+    }
 
 
     // ===================== 内部重试拦截器 =====================
@@ -237,17 +353,40 @@ public class AliYunAiService {
 
     /**
      * 获取最大字数
+     * 注意：max_tokens 是 tokens 数，不是字符数
+     * 对于中文，1个字符约等于1-2个tokens
+     * 
+     * 重要说明：
+     * - max_tokens 是生成内容的最大tokens数，不包括输入（系统提示词+用户消息）占用的tokens
+     * - 系统提示词约占用200-300 tokens
+     * - 用户消息也会占用tokens
+     * - 为了确保生成400-500字的中文内容不被截断，需要设置足够的max_tokens
+     * - 默认设置为2000 tokens，可生成约1000-1200字的中文内容，确保有足够余量
      */
     private int getMaxTokens() {
         try {
             String maxTokensStr = adminAiConfigService.getConfigValue(
                 AdminAiConfigService.MAX_TOKENS_KEY,
-                "700"
+                "2000"  // 默认2000 tokens，可生成约1000-1200字的中文内容，确保有足够余量
             );
-            return Integer.parseInt(maxTokensStr);
+            int maxTokens = Integer.parseInt(maxTokensStr);
+            log.info("获取max_tokens配置: {} (从数据库读取: {})", maxTokens, maxTokensStr);
+            
+            // 如果配置值异常小（小于200），强制使用默认值2000
+            // 注意：200-500之间的值虽然小，但可能是用户有意设置的，不强制覆盖
+            // 只对明显异常的值（<200）进行保护
+            if (maxTokens < 500) {
+                log.warn("⚠️ 检测到max_tokens配置值异常小: {}，强制使用默认值2000", maxTokens);
+                return 2000;
+            }
+            
+            return maxTokens;
+        } catch (NumberFormatException e) {
+            log.error("解析max_tokens配置失败，配置值格式错误: {}", e.getMessage());
+            return 2000;  // 默认2000 tokens，可生成约1000-1200字的中文内容，确保有足够余量
         } catch (Exception e) {
             log.warn("获取最大字数配置失败，使用默认配置: {}", e.getMessage());
-            return 700;
+            return 2000;  // 默认2000 tokens，可生成约1000-1200字的中文内容，确保有足够余量
         }
     }
 

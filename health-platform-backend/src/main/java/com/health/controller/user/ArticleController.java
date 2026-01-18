@@ -33,11 +33,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.beans.factory.annotation.Value;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -67,6 +73,9 @@ public class ArticleController {
     private NotificationService notificationService;
     @Autowired
     private CommentService commentService;
+    
+    @Value("${file.upload.dir:files}")
+    private String uploadDir;
 
     /**
      * 获取文章资源
@@ -93,7 +102,7 @@ public class ArticleController {
                 .map(UserDetails::getUsername)
                 .orElse(null);
 
-        log.info("获取文章列表 - 用户: {}", userPhone != null ? userPhone : "匿名用户");
+
 
         Page<ArticleDTO> articles = articleService.getFilteredArticles(
                 page, size, sort, authorId, userPhone
@@ -198,31 +207,88 @@ public class ArticleController {
     @PostMapping("/comment/{articleId}")
     public ResponseEntity<Result> commentArticle(
             @PathVariable Long articleId,
-            @RequestBody CommentRequest request, // 使用DTO接收JSON数据
+            @RequestParam(value = "content", required = false, defaultValue = "") String content,
+            @RequestParam(value = "parentId", required = false) Long parentId,
+            @RequestParam(value = "location", required = false) String location,
+            @RequestParam(value = "images", required = false) MultipartFile[] images,
             @AuthenticationPrincipal UserDetails userDetails
     ) {
         User user = userRepository.findByPhone(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
         try {
-            // 验证评论内容
-            if (request.getContent() == null || request.getContent().trim().isEmpty()) {
-                return ResponseEntity.badRequest().body(Result.error("评论内容不能为空"));
+            // 如果content为null，设置为空字符串
+            if (content == null) {
+                content = "";
+            }
+            
+            // 处理图片上传
+            List<String> imageUrls = new ArrayList<>();
+            if (images != null && images.length > 0) {
+                log.info("收到 {} 张图片", images.length);
+                for (MultipartFile image : images) {
+                    if (image != null && !image.isEmpty()) {
+                        try {
+                            String imageUrl = saveCommentImage(image);
+                            if (imageUrl != null) {
+                                imageUrls.add(imageUrl);
+                                log.info("图片上传成功: {}", imageUrl);
+                            }
+                        } catch (Exception e) {
+                            log.error("上传评论图片失败", e);
+                            // 继续处理其他图片，不中断整个流程
+                        }
+                    }
+                }
+            }
+            
+            // 验证：至少要有文字内容或图片之一
+            boolean hasContent = content != null && !content.trim().isEmpty();
+            boolean hasImages = !imageUrls.isEmpty();
+            
+
+            
+            if (!hasContent && !hasImages) {
+                return ResponseEntity.badRequest().body(Result.error("请输入评论内容或上传图片"));
             }
 
-            // 调用业务层处理评论
-            articleService.commentArticle(
+            // 调用业务层处理评论（包含图片URL）
+            articleService.commentArticleWithImages(
                     articleId,
                     user.getId(),
-                    request.getContent(),
-                    request.getParentId()
+                    content,
+                    parentId,
+                    location,
+                    imageUrls
             );
 
             return ResponseEntity.ok(Result.success("评论已提交"));
         } catch (Exception e) {
+            log.error("提交评论失败", e);
             return ResponseEntity.internalServerError()
                     .body(Result.error("评论提交失败: " + e.getMessage()));
         }
+    }
+    
+    /**
+     * 保存评论图片到本地文件系统
+     */
+    private String saveCommentImage(MultipartFile file) throws IOException {
+        Path uploadPath = Paths.get(uploadDir, "comments").toAbsolutePath().normalize();
+        if (!Files.exists(uploadPath)) {
+            Files.createDirectories(uploadPath);
+        }
+        String originalFilename = file.getOriginalFilename();
+        String extension = originalFilename != null && originalFilename.contains(".") 
+            ? originalFilename.substring(originalFilename.lastIndexOf(".")) 
+            : ".jpg";
+        String fileName = "comment_" + System.currentTimeMillis() + "_" + 
+                         UUID.randomUUID().toString().substring(0, 8) + extension;
+        Path targetPath = uploadPath.resolve(fileName);
+        Files.write(targetPath, file.getBytes());
+        String fileUrl = "/files/comments/" + fileName;
+        log.info("评论图片保存成功：{}", fileUrl);
+        return fileUrl;
     }
 
     @Operation(summary = "获取文章评论", description = "对文章进行评论或回复")
@@ -319,7 +385,7 @@ public class ArticleController {
         boolean isDeleted = articleService.deleteByAuthorAndArticle(authorId, articleId);
 
         return isDeleted ?
-                ResponseEntity.ok(Map.of("code", 200, "message", "删除成功")) :
+                ResponseEntity.ok(Map.of("code", "200", "message", "删除成功")) :
                 ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("error", "文章不存在或已被删除"));
     }
@@ -335,7 +401,7 @@ public class ArticleController {
     public ResponseEntity<?> updateArticle(@PathVariable Long articleId, @RequestBody ArticleCreateDTO articleDTO) {
         try {
             ArticleDTO updatedArticle = articleService.updateArticle(articleDTO, articleId);
-            return ResponseEntity.ok(Map.of("code", 200, "message", "修改成功", "data", updatedArticle));
+            return ResponseEntity.ok(Map.of("code", "200", "message", "修改成功", "data", updatedArticle));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", e.getMessage()));
@@ -426,5 +492,55 @@ public class ArticleController {
         String userPhone = Optional.ofNullable(userDetails).map(UserDetails::getUsername).orElse(null);
         ArticleDTO articleDTO = articleService.getArticleById(id, userPhone);
         return ResponseEntity.ok(Result.success(articleDTO));
+    }
+
+    /**
+     * 用户删除自己的评论
+     * @param commentId 评论ID
+     * @param userDetails 当前用户信息
+     * @return 删除结果
+     */
+    @Operation(summary = "用户删除自己的评论", description = "用户只能删除自己发布的评论")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "评论删除成功",
+                    content = @Content(schema = @Schema(implementation = Map.class))),
+            @ApiResponse(responseCode = "403", description = "无权删除此评论",
+                    content = @Content(schema = @Schema(implementation = Map.class))),
+            @ApiResponse(responseCode = "404", description = "评论不存在",
+                    content = @Content(schema = @Schema(implementation = Map.class)))
+    })
+    @DeleteMapping("/deleteComment/{commentId}")
+    public ResponseEntity<?> deleteComment(
+            @PathVariable Long commentId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        try {
+            // 获取当前用户ID
+            if (userDetails == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("code", 401, "message", "请先登录"));
+            }
+            
+            String phone = userDetails.getUsername();
+            User currentUser = userRepository.findByPhone(phone)
+                    .orElseThrow(() -> new RuntimeException("用户不存在"));
+            Long userId = currentUser.getId();
+            
+            // 删除评论（会验证用户身份）
+            articleService.deleteUserComment(commentId, userId);
+            
+            return ResponseEntity.ok(Map.of("code", 200, "message", "删除成功", "success", true));
+        } catch (RuntimeException e) {
+            if (e.getMessage().contains("无权删除")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("code", 403, "message", e.getMessage(), "success", false));
+            } else if (e.getMessage().contains("不存在")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("code", 404, "message", e.getMessage(), "success", false));
+            } else {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(Map.of("code", 500, "message", "删除失败: " + e.getMessage(), "success", false));
+            }
+        }
     }
 }

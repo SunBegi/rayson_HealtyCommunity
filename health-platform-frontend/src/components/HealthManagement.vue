@@ -59,6 +59,10 @@
                   </div>
                 </div>
                 <div class="status-actions">
+                  <el-button type="info" size="small" @click="showScoreStandardDialog = true" class="standard-btn">
+                    <el-icon><InfoFilled /></el-icon>
+                    评分标准
+                  </el-button>
                   <el-button type="primary" size="small" @click="calculateHealthScore" class="evaluate-btn">
                     <el-icon><TrendCharts /></el-icon>
                     健康评估
@@ -700,6 +704,110 @@
       @profile-updated="loadHealthProfile"
     />
 
+    <!-- 健康评分标准说明对话框 -->
+    <el-dialog
+      v-model="showScoreStandardDialog"
+      title="健康评分标准说明"
+      width="700px"
+      :before-close="() => showScoreStandardDialog = false"
+    >
+      <div class="score-standard-help">
+        <div class="help-section">
+          <h4>📊 综合健康评分计算方式</h4>
+          <p class="formula-desc">综合评分 = BMI评分×25% + 步数评分×30% + 睡眠评分×25% + 血压评分×20%</p>
+        </div>
+
+        <div class="help-section">
+          <h4>🎯 各项评分标准</h4>
+          <div class="standard-items">
+            <div class="standard-item">
+              <div class="item-header">
+                <el-tag type="success">BMI指数 (25%)</el-tag>
+              </div>
+              <ul>
+                <li><strong>满分100分：</strong>BMI在 18.5 ~ 24 之间</li>
+                <li><strong>扣分规则：</strong>每偏离正常范围1个单位扣2分，最低40分</li>
+                <li>BMI = 体重(kg) ÷ 身高²(m)</li>
+              </ul>
+            </div>
+
+            <div class="standard-item">
+              <div class="item-header">
+                <el-tag type="primary">步数达成 (30%)</el-tag>
+              </div>
+              <ul>
+                <li><strong>满分100分：</strong>达到或超过每日步数目标</li>
+                <li><strong>计算公式：</strong>实际步数 ÷ 目标步数 × 100（上限100分）</li>
+                <li>默认目标：8000步/天（可在档案中自定义）</li>
+              </ul>
+            </div>
+
+            <div class="standard-item">
+              <div class="item-header">
+                <el-tag type="warning">睡眠时长 (25%)</el-tag>
+              </div>
+              <ul>
+                <li><strong>满分100分：</strong>睡眠时长在 7~9 小时之间</li>
+                <li><strong>扣分规则：</strong>每偏离正常范围1小时扣2分，最低40分</li>
+                <li>建议保持规律作息，避免熬夜</li>
+              </ul>
+            </div>
+
+            <div class="standard-item">
+              <div class="item-header">
+                <el-tag type="danger">血压指标 (20%)</el-tag>
+              </div>
+              <ul>
+                <li><strong>收缩压满分：</strong>90~140 mmHg</li>
+                <li><strong>舒张压满分：</strong>60~90 mmHg</li>
+                <li><strong>计算方式：</strong>（收缩压评分 + 舒张压评分）÷ 2</li>
+                <li>未记录血压时默认60分</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <h4>🏆 健康等级划分</h4>
+          <div class="level-items">
+            <div class="level-item excellent">
+              <span class="level-badge">优秀</span>
+              <span class="level-range">≥ 85分</span>
+              <span class="level-desc">各项指标均达到理想水平</span>
+            </div>
+            <div class="level-item good">
+              <span class="level-badge">良好</span>
+              <span class="level-range">75~84分</span>
+              <span class="level-desc">大部分指标处于正常范围</span>
+            </div>
+            <div class="level-item fair">
+              <span class="level-badge">一般</span>
+              <span class="level-range">65~74分</span>
+              <span class="level-desc">部分指标需要关注和改善</span>
+            </div>
+            <div class="level-item poor">
+              <span class="level-badge">较差</span>
+              <span class="level-range">&lt; 65分</span>
+              <span class="level-desc">多项指标需要重点关注</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-section tips-section">
+          <h4>💡 提升建议</h4>
+          <ul>
+            <li>保持BMI在正常范围内，注意饮食均衡</li>
+            <li>每天坚持步行，逐步达成步数目标</li>
+            <li>保证7-9小时睡眠，固定作息时间</li>
+            <li>定期测量血压，及时记录数据</li>
+          </ul>
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="showScoreStandardDialog = false">我知道了</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 数据来源说明对话框 -->
     <el-dialog
       v-model="showDataSourceHelp"
@@ -884,6 +992,7 @@ const showProfileDialog = ref(false)
 const showDataSourceHelp = ref(false)
 const showDataInputDialog = ref(false)
 const showHealthRecordsDialog = ref(false)
+const showScoreStandardDialog = ref(false)
 const loading = ref(false)
 const error = ref(null)
 const healthRecords = ref([])
@@ -1145,37 +1254,31 @@ const calculateHealthScore = async () => {
     return
   }
   
+  // 统一使用前端计算逻辑，确保前后端评分一致
   try {
-    const response = await healthManagementApi.calculateHealthScore()
-    if (response.success) {
-      await loadHealthScore()
-      ElMessage.success('健康评分已更新')
-      
-      // 显示生成健康报告提示
-      setTimeout(() => {
-        ElMessageBox.confirm(
-          '健康评估已完成！需要生成健康报告吗？',
-          '健康评估完成',
-          {
-            confirmButtonText: '生成报告',
-            cancelButtonText: '稍后再说',
-            type: 'success',
-            center: true
-          }
-        ).then(() => {
-          generateHtmlReport()
-        }).catch(() => {
-          // 用户取消，不做任何操作
-        })
-      }, 1000)
-    } else {
-      localEvaluateHealthScore()
-      ElMessage.warning(response.message || '后端评估失败，已使用本地评估')
-    }
+    await localEvaluateHealthScore()
+    ElMessage.success('健康评分已更新')
+    
+    // 显示生成健康报告提示
+    setTimeout(() => {
+      ElMessageBox.confirm(
+        '健康评估已完成！需要生成健康报告吗？',
+        '健康评估完成',
+        {
+          confirmButtonText: '生成报告',
+          cancelButtonText: '稍后再说',
+          type: 'success',
+          center: true
+        }
+      ).then(() => {
+        generateHtmlReport()
+      }).catch(() => {
+        // 用户取消，不做任何操作
+      })
+    }, 1000)
   } catch (error) {
     console.error('计算健康评分失败:', error)
-    localEvaluateHealthScore()
-    ElMessage.warning('服务器不可用，已使用本地评估')
+    ElMessage.error('健康评分计算失败')
   }
 }
 
@@ -1183,7 +1286,7 @@ const refreshAdvice = () => {
   loadHealthScore()
 }
 // 本地兜底健康评估
-const localEvaluateHealthScore = () => {
+const localEvaluateHealthScore = async () => {
   const bmi = currentHealthData.value.bmi
   const steps = todayData.value?.steps || 0
   const sleep = todayData.value?.sleepTime || 0
@@ -1204,7 +1307,7 @@ const localEvaluateHealthScore = () => {
 
   const overall = Math.round((bmiScore * 0.25) + (stepScore * 0.3) + (sleepScore * 0.25) + (bpScore * 0.2))
 
-  healthScore.value = {
+  const scoreData = {
     overallScore: overall,
     nutritionScore: Math.round(bmiScore),
     exerciseScore: Math.round(stepScore),
@@ -1212,6 +1315,21 @@ const localEvaluateHealthScore = () => {
     sleepScore: Math.round(sleepScore),
     healthLevel: overall >= 85 ? 'EXCELLENT' : overall >= 75 ? 'GOOD' : overall >= 65 ? 'FAIR' : 'POOR',
     improvementTips: genImprovementTips(overall, bmi, steps, sleep)
+  }
+
+  healthScore.value = scoreData
+
+  // 保存评分到数据库，确保管理端数据同步
+  try {
+    const response = await healthManagementApi.saveHealthScore(scoreData)
+    if (response && response.success) {
+      console.log('健康评分已保存到数据库，评分:', overall)
+    } else {
+      console.warn('保存健康评分返回失败:', response?.message)
+    }
+  } catch (error) {
+    console.error('保存健康评分到数据库失败:', error)
+    // 不影响本地显示，但记录错误
   }
 }
 
@@ -2303,6 +2421,140 @@ onMounted(async () => {
   font-size: 10px;
   height: 18px;
   line-height: 16px;
+}
+
+/* 健康评分标准说明对话框样式 */
+.score-standard-help {
+  padding: 10px 0;
+}
+
+.score-standard-help .help-section {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.score-standard-help .help-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.score-standard-help h4 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.formula-desc {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  padding: 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  color: #065f46;
+  font-weight: 500;
+  text-align: center;
+  border: 1px solid #a7f3d0;
+}
+
+.standard-items {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.standard-item {
+  background: #f9fafb;
+  border-radius: 10px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+}
+
+.standard-item .item-header {
+  margin-bottom: 12px;
+}
+
+.standard-item ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.8;
+}
+
+.standard-item ul li strong {
+  color: #1f2937;
+}
+
+.level-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.level-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.level-item.excellent {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-left: 4px solid #10b981;
+}
+
+.level-item.good {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-left: 4px solid #3b82f6;
+}
+
+.level-item.fair {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-left: 4px solid #f59e0b;
+}
+
+.level-item.poor {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border-left: 4px solid #ef4444;
+}
+
+.level-badge {
+  font-weight: 600;
+  font-size: 14px;
+  min-width: 50px;
+}
+
+.level-range {
+  font-size: 14px;
+  color: #6b7280;
+  min-width: 80px;
+}
+
+.level-desc {
+  font-size: 13px;
+  color: #4b5563;
+  flex: 1;
+}
+
+.tips-section ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  color: #4b5563;
+  line-height: 2;
+}
+
+.tips-section ul li {
+  padding-left: 8px;
+}
+
+@media (max-width: 768px) {
+  .standard-items {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* 数据来源说明对话框样式 */

@@ -4,7 +4,9 @@ package com.health.controller.user.Face;
 import com.health.common.Result;
 import com.health.dto.LoginResponseDTO;
 import com.health.dto.UserDTO;
+import com.health.entity.FaceData;
 import com.health.entity.User;
+import com.health.repository.FaceDataRepository;
 import com.health.repository.UserRepository;
 import com.health.service.AuthService;
 import com.health.service.UserService;
@@ -13,11 +15,20 @@ import com.health.utils.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 
 @RestController
@@ -42,6 +53,12 @@ public class FaceController {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private FaceDataRepository faceDataRepository;
+
+    @Value("${file.upload.dir:files}")
+    private String uploadDir;
     /**
      * 人脸识别登录
      * @param params 包含base64编码的图片数据
@@ -103,22 +120,40 @@ public class FaceController {
             }
             // 移除base64前缀
             imageData = imageData.replace("data:image/jpeg;base64,", "");
-            // 注册人脸
+            byte[] imageBytes = Base64.getDecoder().decode(imageData);
+
+            // 1. 先保存图片到本地文件系统
+            String faceImageUrl = saveFaceImageToLocal(imageBytes, phone);
+            if (faceImageUrl == null) {
+                return Result.error("保存人脸图片失败");
+            }
+
+            // 2. 调用百度云API注册人脸
             boolean success = baiduFaceUtil.faceRegister(
-                    Base64.getDecoder().decode(imageData),
+                    imageBytes,
                     phone,
                     user.getNickname()
             );
 
             if (success) {
+                // 3. 更新用户isFace字段
                 user.setIsFace(1);
-                // 持久化保存 is_face 字段
-                try {
-                    userService.findByPhone(user.getPhone()); // 确保依赖加载
-                } catch (Exception ignored) {}
                 userRepository.save(user);
+
+                // 4. 保存或更新FaceData记录
+                FaceData faceData = faceDataRepository.findByPhone(phone).orElse(new FaceData());
+                faceData.setPhone(phone);
+                faceData.setUserType(FaceData.UserType.USER);
+                faceData.setUsername(user.getNickname());
+                faceData.setFaceImage(faceImageUrl);
+                faceData.setFaceRegisteredAt(LocalDateTime.now());
+                faceDataRepository.save(faceData);
+
+                log.info("用户人脸注册成功，手机号：{}，图片URL：{}", phone, faceImageUrl);
                 return Result.success("人脸注册成功");
             } else {
+                // 如果百度云注册失败，删除已保存的本地图片
+                deleteFaceImageFromLocal(faceImageUrl);
                 return Result.error("人脸注册失败，请确保图片中包含清晰的人脸");
             }
         } catch (Exception e) {
@@ -141,10 +176,29 @@ public class FaceController {
                 return Result.error("用户不存在");
             }
 
-            // 2. 调用百度AI删除人脸
+            // 2. 查找FaceData记录
+            FaceData faceData = faceDataRepository.findByPhone(phone).orElse(null);
+            String faceImageUrl = faceData != null ? faceData.getFaceImage() : null;
+
+            // 3. 调用百度AI删除人脸
             boolean success = baiduFaceUtil.faceDelete(phone);
 
             if (success) {
+                // 4. 删除本地文件
+                if (faceImageUrl != null) {
+                    deleteFaceImageFromLocal(faceImageUrl);
+                }
+
+                // 5. 删除FaceData记录
+                if (faceData != null) {
+                    faceDataRepository.delete(faceData);
+                }
+
+                // 6. 更新用户isFace字段
+                user.setIsFace(0);
+                userRepository.save(user);
+
+                log.info("用户人脸删除成功，手机号：{}", phone);
                 return Result.success("人脸信息删除成功");
             } else {
                 return Result.error("人脸信息删除失败");
@@ -183,6 +237,62 @@ public class FaceController {
             }
         } catch (Exception e) {
             return Result.error("查询失败：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 保存人脸图片到本地文件系统
+     * @param imageBytes 图片字节数组
+     * @param phone 手机号（用于生成文件名）
+     * @return 图片URL，失败返回null
+     */
+    private String saveFaceImageToLocal(byte[] imageBytes, String phone) {
+        try {
+            // 创建上传目录
+            Path uploadPath = Paths.get(uploadDir, "faces").toAbsolutePath().normalize();
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+
+            // 生成安全的文件名：face_手机号_时间戳_UUID.jpg
+            String fileName = "face_" + phone + "_" + System.currentTimeMillis() + "_" + 
+                             UUID.randomUUID().toString().substring(0, 8) + ".jpg";
+            Path targetPath = uploadPath.resolve(fileName);
+
+            // 保存文件
+            Files.write(targetPath, imageBytes);
+
+            // 构建文件URL
+            String fileUrl = "/files/faces/" + fileName;
+            log.info("人脸图片保存成功：{}", fileUrl);
+            return fileUrl;
+        } catch (IOException e) {
+            log.error("保存人脸图片失败：{}", e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
+     * 从本地文件系统删除人脸图片
+     * @param faceImageUrl 图片URL（如：/files/faces/face_xxx.jpg）
+     */
+    private void deleteFaceImageFromLocal(String faceImageUrl) {
+        try {
+            if (faceImageUrl == null || faceImageUrl.isEmpty()) {
+                return;
+            }
+
+            // 从URL中提取文件名
+            String fileName = faceImageUrl.substring(faceImageUrl.lastIndexOf("/") + 1);
+            Path filePath = Paths.get(uploadDir, "faces", fileName).toAbsolutePath().normalize();
+
+            // 删除文件
+            if (Files.exists(filePath)) {
+                Files.delete(filePath);
+                log.info("人脸图片删除成功：{}", filePath);
+            }
+        } catch (IOException e) {
+            log.error("删除人脸图片失败：{}", e.getMessage(), e);
         }
     }
 } 

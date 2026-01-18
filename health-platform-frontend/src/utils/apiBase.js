@@ -10,7 +10,7 @@ export const trimTrailingSlash = (value = '') => value.replace(/\/+$/, '');
 
 /**
  * 解析后端服务的基础URL
- * 开发环境：http://localhost:8080
+ * 开发环境：http://localhost:8080（或通过Vite代理使用相对路径）
  * 生产环境：空字符串（由Nginx代理）
  */
 const resolveOrigin = () => {
@@ -20,30 +20,25 @@ const resolveOrigin = () => {
     return trimTrailingSlash(envBase);
   }
 
-  // 强制检测：如果hostname不是localhost或127.0.0.1，就是生产环境
-  // 这是最可靠的检测方式，因为构建后的代码在服务器上运行时，hostname不会是localhost
-  if (typeof window !== 'undefined' && window.location) {
-    const hostname = window.location.hostname;
-    
-    // 开发环境：只有localhost或127.0.0.1才使用完整URL
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      // 开发环境：返回完整URL
-      return 'http://localhost:8080';
-    }
-    
-    // 生产环境：其他所有情况都返回空字符串，使用相对路径
-    // 这样axios会使用相对路径，由Nginx代理到后端
-    // 重要：在生产环境中，绝对不能返回 window.location.origin
-    // 因为那会导致请求直接访问前端服务器，而不是通过Nginx代理
-    // 返回空字符串，axios会自动使用相对路径
+  // 检查是否是开发模式（Vite开发服务器）
+  // 在开发模式下，无论hostname是什么，都应该使用相对路径，让Vite代理处理
+  // 因为移动端可能通过局域网IP访问（如 192.168.x.x:5173），此时Vite代理仍然有效
+  if (import.meta.env.DEV === true) {
+    // 开发环境：返回空字符串，让Vite代理处理所有请求
+    // Vite代理配置在 vite.config.js 中，会直接转发 /api、/files、/ws 路径
     return '';
   }
 
-  // 如果没有window对象（SSR环境），检查Vite环境变量
-  // 如果是在开发模式（npm run dev），import.meta.env.DEV 会被替换为 true
-  // 如果是在生产构建（npm run build），import.meta.env.DEV 会被替换为 false
-  if (import.meta.env.DEV === true) {
-    return 'http://localhost:8080';
+  // 生产环境：检查hostname
+  if (typeof window !== 'undefined' && window.location) {
+    const hostname = window.location.hostname;
+    
+    // 如果是localhost或127.0.0.1，可能是本地测试生产版本
+    // 但通常生产环境不会在localhost运行，所以返回空字符串让Nginx代理
+    // 生产环境：返回空字符串，使用相对路径，由Nginx代理到后端
+    // 重要：在生产环境中，绝对不能返回 window.location.origin
+    // 因为那会导致请求直接访问前端服务器，而不是通过Nginx代理
+    return '';
   }
 
   // 生产环境：使用相对路径，由Nginx代理
@@ -59,21 +54,40 @@ const resolveOrigin = () => {
 export const getBackendBaseURL = () => resolveOrigin();
 
 /**
- * 获取API基础URL（包含/api前缀）
+ * 获取API基础URL（直接使用/api路径）
  * @returns {string} API基础URL
+ * 
+ * 重要：无论是开发环境还是生产环境，都返回相对路径 /api
+ * - 开发环境：Vite代理会直接转发 /api 请求到后端
+ * - 生产环境：Nginx会直接转发 /api 请求到后端
  */
 export const getApiBaseURL = () => {
-  const origin = resolveOrigin();
-  return origin ? `${origin}/api` : '/api';
+  // 直接返回 /api 路径，不使用路径隐藏
+  return '/api';
 };
 
 /**
- * 获取文件服务的基础URL
+ * 获取文件服务的基础URL（直接使用/files路径）
  * @returns {string} 文件服务基础URL
+ * 
+ * 重要：无论是开发环境还是生产环境，都返回相对路径 /files
+ * - 开发环境：Vite代理会直接转发 /files 请求到后端
+ * - 生产环境：Nginx会直接转发 /files 请求到后端
  */
 export const getFileBaseURL = () => {
-  const origin = resolveOrigin();
-  // 生产环境使用相对路径 /files，由Nginx代理
-  // 开发环境使用完整URL
-  return origin ? `${origin}/files` : '/files';
+  // 直接返回 /files 路径，不使用路径隐藏
+  return '/files';
+};
+
+/**
+ * 获取上传服务的基础URL（直接使用/api/upload路径）
+ * @returns {string} 上传服务基础URL
+ * 
+ * 重要：无论是开发环境还是生产环境，都返回相对路径 /api/upload
+ * - 开发环境：Vite代理会直接转发 /api/upload 请求到后端
+ * - 生产环境：Nginx会直接转发 /api/upload 请求到后端
+ */
+export const getUploadBaseURL = () => {
+  // 直接返回 /api/upload 路径，不使用路径隐藏
+  return '/api/upload';
 };

@@ -3,7 +3,11 @@ package com.health.service;
 import com.health.dto.HealthProfileDTO;
 import com.health.dto.HealthScoreDTO;
 import com.health.dto.HealthDataExtendedDTO;
-import com.health.entity.*;
+import com.health.entity.HealthProfile;
+import com.health.entity.HealthScore;
+import com.health.entity.HealthData;
+import com.health.entity.HealthDataExtended;
+import com.health.entity.User;
 import com.health.repository.*;
 import com.health.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +37,6 @@ public class HealthManagementService {
     private final HealthProfileRepository healthProfileRepository;
     private final HealthScoreRepository healthScoreRepository;
     private final HealthDataExtendedRepository healthDataExtendedRepository;
-    // private final HealthAdviceRepository healthAdviceRepository; // 暂时注释，后续使用
     private final HealthRepository healthRepository;
     private final UserRepository userRepository;
     
@@ -176,6 +179,33 @@ public class HealthManagementService {
             // 如果没有评分记录，计算一个新的
             return calculateAndSaveHealthScore(userId);
         }
+    }
+
+    /**
+     * 保存前端计算的健康评分
+     */
+    @Transactional
+    public HealthScoreDTO saveHealthScore(Long userId, HealthScoreDTO scoreDTO) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException("用户不存在"));
+
+        HealthScore healthScore = new HealthScore();
+        healthScore.setUser(user);
+        healthScore.setAssessmentDate(LocalDateTime.now());
+        healthScore.setOverallScore(scoreDTO.getOverallScore());
+        healthScore.setNutritionScore(scoreDTO.getNutritionScore());
+        healthScore.setExerciseScore(scoreDTO.getExerciseScore());
+        healthScore.setLifestyleScore(scoreDTO.getLifestyleScore());
+        healthScore.setSleepScore(scoreDTO.getSleepScore());
+        healthScore.setHealthLevel(scoreDTO.getHealthLevel() != null 
+                ? HealthScore.HealthLevel.valueOf(scoreDTO.getHealthLevel()) 
+                : HealthScore.HealthLevel.FAIR);
+        healthScore.setImprovementTips(scoreDTO.getImprovementTips());
+
+        HealthScore savedScore = healthScoreRepository.save(healthScore);
+        log.info("用户 {} 的健康评分已保存: {}", userId, savedScore.getOverallScore());
+
+        return new HealthScoreDTO(savedScore);
     }
     
     /**

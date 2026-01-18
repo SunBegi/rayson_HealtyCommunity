@@ -1,5 +1,5 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import AutoImport from 'unplugin-auto-import/vite'
@@ -11,7 +11,11 @@ import ElementPlus from 'unplugin-element-plus/vite'
 import Icons from 'unplugin-icons/vite'
 import IconsResolver from 'unplugin-icons/resolver'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // 加载环境变量
+  const env = loadEnv(mode, process.cwd(), '')
+  
+  return {
   define: {
     'global': 'window',
   },
@@ -48,8 +52,23 @@ export default defineConfig({
   ],
   server: {
     proxy: {
+      // 开发环境：直接代理 /api 路径到后端
+      // 默认代理到 Spring Boot (8080)，音频测试实验室使用 Flask (5000)
+      // 可以通过环境变量 VITE_API_TARGET 切换
+      // 使用 loadEnv 加载的环境变量
       '/api': {
-        target: 'http://localhost:8080',
+        target: env.VITE_API_TARGET || 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      // 开发环境：直接代理 /files 路径到后端
+      '/files': {
+        target: env.VITE_API_TARGET || 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      // 开发环境：直接代理 /ws 路径到后端（WebSocket）
+      '/ws': {
+        target: env.VITE_WS_TARGET || 'ws://localhost:8080',
+        ws: true,
         changeOrigin: true,
       }
     }
@@ -68,4 +87,5 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  }
 })

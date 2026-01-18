@@ -29,7 +29,7 @@ export const createHealthReportHtml = (data) => {
     '  <meta charset="UTF-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0">',
     '  <title>AI 个性化健康报告</title>',
-    '  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>',
+    '  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>',
     '  <style>',
     '    * { margin: 0; padding: 0; box-sizing: border-box; }',
     '    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 100%); min-height: 100vh; color: #333; padding: 20px; }',

@@ -14,7 +14,10 @@ public class AuthorDTO {
     private Long id;
     private String nickname;
     private String avatar;
+    private String cover;  // 用户封面（背景图）
+    private String bio;    // 用户简介
     private Integer followerCount;
     private Integer followingCount;
+    private String ipAddress; // IP地址
 
 }

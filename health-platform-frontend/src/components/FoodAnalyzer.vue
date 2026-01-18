@@ -75,7 +75,7 @@
       </div>
 
       <!-- 结果展示区域（占45%） -->
-      <div class="result-container" style="flex: 45%; border-radius: 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.1); padding: 2rem;">
+      <div class="result-container" ref="resultContainer" style="flex: 45%; border-radius: 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.1); padding: 2rem;">
         <div class="upload-right fade-in" v-show="result || placeholderVisible">
           <!-- 初始占位内容 -->
           <div v-if="!result" class="placeholder-content">
@@ -136,7 +136,7 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted, computed } from 'vue';
+import { ref, onUnmounted, computed, nextTick } from 'vue';
 import food1 from "@/assets/picture/food/food1.png"
 import food2 from "@/assets/picture/food/food2.png"
 import food3 from "@/assets/picture/food/food3.png"
@@ -148,6 +148,8 @@ import axios from "@/utils/axios.js";
 import { ElMessage } from 'element-plus';
 // 新增：占位内容可见状态
 const placeholderVisible = ref(true);
+// 结果容器引用
+const resultContainer = ref(null);
 
 // 检查用户登录状态
 const isLoggedIn = computed(() => {
@@ -348,6 +350,18 @@ const handleFile = async (file) => {
       imageUrl: URL.createObjectURL(file), // 显示上传的图片
     };
 
+    // 等待DOM更新后滚动到结果区域
+    await nextTick();
+    setTimeout(() => {
+      if (resultContainer.value) {
+        resultContainer.value.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'start',
+          inline: 'nearest'
+        });
+      }
+    }, 100);
+
   } catch (err) {
     console.error('食物分析API调用失败:', err);
     error.value = err.message || '无法连接到食物分析服务';
@@ -357,13 +371,8 @@ const handleFile = async (file) => {
   }
 };
 
-const selectExample = (example) => {
-  // 检查登录状态
-  if (!isLoggedIn.value) {
-    ElMessage.warning('请先登录后再使用此功能');
-    return;
-  }
-  
+const selectExample = async (example) => {
+  // 登录检查已在模板中通过条件判断处理，这里不需要再次检查
   placeholderVisible.value = false; // 选择示例时隐藏占位
   result.value = {
     data: {
@@ -373,6 +382,18 @@ const selectExample = (example) => {
     },
     imageUrl: example.image
   };
+  
+  // 等待DOM更新后滚动到结果区域
+  await nextTick();
+  setTimeout(() => {
+    if (resultContainer.value) {
+      resultContainer.value.scrollIntoView({ 
+        behavior: 'smooth', 
+        block: 'start',
+        inline: 'nearest'
+      });
+    }
+  }, 100);
 };
 
 
@@ -381,14 +402,28 @@ const selectExample = (example) => {
 <style scoped>
 /* 全局样式 */
 .food-analyzer {
+  position: relative;
+  overflow-x: hidden;
+  width: 100vw;
+  max-width: 100vw;
+  margin: 0;
+  padding: 0;
+  /* 突破父容器限制，从页面最顶部和左右边缘开始 */
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  /* 从页面最顶部开始，完全抵消所有可能的间距 */
+  margin-top: 0;
+  top: 0;
   min-height: 100vh;
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
   padding-bottom: 3rem;
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
+  /* 确保没有额外的间距 */
+  border: 0;
+  outline: 0;
 }
 
 .container {
@@ -497,6 +532,7 @@ header {
 
 .upload-actions {
   margin-top: 1.5rem;
+  text-align: center;
 }
 
 .custom-file-btn {
@@ -818,11 +854,16 @@ footer a {
   text-decoration: underline;
 }
 
-/* 响应式设计 */
+/* 响应式设计 - 平板 */
 @media (max-width: 1024px) {
+  .food-analyzer {
+    padding: 1rem 0;
+  }
+
   .main-container {
     flex-direction: column;
     gap: 2rem;
+    padding: 1rem;
   }
   
   .upload-section {
@@ -835,241 +876,430 @@ footer a {
     flex: 1 !important;
     width: 100%;
   }
+
+  .example-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+  }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
   .food-analyzer {
-    padding: 1rem 0;
+    padding: 0.75rem 0;
+    min-height: auto;
   }
   
   header {
-    padding: 2rem 1rem;
+    padding: 1.5rem 1rem;
+    margin-bottom: 1.5rem;
   }
   
   .logo {
-    font-size: 1.8rem;
-  }
-  
-  .subtext {
-    font-size: 0.8rem;
-  }
-  
-  .tagline {
-    font-size: 1rem;
-    padding: 0 1rem;
-  }
-  
-  .main-container {
-    padding: 1rem;
-    gap: 1.5rem;
-  }
-  
-  .upload-section {
-    margin-top: 0 !important;
-  }
-  
-  .upload-card {
-    padding: 1.5rem;
-  }
-  
-  .upload-illustration img {
-    width: 200px !important;
-    height: 120px !important;
-  }
-  
-  .upload-card h3 {
-    font-size: 1.1rem;
-  }
-  
-  .upload-card .subtext {
-    font-size: 0.85rem;
-  }
-  
-  .custom-file-btn {
-    padding: 12px 24px;
-    font-size: 14px;
-  }
-  
-  .example-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 1rem;
-    margin-top: 1.5rem !important;
-  }
-  
-  .example-card {
-    padding: 1rem;
-  }
-  
-  .example-card h4 {
-    font-size: 0.9rem;
-  }
-  
-  .result-container {
-    padding: 1.5rem !important;
-  }
-  
-  .result-header {
-    flex-direction: column;
-    gap: 1rem;
-  }
-  
-  .food-image {
-    width: 100%;
-    height: 200px;
-  }
-  
-  .food-info h2 {
-    font-size: 1.2rem;
-  }
-  
-  .nutrition-chart {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  
-  .nutrient {
-    padding: 0.75rem;
-  }
-  
-  .nutrient-info .value {
-    font-size: 1.1rem;
-  }
-  
-  .health-tip {
-    margin: 0 1rem 1.5rem 1rem;
-    padding: 1rem;
-    flex-direction: column;
-    text-align: center;
-  }
-  
-  .health-tip i {
-    font-size: 1.2rem;
-  }
-  
-  .health-tip p {
-    font-size: 0.9rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .food-analyzer {
-    padding: 12px 8px;
+    font-size: 1.6rem;
+    margin-bottom: 0.75rem;
   }
 
-  header {
-    padding: 1.25rem 0.75rem;
-    margin-bottom: 1.25rem;
-  }
-  
-  .logo {
+  .logo i {
     font-size: 1.4rem;
-    margin-bottom: 0.5rem;
   }
   
   .subtext {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     display: block;
     margin-top: 0.5rem;
   }
   
   .tagline {
-    font-size: 0.85rem;
-    padding: 0 0.5rem;
+    font-size: 0.95rem;
+    padding: 0 0.75rem;
     line-height: 1.5;
   }
   
   .main-container {
     padding: 0.75rem;
-    gap: 1rem;
+    gap: 1.25rem;
+    min-height: auto;
+  }
+  
+  .upload-section {
+    margin-top: 0 !important;
+    width: 100%;
   }
   
   .upload-card {
     padding: 1rem;
+    border-radius: 0.75rem;
+  }
+
+  .upload-illustration {
+    margin-bottom: 0.75rem;
   }
   
   .upload-illustration img {
-    width: 150px !important;
-    height: 100px !important;
+    width: 140px !important;
+    height: 90px !important;
   }
   
   .upload-card h3 {
-    font-size: 1rem;
-    margin: 0.75rem 0;
+    font-size: 0.9375rem;
+    margin: 0.75rem 0 0.5rem;
   }
   
   .upload-card .subtext {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     margin-bottom: 0.75rem;
   }
   
   .custom-file-btn {
-    padding: 12px 20px;
-    font-size: 14px;
-    width: 100%;
+    padding: 0.5rem 1rem;
+    font-size: 0.75rem;
+    width: auto;
+    max-width: 200px;
+    margin: 0 auto;
+    border-radius: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .custom-file-btn i {
+    margin-right: 0.375rem;
+    font-size: 0.8125rem;
   }
   
   .example-grid {
-    grid-template-columns: 1fr !important;
-    gap: 0.75rem;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.5rem;
+    margin-top: 1rem !important;
   }
   
   .example-card {
-    padding: 0.75rem;
+    border-radius: 0.5rem;
+  }
+
+  .example-image {
+    height: 80px;
   }
   
   .example-card h4 {
+    font-size: 0.75rem;
+    padding: 0.5rem;
+  }
+
+  .example-hover i {
+    font-size: 1rem;
+  }
+  
+  .result-container {
+    padding: 1.25rem !important;
+    border-radius: 0.875rem;
+  }
+
+  .placeholder-content {
+    min-height: 300px;
+    padding: 1.5rem;
+  }
+
+  .placeholder-content .food-image {
+    max-width: 250px;
+    height: 160px;
+    margin-bottom: 1.25rem;
+  }
+
+  .placeholder-content .food-info h2 {
+    font-size: 1.1rem;
+  }
+
+  .placeholder-content .food-info .subtext {
     font-size: 0.85rem;
-    margin-top: 0.5rem;
+  }
+  
+  .result-header {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+  
+  .food-image {
+    width: 100%;
+    height: 180px;
+    border-radius: 0.625rem;
+  }
+  
+  .food-info h2 {
+    font-size: 1.15rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .source-badge {
+    font-size: 0.8rem;
+    padding: 0.3rem 0.6rem;
+  }
+  
+  .nutrition-chart {
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+    padding: 1rem;
+  }
+  
+  .nutrient {
+    padding: 0.875rem;
+    gap: 0.875rem;
+    border-radius: 0.625rem;
+  }
+
+  .circle-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 0.95rem;
+  }
+
+  .nutrient-info h5 {
+    font-size: 0.95rem;
+  }
+  
+  .nutrient-info .value {
+    font-size: 1.05rem;
+  }
+
+  .nutrient-info .unit {
+    font-size: 0.85rem;
+  }
+  
+  .health-tip {
+    margin: 0 1rem 1.25rem 1rem;
+    padding: 1rem;
+    flex-direction: column;
+    text-align: center;
+    border-radius: 0.625rem;
+  }
+  
+  .health-tip i {
+    font-size: 1.1rem;
+  }
+  
+  .health-tip p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .error-card {
+    padding: 1.25rem;
+    border-radius: 0.625rem;
+  }
+
+  .error-icon {
+    font-size: 1.5rem;
+    margin-right: 0.75rem;
+  }
+
+  .error-content h4 {
+    font-size: 1rem;
+  }
+
+  .error-content p {
+    font-size: 0.85rem;
+  }
+}
+
+/* 响应式设计 - 小屏移动端（480px以下） */
+@media (max-width: 480px) {
+  .food-analyzer {
+    padding: 0.5rem 0;
+  }
+
+  header {
+    padding: 1rem 0.75rem;
+    margin-bottom: 1rem;
+  }
+  
+  .logo {
+    font-size: 1.3rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.3;
+  }
+
+  .logo i {
+    font-size: 1.2rem;
+  }
+  
+  .subtext {
+    font-size: 0.7rem;
+    display: block;
+    margin-top: 0.4rem;
+    line-height: 1.4;
+  }
+  
+  .tagline {
+    font-size: 0.8rem;
+    padding: 0 0.5rem;
+    line-height: 1.4;
+  }
+  
+  .main-container {
+    padding: 0.5rem;
+    gap: 1rem;
+  }
+  
+  .upload-card {
+    padding: 0.875rem;
+    border-radius: 0.625rem;
+  }
+
+  .upload-illustration {
+    margin-bottom: 0.625rem;
+  }
+  
+  .upload-illustration img {
+    width: 100px !important;
+    height: 70px !important;
+  }
+  
+  .upload-card h3 {
+    font-size: 0.8125rem;
+    margin: 0.5rem 0 0.375rem;
+    line-height: 1.3;
+  }
+  
+  .upload-card .subtext {
+    font-size: 0.65rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.3;
+  }
+  
+  .custom-file-btn {
+    padding: 0.45rem 0.875rem;
+    font-size: 0.7rem;
+    width: auto;
+    max-width: 180px;
+    margin: 0 auto;
+    border-radius: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .custom-file-btn i {
+    font-size: 0.75rem;
+    margin-right: 0.3rem;
+  }
+  
+  .example-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.375rem;
+    margin-top: 0.875rem !important;
+  }
+  
+  .example-card {
+    border-radius: 0.5rem;
+  }
+
+  .example-image {
+    height: 70px;
+  }
+
+  .example-hover i {
+    font-size: 0.9rem;
+  }
+  
+  .example-card h4 {
+    font-size: 0.7rem;
+    padding: 0.4rem;
+    margin-top: 0;
   }
   
   .result-container {
     padding: 1rem !important;
+    border-radius: 0.75rem;
+  }
+
+  .placeholder-content {
+    min-height: 250px;
+    padding: 1.25rem;
+  }
+
+  .placeholder-content .food-image {
+    max-width: 200px;
+    height: 140px;
+    margin-bottom: 1rem;
+    border-radius: 0.5rem;
+  }
+
+  .placeholder-content .food-image p {
+    font-size: 0.85rem;
+  }
+
+  .placeholder-content .food-info h2 {
+    font-size: 1rem;
+  }
+
+  .placeholder-content .food-info .subtext {
+    font-size: 0.8rem;
+  }
+  
+  .result-header {
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1.25rem;
   }
   
   .food-image {
-    height: 180px;
+    height: 160px;
+    border-radius: 0.5rem;
   }
   
   .food-info h2 {
-    font-size: 1.1rem;
-    margin-bottom: 0.5rem;
+    font-size: 1.05rem;
+    margin-bottom: 0.4rem;
+    line-height: 1.3;
   }
   
   .source-badge {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     padding: 0.25rem 0.5rem;
+  }
+
+  .source-badge i {
+    font-size: 0.7rem;
+    margin-right: 0.3rem;
   }
   
   .nutrition-chart {
-    gap: 0.75rem;
+    gap: 0.625rem;
+    padding: 0.875rem;
   }
   
   .nutrient {
-    padding: 0.625rem;
-    gap: 0.75rem;
+    padding: 0.75rem;
+    gap: 0.625rem;
+    border-radius: 0.5rem;
   }
   
   .circle-icon {
-    width: 36px;
-    height: 36px;
-    font-size: 0.9rem;
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
   }
   
   .nutrient-info h5 {
-    font-size: 0.9rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.2rem;
   }
   
   .nutrient-info .value {
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
   
   .nutrient-info .unit {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
   }
   
   .health-tip {
     margin: 0 0.75rem 1rem 0.75rem;
-    padding: 0.75rem;
+    padding: 0.875rem;
+    border-radius: 0.5rem;
+    gap: 0.75rem;
   }
   
   .health-tip i {
@@ -1077,7 +1307,33 @@ footer a {
   }
   
   .health-tip p {
-    font-size: 0.85rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .error-card {
+    padding: 1rem;
+    border-radius: 0.5rem;
+  }
+
+  .error-icon {
+    font-size: 1.25rem;
+    margin-right: 0.625rem;
+  }
+
+  .error-content h4 {
+    font-size: 0.95rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .error-content p {
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .error-content .subtext {
+    font-size: 0.75rem;
+    margin-top: 0.4rem;
   }
 }
 </style>

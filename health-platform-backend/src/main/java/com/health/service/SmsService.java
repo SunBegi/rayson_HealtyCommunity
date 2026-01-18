@@ -4,6 +4,8 @@ import com.aliyun.dysmsapi20170525.Client;
 import com.aliyun.dysmsapi20170525.models.SendSmsRequest;
 import com.aliyun.dysmsapi20170525.models.SendSmsResponse;
 import com.aliyun.teaopenapi.models.Config;
+import com.health.entity.SystemConfig;
+import com.health.repository.SystemConfigRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +23,9 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.Base64;
 
 /**
  * @Author: 黄日盛
@@ -36,6 +40,9 @@ public class SmsService {
 
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
+
+    @Autowired
+    private SystemConfigRepository systemConfigRepository;
 
     // 阿里云短信配置（从application.yml读取）
     @Value("${aliyun.sms.enabled:false}")
@@ -65,36 +72,92 @@ public class SmsService {
      * @return 验证码（开发环境返回，生产环境不返回）
      */
     public String sendCode(String phone) {
+        SmsCodeResult result = sendCodeWithResult(phone);
+        return result.getCode();
+    }
+
+    /**
+     * 发送验证码并返回结果（包含是否使用真实短信的标记）
+     * @param phone 手机号
+     * @return 验证码结果（包含验证码和是否使用真实短信）
+     */
+    public SmsCodeResult sendCodeWithResult(String phone) {
         // 1. 生成随机6位验证码
         String code = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
+        
+        // 记录验证码日志（仅后端日志，开发调试用）
+        log.info("📱 生成验证码：{} 发送到手机号：{}", code, phone);
 
         // 2. 存储验证码到Redis，有效期5分钟
         redisTemplate.opsForValue().set("code:" + phone, code, 5, TimeUnit.MINUTES);
 
-        // 3. 双重保护机制：先尝试真实短信，失败则自动降级到模拟模式
-        if (smsEnabled && !accessKeyId.isEmpty() && !accessKeySecret.isEmpty()) {
+        // 3. 检查系统配置：是否启用真实短信
+        boolean realSmsEnabled = isRealSmsEnabled();
+
+        // 4. 双重保护机制：先尝试真实短信，失败则自动降级到模拟模式
+        boolean realSmsUsed = false;
+        if (realSmsEnabled && smsEnabled && !accessKeyId.isEmpty() && !accessKeySecret.isEmpty()) {
             // 尝试使用阿里云发送真实短信
             try {
                 sendRealSms(phone, code);
                 log.info("✅ 真实短信验证码已发送到手机号：{}", phone);
-                // 真实短信发送成功，直接返回
-                return code;
+                realSmsUsed = true;
             } catch (Exception e) {
                 // 真实短信发送失败，自动降级到模拟模式
                 log.warn("⚠️ 真实短信发送失败，自动降级到模拟模式，手机号：{}，错误：{}", phone, e.getMessage());
                 log.info("【模拟短信】发送验证码：{} 到手机号：{}（真实短信发送失败，已自动降级）", code, phone);
                 System.out.println("【模拟短信】发送验证码：" + code + " 到手机号：" + phone + "（真实短信发送失败，已自动降级）");
-                // 不抛出异常，继续使用模拟模式，确保功能可用
-                return code;
+                realSmsUsed = false;
             }
         } else {
             // 配置未启用，直接使用模拟模式
-            log.info("【模拟短信】发送验证码：{} 到手机号：{}（短信服务未启用）", code, phone);
+            log.info("【模拟短信】发送验证码：{} 到手机号：{}（短信服务未启用或系统配置已关闭）", code, phone);
             System.out.println("【模拟短信】发送验证码：" + code + " 到手机号：" + phone);
+            realSmsUsed = false;
         }
 
-        // 4. 返回验证码（开发环境调试用，生产环境建议不返回）
-        return code;
+        // 5. 返回结果
+        return new SmsCodeResult(code, realSmsUsed);
+    }
+
+    /**
+     * 检查系统配置：是否启用真实短信
+     * @return true-启用真实短信，false-使用系统生成验证码
+     */
+    private boolean isRealSmsEnabled() {
+        try {
+            Optional<SystemConfig> configOpt = systemConfigRepository.findByConfigKey("sms.real.enabled");
+            if (configOpt.isPresent()) {
+                String value = configOpt.get().getConfigValue();
+                return "true".equalsIgnoreCase(value) || "1".equals(value);
+            }
+            // 如果配置不存在，默认返回true（启用真实短信）
+            return true;
+        } catch (Exception e) {
+            log.error("读取系统配置失败，使用默认值（启用真实短信）", e);
+            return true;
+        }
+    }
+
+    /**
+     * 验证码发送结果
+     */
+    public static class SmsCodeResult {
+        private String code;
+        private boolean realSmsUsed;
+
+        public SmsCodeResult(String code, boolean realSmsUsed) {
+            this.code = code;
+            this.realSmsUsed = realSmsUsed;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public boolean isRealSmsUsed() {
+            return realSmsUsed;
+        }
     }
 
     /**

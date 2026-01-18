@@ -69,14 +69,23 @@ export const getHotQuestions = async (limit = 6) => {
 
 
 // 与AI聊天（明确返回Result结构）
-export const chatWithAI = async (message, mode = 'simple') => {
+export const chatWithAI = async (message, mode = 'simple', sessionId = null, messageOrder = null) => {
     try {
         const requestBody = {
             message: String(message).trim(),
-            mode
+            mode,
+            sessionId: sessionId,
+            messageOrder: messageOrder
         };
+        
+        // 添加token到请求头
+        const token = sessionStorage.getItem('token');
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
 
-        const response = await aiApi.post('/chat', requestBody);
+        const response = await aiApi.post('/chat', requestBody, { headers });
 
         // 核心修改：显式返回Result结构中的字段
         return {
@@ -91,7 +100,63 @@ export const chatWithAI = async (message, mode = 'simple') => {
     }
 };
 
+// 获取聊天会话列表（每个会话显示第一条消息）
+export const getChatSessions = async () => {
+    try {
+        const token = sessionStorage.getItem('token');
+        if (!token) {
+            return [];
+        }
+        
+        const baseURL = getApiBaseURL();
+        const response = await axios.get(`${baseURL}/chat-history/sessions`, {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.data.success) {
+            return response.data.data || [];
+        } else {
+            console.warn('获取会话列表失败:', response.data.message);
+            return [];
+        }
+    } catch (error) {
+        console.error('获取聊天会话列表失败:', error);
+        return [];
+    }
+};
+
+// 根据会话ID获取会话中的所有消息
+export const getSessionMessages = async (sessionId) => {
+    try {
+        const token = sessionStorage.getItem('token');
+        if (!token) {
+            return [];
+        }
+        
+        const baseURL = getApiBaseURL();
+        const response = await axios.get(`${baseURL}/chat-history/session/${sessionId}`, {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.data.success) {
+            return response.data.data || [];
+        } else {
+            console.warn('获取会话消息失败:', response.data.message);
+            return [];
+        }
+    } catch (error) {
+        console.error('获取会话消息失败:', error);
+        return [];
+    }
+};
+
 export const aiService = {
     getHotQuestions,
-    chatWithAI
+    chatWithAI,
+    getChatSessions,
+    getSessionMessages
 };

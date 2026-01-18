@@ -495,7 +495,7 @@
               >
                 <div class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</div>
                 <div class="content-info">
-                  <div class="content-title" :title="item.title">{{ item.title || '未命名' }}</div>
+                  <div class="content-title" :title="item.title">{{ truncateTitle(item.title || '未命名', 20) }}</div>
                   <div class="content-metrics">
                     <span class="metric-item">
                       <i class="fas fa-eye"></i>
@@ -520,7 +520,7 @@
               >
                 <div class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</div>
                 <div class="content-info">
-                  <div class="content-title" :title="item.title">{{ item.title || '未命名' }}</div>
+                  <div class="content-title" :title="item.title">{{ truncateTitle(item.title || '未命名', 20) }}</div>
                   <div class="content-metrics">
                     <span class="metric-item">
                       <i class="fas fa-eye"></i>
@@ -1888,10 +1888,13 @@ const loadContentContributionDashboard = async () => {
       };
       
       console.log('内容科普贡献看板数据加载成功:', contentDashboard.value);
+      console.log('趋势数据:', contentDashboard.value.trendData);
       
-      // 初始化趋势图表
+      // 初始化趋势图表 - 确保DOM已渲染
       await nextTick();
+      setTimeout(() => {
       initContentTrendChart();
+      }, 100);
     } else {
       console.warn('内容科普贡献看板API返回失败:', response);
     }
@@ -1917,7 +1920,18 @@ const loadContentContributionDashboard = async () => {
 // 初始化内容趋势图表
 const initContentTrendChart = () => {
   const chartDom = document.getElementById('content-trend-chart');
-  if (!chartDom || !contentDashboard.value.trendData || contentDashboard.value.trendData.length === 0) {
+  if (!chartDom) {
+    console.warn('图表容器不存在，跳过初始化');
+    return;
+  }
+  
+  // 如果数据为空，清空图表并显示提示
+  if (!contentDashboard.value.trendData || contentDashboard.value.trendData.length === 0) {
+    console.warn('趋势数据为空，清空图表');
+    if (contentTrendChart.value) {
+      contentTrendChart.value.dispose();
+      contentTrendChart.value = null;
+    }
     return;
   }
   
@@ -1929,78 +1943,135 @@ const initContentTrendChart = () => {
     contentTrendChart.value = echarts.init(chartDom, null, { renderer: 'canvas' });
     
     const trendData = contentDashboard.value.trendData;
-    const dates = trendData.map(d => d.date);
-    const articles = trendData.map(d => d.articles || 0);
-    const cards = trendData.map(d => d.cards || 0);
-    const videos = trendData.map(d => d.videos || 0);
-    const totals = trendData.map(d => d.total || 0);
+    
+    // 确保数据格式正确
+    if (!Array.isArray(trendData) || trendData.length === 0) {
+      console.warn('趋势数据格式错误或为空');
+      return;
+    }
+    
+    const dates = trendData.map(d => d && d.date ? d.date : '');
+    const articles = trendData.map(d => (d && typeof d.articles === 'number') ? d.articles : 0);
+    
+    // 确保所有数据都是有效的数字
+    const validArticles = articles.filter(val => typeof val === 'number' && !isNaN(val));
+    if (validArticles.length === 0 && articles.length > 0) {
+      console.warn('文章数据无效');
+    }
     
     const option = {
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross' }
+        axisPointer: { 
+          type: 'line',
+          label: {
+            backgroundColor: '#6a7985'
+          }
       },
-      legend: {
-        data: ['文章', '卡片', '视频', '总量'],
-        bottom: 10
+        formatter: function(params) {
+          if (!params || params.length === 0) return '';
+          const param = params[0];
+          return `${param.axisValue}<br/>文章数量: ${param.value}`;
+        }
       },
       grid: {
         left: '3%',
         right: '4%',
-        bottom: '15%',
+        bottom: '10%',
+        top: '10%',
         containLabel: true
       },
       xAxis: {
         type: 'category',
         boundaryGap: false,
         data: dates,
-        axisLine: { lineStyle: { color: '#94a3b8' } },
-        axisLabel: { color: '#475569' }
-      },
-      yAxis: [
-        {
-          type: 'value',
-          name: '数量',
-          axisLine: { lineStyle: { color: '#3b82f6' } },
-          axisLabel: { color: '#3b82f6' },
-          splitLine: { lineStyle: { color: '#e2e8f0' } }
+        axisLine: { 
+          lineStyle: { color: '#94a3b8' } 
+        },
+        axisLabel: { 
+          color: '#475569',
+          rotate: 0
         }
-      ],
+      },
+      yAxis: {
+          type: 'value',
+        name: '文章数量',
+        nameTextStyle: {
+          color: '#3b82f6'
+        },
+        axisLine: { 
+          lineStyle: { color: '#3b82f6' } 
+        },
+        axisLabel: { 
+          color: '#3b82f6' 
+        },
+        splitLine: { 
+          lineStyle: { 
+            color: '#e2e8f0',
+            type: 'dashed'
+          } 
+        }
+      },
       series: [
         {
-          name: '总量',
+          name: '文章',
           type: 'line',
           smooth: true,
-          itemStyle: { color: '#22c55e' },
-          lineStyle: { width: 3 },
-          areaStyle: { opacity: 0.2 },
-          data: totals
-        },
-        {
-          name: '文章',
-          type: 'bar',
-          itemStyle: { color: '#3b82f6' },
-          data: articles
-        },
-        {
-          name: '卡片',
-          type: 'bar',
-          itemStyle: { color: '#8b5cf6' },
-          data: cards
-        },
-        {
-          name: '视频',
-          type: 'bar',
-          itemStyle: { color: '#f59e0b' },
-          data: videos
+          symbol: 'circle',
+          symbolSize: 6,
+          itemStyle: { 
+            color: '#3b82f6',
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          },
+          lineStyle: { 
+            width: 3,
+            color: '#3b82f6'
+          },
+          areaStyle: { 
+            opacity: 0.2,
+            color: {
+              type: 'linear',
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: 'rgba(59, 130, 246, 0.3)' },
+                { offset: 1, color: 'rgba(59, 130, 246, 0.05)' }
+              ]
+            }
+          },
+          data: articles,
+          emphasis: {
+            focus: 'series',
+            itemStyle: {
+              borderWidth: 3
+            }
+          }
         }
       ]
     };
     
-    contentTrendChart.value.setOption(option);
+    contentTrendChart.value.setOption(option, true); // 第二个参数 true 表示不合并，完全替换
+    
+    console.log('文章趋势图表初始化成功，数据点数量:', dates.length);
+    console.log('日期数据:', dates);
+    console.log('文章数据:', articles);
   } catch (error) {
     console.error('初始化内容趋势图表失败:', error);
+    if (contentTrendChart.value) {
+      contentTrendChart.value.dispose();
+      contentTrendChart.value = null;
+    }
   }
+};
+
+// 截断标题
+const truncateTitle = (title, maxLength) => {
+  if (!title) return '未命名';
+  if (title.length <= maxLength) return title;
+  return title.substring(0, maxLength) + '...';
 };
 
 // 获取排名样式类
@@ -7382,13 +7453,6 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.8);
   border-radius: 12px;
   border: 1px solid #dcfce7;
-  transition: all 0.3s ease;
-}
-
-.top-content-item:hover {
-  transform: translateX(4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border-color: #bbf7d0;
 }
 
 .rank-badge {
@@ -7433,6 +7497,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
+  word-break: break-all;
 }
 
 .content-metrics {

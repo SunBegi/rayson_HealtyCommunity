@@ -13,12 +13,11 @@
               <div class="logo-glow"></div>
             </div>
             <transition name="logo-text">
-              <span v-show="!sidebarCollapsed" class="logo-text">健康管理系统</span>
+              <span v-show="!sidebarCollapsed" class="logo-text" style="color: #2e7d32;">健康管理系统</span>
             </transition>
           </div>
           <div class="sidebar-toggle" @click="toggleSidebar" v-show="!sidebarCollapsed">
-            <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="6" width="36" height="36" rx="3" fill="none" stroke="#333" stroke-width="4" stroke-linejoin="round"/><path d="M16 6V42" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 42H19" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6H19" stroke="#333" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
+            <svg t="1768393078601" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="32413" width="128" height="128"><path d="M905.846154 236.307692h-787.692308a118.153846 118.153846 0 0 1 0-236.307692h787.692308a118.153846 118.153846 0 0 1 0 236.307692z m-787.692308 157.538462h551.384616a118.153846 118.153846 0 0 1 0 236.307692h-551.384616a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 551.384615h630.153846V472.615385H78.769231v78.76923z m39.384615 236.307693h315.076923a118.153846 118.153846 0 0 1 0 236.307692h-315.076923a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 945.230769h393.846154v-78.769231H78.769231v78.769231z" fill="#2e7d32" p-id="32414"></path></svg>          </div>
         </div>
 
         <!-- 优化的菜单 -->
@@ -132,6 +131,11 @@
                 <span>用户反馈</span>
               </div>
             </el-menu-item>
+            <el-menu-item index="/admin/user-permission-management" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <span>用户权限管理</span>
+              </div>
+            </el-menu-item>
           </el-sub-menu>
 
           <!-- 系统管理 -->
@@ -153,6 +157,11 @@
               <div class="sub-menu-content">
 <!--                <el-icon><User /></el-icon>-->
                 <span>管理员管理</span>
+              </div>
+            </el-menu-item>
+            <el-menu-item index="/admin/message-management" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <span>消息管理</span>
               </div>
             </el-menu-item>
 <!--            <el-menu-item index="/admin/admin-center" class="sub-menu-item">
@@ -204,6 +213,16 @@
               <div class="sub-menu-content">
 <!--                <el-icon><Tickets /></el-icon>-->
                 <span>AI问答配置</span>
+              </div>
+            </el-menu-item>
+            <el-menu-item index="/admin/ai-service-management" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <span>AI服务管理</span>
+              </div>
+            </el-menu-item>
+            <el-menu-item index="/admin/face-management" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <span>人脸数据管理</span>
               </div>
             </el-menu-item>
           </el-sub-menu>
@@ -377,18 +396,55 @@
       </div>
 
       <!-- 页脚 -->
-      <div class="footer">
+<!--      <div class="footer">
         <div class="footer-content">
           <div class="footer-left">
             © {{ currentYear }} 个性化健康管理平台 | 基于SpringBoot + Vue3开发
           </div>
           <div class="footer-right">
-            <a href="#">使用帮助</a>
-            <a href="#">隐私政策</a>
-            <a href="#">联系我们</a>
+            <a href="#" @click.prevent="handleHelpClick">使用帮助</a>
+            <a href="#" @click.prevent="handlePrivacyClick">隐私政策</a>
+            <a href="#" @click.prevent="handleContactClick">联系我们</a>
           </div>
         </div>
-      </div>
+      </div>-->
+<footer-bottom></footer-bottom>
+      <!-- 联系我们弹窗 -->
+      <Teleport to="body">
+        <div v-if="showContactDialog" class="modal-overlay contact-modal-overlay" @click="closeContactDialog">
+          <div class="modal-content contact-modal" @click.stop>
+            <div class="modal-header">
+              <h3> 联系我们</h3>
+              <button class="close-btn" @click="closeContactDialog">
+                 <el-icon><Close /></el-icon>
+              </button>
+            </div>
+            <div class="modal-body">
+              <div class="contact-content">
+                <div class="contact-info">
+                  <div class="contact-item">
+                   
+                    <div class="contact-details">
+                      <h4>邮箱地址</h4>
+                      <p class="contact-email">rayson_sun@foxmail.com</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="contact-tips">
+                  <p> 如果您遇到问题、困难或发现系统bug，请通过以上邮箱联系我们，我们会尽快为您处理。</p>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-primary" @click="copyEmail">
+               
+                复制邮箱地址
+              </button>
+              <button class="btn btn-secondary" @click="closeContactDialog">关闭</button>
+            </div>
+          </div>
+        </div>
+      </Teleport>
     </div>
   </div>
 </template>
@@ -426,6 +482,7 @@ import {
   Refresh,
   Clock
 } from '@element-plus/icons-vue';
+import FooterBottom from "@/components/FooterBottom.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -454,6 +511,9 @@ const adminInfo = ref({
   email: 'admin@healthsystem.com'
 });
 
+// 联系我们弹窗状态
+const showContactDialog = ref(false);
+
 // 模拟通知数据
 const notifications = ref([
   { id: 1, message: '有5条新评论需要审核', time: '10分钟前', type: 'comment', read: false },
@@ -472,6 +532,7 @@ const menuItems = ref([
   { name: '健康管理', path: '/admin/health', icon: 'fas fa-heartbeat' },
   { name: '健康科普管理', path: '/admin/health-science', icon: 'fas fa-heartbeat' },
   { name: '用户管理', path: '/admin/user', icon: 'fas fa-users' },
+  { name: '用户权限管理', path: '/admin/user-permission-management', icon: 'fas fa-shield-alt' },
   { name: '系统管理', path: '/admin/system', icon: 'fas fa-cogs' },
   { name: 'AI助手', path: '/admin/ai', icon: 'fas fa-robot' },
   { name: '数据分析', path: '/admin/analytics', icon: 'fas fa-chart-bar' },
@@ -616,7 +677,7 @@ const goToAnalytics = () => {
 };
 
 const goToSettings = () => {
-  router.push('/admin/system/settings');
+  router.push('/admin/system-settings');
 };
 
 // 全屏切换
@@ -754,7 +815,7 @@ const initAdminInfo = async () => {
         phone: parsedAdminInfo.phone || '',
         avatar: parsedAdminInfo.avatar || 'https://picsum.photos/id/237/200/200',
         role: '系统管理员', // 固定角色
-        email: parsedAdminInfo.phone ? `${parsedAdminInfo.phone}@healthsystem.com` : 'admin@healthsystem.com'
+        email: parsedAdminInfo.email || (parsedAdminInfo.phone ? `${parsedAdminInfo.phone}@healthsystem.com` : 'admin@healthsystem.com')
       };
 
       console.log('✅ 管理员信息加载成功:', adminInfo.value);
@@ -776,6 +837,52 @@ const initAdminInfo = async () => {
   }
 };
 
+// 页脚链接处理
+const handleHelpClick = () => {
+  ElMessage.info('功能正在开发中');
+};
+
+const handlePrivacyClick = () => {
+  ElMessage.info('功能正在开发中');
+};
+
+const handleContactClick = () => {
+  showContactDialog.value = true;
+};
+
+const closeContactDialog = () => {
+  showContactDialog.value = false;
+};
+
+const copyEmail = async () => {
+  try {
+    await navigator.clipboard.writeText('rayson_sun@foxmail.com');
+    ElMessage.success('邮箱地址已复制到剪贴板');
+  } catch (err) {
+    ElMessage.error('复制失败，请手动复制');
+  }
+};
+
+// 监听 sessionStorage 变化，同步更新管理员信息
+const syncAdminInfo = () => {
+  const adminInfoStr = sessionStorage.getItem('adminInfo');
+  if (adminInfoStr) {
+    try {
+      const parsedAdminInfo = JSON.parse(adminInfoStr);
+      adminInfo.value = {
+        nickname: parsedAdminInfo.nickname || adminInfo.value.nickname,
+        phone: parsedAdminInfo.phone || adminInfo.value.phone,
+        avatar: parsedAdminInfo.avatar || adminInfo.value.avatar,
+        role: adminInfo.value.role,
+        email: parsedAdminInfo.email || (parsedAdminInfo.phone ? `${parsedAdminInfo.phone}@healthsystem.com` : adminInfo.value.email)
+      };
+      console.log('✅ 管理员信息已同步:', adminInfo.value);
+    } catch (error) {
+      console.error('同步管理员信息失败:', error);
+    }
+  }
+};
+
 // 添加点击事件监听
 onMounted(() => {
   document.addEventListener('click', closeDropdowns);
@@ -788,12 +895,20 @@ onMounted(() => {
   nextTick(() => {
     initAnimations();
   });
+
+  // 监听 storage 事件，实现跨组件同步
+  window.addEventListener('storage', syncAdminInfo);
+  
+  // 使用自定义事件监听 sessionStorage 变化（同页面内）
+  window.addEventListener('adminInfoUpdated', syncAdminInfo);
 });
 
 // 组件销毁时移除事件监听
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeDropdowns);
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener('storage', syncAdminInfo);
+  window.removeEventListener('adminInfoUpdated', syncAdminInfo);
 });
 </script>
 
@@ -1005,8 +1120,8 @@ body {
   }
 
   .sidebar-toggle {
-    width: 36px;
-    height: 36px;
+    width: 26px;
+    height: 26px;
     border-radius: var(--radius-md);
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
@@ -2290,11 +2405,11 @@ body {
 /* 页脚样式 */
 .footer {
   padding: 24px 32px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  border-top: 1px solid var(--border-color);
+  background: linear-gradient(135deg, #f9fffe 0%, #f0fff4 100%);
+  border-top: 2px solid #c8e6c9;
   color: var(--text-secondary);
   font-size: 14px;
+  box-shadow: 0 -4px 16px rgba(76, 175, 80, 0.12);
 
   .footer-content {
     display: flex;
@@ -2480,6 +2595,239 @@ body {
     right: -16px;
     left: 16px;
   }
+}
+
+/* 弹窗基础样式 */
+.modal-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 2147483647 !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  overflow: auto !important;
+  padding: 20px !important;
+  margin: 0 !important;
+  isolation: isolate !important;
+  contain: layout style paint !important;
+  pointer-events: auto !important;
+}
+
+.modal-content {
+  background: white !important;
+  border-radius: 20px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3) !important;
+  max-width: 500px !important;
+  width: 90% !important;
+  max-height: 80vh !important;
+  overflow: hidden !important;
+  animation: modal-appear 0.3s ease !important;
+  position: relative !important;
+  z-index: 2147483647 !important;
+  margin: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  isolation: isolate !important;
+  contain: layout style paint !important;
+  transform: translateZ(0) !important;
+  pointer-events: auto !important;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 28px;
+  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.modal-header h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-header h3 i {
+  color: #16a34a;
+}
+
+.close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: #f3f4f6;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  transition: all 0.3s ease;
+}
+
+.close-btn:hover {
+  background: #ef4444;
+  color: white;
+  transform: scale(1.1);
+}
+
+.modal-body {
+  padding: 28px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 20px 28px 28px 28px;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn {
+  padding: 12px 24px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  min-width: 120px;
+  justify-content: center;
+}
+
+.btn.btn-primary {
+  background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+  color: white;
+  border-color: #16a34a;
+}
+
+.btn.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 25px rgba(22, 163, 74, 0.4);
+}
+
+.btn.btn-secondary {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  color: #374151;
+  border-color: #d1d5db;
+}
+
+.btn.btn-secondary:hover {
+  background: linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 联系我们弹窗样式 */
+.contact-modal-overlay {
+  z-index: 2147483647 !important;
+}
+
+.contact-modal {
+  z-index: 2147483647 !important;
+  max-width: 500px;
+}
+
+.contact-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border-radius: 12px;
+  border: 1px solid #bbf7d0;
+}
+
+.contact-item i {
+  font-size: 24px;
+  color: #16a34a;
+  margin-top: 4px;
+}
+
+.contact-details h4 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.contact-email {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #16a34a;
+  word-break: break-all;
+}
+
+.contact-tips {
+  padding: 16px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-radius: 12px;
+  border-left: 4px solid #f59e0b;
+}
+
+.contact-tips p {
+  margin: 0;
+  color: #92400e;
+  font-size: 14px;
+  line-height: 1.6;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.contact-tips i {
+  color: #f59e0b;
+  font-size: 16px;
+  margin-top: 2px;
 }
 
 /* 暗色主题响应式调整 */

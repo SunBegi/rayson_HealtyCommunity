@@ -95,6 +95,11 @@
                     <div class="notification-content">
                       <span class="nickname">{{ notification.senderNickname || '有人' }}</span>
                       <span v-html="getNotificationMessage(notification)"></span>
+                      <!-- 评论内容预览 -->
+                      <span v-if="notification.type === 'COMMENT' && notification.eventData?.content" class="comment-preview" @click.stop="showCommentDetail(notification)">
+                        <span class="comment-text">{{ getCommentPreview(notification.eventData.content) }}</span>
+                        <span v-if="notification.eventData.content.length > 50" class="comment-more">点击查看全部</span>
+                      </span>
                     </div>
                     <div class="notification-time">{{ formatTime(notification.createdAt) }}</div>
                   </div>
@@ -158,14 +163,13 @@
                   @click="handleNotificationClick(notification)"
                 >
                   <img 
-                    v-if="notification.senderAvatar" 
                     class="avatar" 
-                    :src="notification.senderAvatar" 
+                    :src="getSystemNotificationAvatar(notification)" 
                     alt="头像"
                   />
-                  <div class="content-wrapper">
+                    <div class="content-wrapper">
                     <div class="notification-content">
-                      <span class="nickname">{{ notification.senderNickname || '系统通知' }}</span>
+                      <span class="nickname">{{ '智慧健康社区：' }}</span>
                       <span v-html="getNotificationMessage(notification)"></span>
                     </div>
                     <div class="notification-time">{{ formatTime(notification.createdAt) }}</div>
@@ -191,16 +195,23 @@
                 :key="thread.id"
                 class="thread-item"
                 :class="{ active: selectedThreadId === thread.id, 'is-blocked': blockedUserIds.includes(thread.peerId) }"
-                @click="selectThread(thread.id)"
+                @click="thread.id ? selectThread(thread.id) : createOrSelectThread(thread.peerId)"
                 @contextmenu.prevent="handleThreadRightClick($event, thread)"
               >
                 <div class="thread-avatar">
-                  <el-avatar :src="thread.avatar" :size="40">
+                  <el-tooltip content="进入主页" placement="top" effect="dark">
+                    <el-avatar 
+                      :src="thread.avatar" 
+                      :size="40"
+                      style="cursor: pointer;"
+                      @click.stop="handleAvatarClick(thread.peerId)"
+                    >
                     <el-icon><User /></el-icon>
                   </el-avatar>
+                  </el-tooltip>
                 </div>
                 <div class="thread-info">
-                  <div class="thread-name">
+                  <div class="thread-name" :class="{ 'official-account': thread.peerId === 1 }">
                     {{ thread.name }}
                     <el-tag v-if="blockedUserIds.includes(thread.peerId)" type="info" size="small" effect="plain" style="margin-left:8px;">已拉黑</el-tag>
                   </div>
@@ -208,8 +219,14 @@
                 </div>
                 <div class="thread-actions">
                 <div v-if="thread.unreadCount > 0" class="unread-count">{{ thread.unreadCount }}</div>
+                  <!-- 官方账号显示认证图标，其他用户显示删除按钮 -->
+                  <div v-if="thread.peerId === 1" class="official-badge" title="官方认证账号">
+                    <svg t="1764880652127" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="9540" width="20" height="20">
+                      <path d="M975.858788 367.428692c-52.374488-31.779107-96.124906-108.371873-97.148768-170.276155-1.023862-61.825523-51.153729-104.433942-111.44346-94.786009-60.407868 9.687311-142.395601-20.595381-182.444363-67.22049-40.088142-46.664487-105.615321-46.664487-145.703463 0-40.048763 46.703867-122.075874 76.94718-182.444363 67.338628-60.250351-9.76607-110.537735 32.842348-111.600977 94.667871C144.049532 259.056819 100.377872 335.649586 48.042763 367.428692c-52.374488 31.818486-63.676351 97.148768-25.202761 145.230912 38.434211 48.042763 53.555867 135.149807 33.708693 193.628088-19.965312 58.438902 12.877036 115.893322 72.772973 127.667737 59.974696 11.813794 126.840771 68.677524 148.814429 126.407599 21.81614 57.690695 83.444767 80.333801 136.764359 50.405522 53.477109-30.007038 140.781049-30.007038 194.218778 0 53.319592 29.928279 114.987598 7.285173 136.803738-50.405522 21.855519-57.730075 88.800354-114.593805 148.775049-126.407599 59.935316-11.774415 92.698906-69.228835 72.851732-127.667737-19.965312-58.478282-4.804276-145.585325 33.669314-193.628088 38.276694-48.042763 26.856692-113.412425-25.360279-145.230912zM474.914531 783.589286L248.562232 557.355125l90.493664-90.493664 135.819255 135.819255 226.31292-226.312919 90.493664 90.493664-316.806584 316.767204z" fill="#3afa46" p-id="9541"></path>
+                    </svg>
+                  </div>
                   <el-button 
-                    v-if="selectedThreadId === thread.id"
+                    v-else-if="selectedThreadId === thread.id"
                     :icon="Delete" 
                     circle 
                     size="small" 
@@ -230,6 +247,14 @@
               <div class="setting-item">
                 <div class="setting-title">私信发送限制</div>
                 <div class="setting-desc">未关注用户：对方未回复前最多发送3条消息，回复后可继续正常发送。已关注用户无限制。</div>
+              </div>
+              <div class="setting-item">
+                <div class="setting-title">清空私信说明</div>
+                <div class="setting-desc">清空私信只会删除您这边的会话和聊天记录，对方那边的记录不会被删除，对方仍可以看到。发送限制不会重置，仍然基于对方接收到的消息数。删除后无法恢复，请谨慎操作。</div>
+              </div>
+              <div class="setting-item">
+                <div class="setting-title">三互动集</div>
+                <div class="setting-desc">"三互动集"是消息中心的一个功能模块，用于集中展示您收到的点赞、收藏、关注等互动消息。当其他用户对您的内容进行点赞、收藏，或关注您时，这些互动消息会显示在"三互动集"中，方便您统一查看和管理。</div>
               </div>
               <div class="setting-item">
                 <div class="setting-title">消息撤回</div>
@@ -433,9 +458,20 @@
             
             
             <!-- 消息限制提示 -->
+            <!-- 限制提示：未关注且对方未回复 -->
             <div v-if="!isFollowing && remainingMessages >= 0 && remainingMessages <= 3" class="message-limit-banner">
               <el-icon><Warning /></el-icon>
               <span>对方未回复之前最多只能发送3条消息，剩余{{ remainingMessages }}条</span>
+            </div>
+            <!-- 无限制提示：已关注对方 -->
+            <div v-if="isFollowing && remainingMessages === -1" class="message-unlimit-banner">
+              <el-icon><Check /></el-icon>
+              <span>已关注对方，可以无限发送消息</span>
+            </div>
+            <!-- 无限制提示：对方已回复 -->
+            <div v-if="!isFollowing && remainingMessages === -1" class="message-unlimit-banner">
+              <el-icon><Check /></el-icon>
+              <span>对方已回复，可以无限发送消息</span>
             </div>
             
             <!-- 输入区域 -->
@@ -619,6 +655,28 @@
     </template>
   </el-dialog>
 
+  <!-- 评论详情弹窗 -->
+  <el-dialog
+    v-model="showCommentDialog"
+    title="评论详情"
+    width="500px"
+    :show-close="true"
+  >
+    <div v-if="selectedComment" style="padding: 10px 0;">
+      <div style="margin-bottom: 15px;">
+        <span style="font-weight: 600; color: #333;">{{ selectedComment.senderNickname || '有人' }}</span>
+        <span style="color: #666; margin-left: 10px;">评论了你的文章《{{ selectedComment.eventData?.articleTitle || '未知文章' }}》</span>
+      </div>
+      <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; line-height: 1.6; color: #333;">
+        {{ selectedComment.eventData?.content || '暂无内容' }}
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="showCommentDialog = false">关闭</el-button>
+      <el-button type="primary" @click="goToArticleFromComment">查看文章</el-button>
+    </template>
+  </el-dialog>
+
   <!-- 线程右键菜单 -->
   <div
     v-if="threadContextMenuVisible && contextThread"
@@ -727,10 +785,12 @@ import {
 } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import wsManager from '@/utils/websocket'
+import { emitter } from '@/utils/eventBus.js'
 import EmojiPicker from '@/components/EmojiPicker.vue'
 import feedbackBackground from '@/assets/picture/food/feedback.png'
 import uploadAxios from '@/utils/uploadAxios'
-import { getBackendBaseURL } from '@/utils/apiBase'
+import { getFileUrl, getImageUrl as getFileImageUrl } from '@/utils/filePath'
+import systemLogo from '@/assets/picture/logo/logo.png'
 
 // 路由和参数
 const route = useRoute()
@@ -765,6 +825,8 @@ const showEmojiPicker = ref(false)
 const messagesContainer = ref(null)
 const showBlockDialog = ref(false)
 const isBlocking = ref(false)
+const showCommentDialog = ref(false)
+const selectedComment = ref(null)
 const blockedUserIds = ref([])  // 我拉黑了哪些人
 const blockedByUserIds = ref([])  // 我被哪些人拉黑了
 
@@ -814,14 +876,80 @@ const unreadLikes = ref(0)
 const unreadSystemNotifications = ref(0)
 const unreadMessages = ref(0)
 
+// 记录已处理过的警告和封禁通知ID，避免重复提示
+const processedNotificationIds = ref(new Set())
+
+// 从 sessionStorage 加载已处理的通知ID
+const loadProcessedNotifications = () => {
+  try {
+    const saved = sessionStorage.getItem('processedNotificationIds')
+    if (saved) {
+      const ids = JSON.parse(saved)
+      processedNotificationIds.value = new Set(ids)
+    }
+  } catch (error) {
+    console.error('加载已处理通知记录失败:', error)
+  }
+}
+
+// 保存已处理的通知ID到 sessionStorage
+const saveProcessedNotifications = () => {
+  try {
+    sessionStorage.setItem('processedNotificationIds', JSON.stringify(Array.from(processedNotificationIds.value)))
+  } catch (error) {
+    console.error('保存已处理通知记录失败:', error)
+  }
+}
+
+// 标记通知为已处理
+const markNotificationAsProcessed = (notificationId, isBanNotification = false) => {
+  if (notificationId) {
+    // 如果是封禁通知，使用特殊标识
+    const id = isBanNotification ? `ban_${notificationId}` : notificationId
+    processedNotificationIds.value.add(id)
+    saveProcessedNotifications()
+  }
+}
+
+// 检查通知是否已处理
+const isNotificationProcessed = (notificationId, isBanNotification = false) => {
+  if (!notificationId) return false
+  // 如果是封禁通知，检查两种格式（带ban_前缀和原始ID）
+  if (isBanNotification) {
+    return processedNotificationIds.value.has(`ban_${notificationId}`) || 
+           processedNotificationIds.value.has(notificationId)
+  }
+  return processedNotificationIds.value.has(notificationId)
+}
+
+// 清除封禁相关的处理记录（解封后调用）
+const clearBanNotificationRecords = () => {
+  // 清除所有以 ban_ 开头的处理记录
+  const idsToRemove = []
+  processedNotificationIds.value.forEach(id => {
+    if (typeof id === 'string' && id.startsWith('ban_')) {
+      idsToRemove.push(id)
+    }
+  })
+  idsToRemove.forEach(id => processedNotificationIds.value.delete(id))
+  saveProcessedNotifications()
+  console.log('已清除封禁通知处理记录，清除数量:', idsToRemove.length)
+}
+
 // 计算属性
 const selectedThread = computed(() => {
-  return messageThreads.value.find(t => t.id === selectedThreadId.value)
+  if (!selectedThreadId.value) return null
+  return messageThreads.value.find(t => t.id === selectedThreadId.value) || null
 })
 
 const canSendMessage = computed(() => {
-  // -1 表示已关注，无限制
-  return isFollowing.value || remainingMessages.value === -1 || remainingMessages.value > 0
+  const canSend = isFollowing.value || remainingMessages.value === -1 || remainingMessages.value > 0
+  console.log('[canSendMessage] 检查发送权限:', {
+    isFollowing: isFollowing.value,
+    remainingMessages: remainingMessages.value,
+    canSend: canSend
+  })
+  return canSend
 })
 
 const uploadUrl = computed(() => '/api/dm/image')
@@ -888,12 +1016,57 @@ const switchTab = async (tab) => {
   }
 }
 
+// 检查用户当前的真实封禁状态
+const checkUserBanStatus = async () => {
+  try {
+    const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+    if (!userInfo.id) {
+      return false // 没有用户ID，返回未封禁
+    }
+    
+    // 调用后端API获取最新的用户信息（包括封禁状态）
+    const response = await request.get(`/api/user/${userInfo.id}`)
+    if (response.code === '200' && response.data) {
+      const isBanned = response.data.isBanned === true || response.data.isBanned === 'true'
+      
+      // 如果用户已解封，清除封禁相关的处理记录
+      if (!isBanned) {
+        clearBanNotificationRecords()
+        // 更新 sessionStorage 中的用户信息
+        const updatedUserInfo = { ...userInfo, isBanned: false, banUntil: null, banReason: null }
+        sessionStorage.setItem('userInfo', JSON.stringify(updatedUserInfo))
+        currentUserInfo.value = updatedUserInfo
+      } else {
+        // 如果用户被封禁，更新 sessionStorage 中的用户信息
+        const updatedUserInfo = { 
+          ...userInfo, 
+          isBanned: true,
+          banUntil: response.data.banUntil || null,
+          banReason: response.data.banReason || null
+        }
+        sessionStorage.setItem('userInfo', JSON.stringify(updatedUserInfo))
+        currentUserInfo.value = updatedUserInfo
+      }
+      
+      return isBanned
+    }
+    return false
+  } catch (error) {
+    console.error('检查用户封禁状态失败:', error)
+    // 如果检查失败，假设用户未封禁（避免误判）
+    return false
+  }
+}
+
 const loadCurrentUserInfo = async () => {
   try {
     const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
     currentUserId.value = userInfo.id
     currentUserInfo.value = userInfo
     console.log('当前用户信息:', userInfo)
+    
+    // 检查用户当前的真实封禁状态
+    await checkUserBanStatus()
   } catch (error) {
     console.error('加载当前用户信息失败:', error)
   }
@@ -995,6 +1168,9 @@ const loadLikeNotifications = async () => {
   }
 }
 
+// 密码重置通知自动删除定时器
+// 注：通知定时删除由后端处理
+
 // 加载系统通知（包含管理员系统通知，如密码重置）
 const loadSystemNotifications = async () => {
   try {
@@ -1009,18 +1185,86 @@ const loadSystemNotifications = async () => {
         if (typeof notif.eventData !== 'object' || notif.eventData === null) notif.eventData = {}
         return notif
       })
-      // 系统通知：主要是管理端发送的通知（如PASSWORD_RESET），排除用户互动通知（点赞、收藏、关注、评论）
-      // 系统通知类型：PASSWORD_RESET 或其他非互动类型的通知
+      // 系统通知：只显示系统发送的通知（senderId为null或type为PASSWORD_RESET或SYSTEM_NOTIFICATION）
+      // 系统通知的判断标准：
+      // 1. type === 'PASSWORD_RESET'（密码重置通知）
+      // 2. type === 'SYSTEM_NOTIFICATION'（管理员发送的系统通知）
+      // 3. senderId === null 或 senderId === undefined（系统发送的通知）
+      // 4. senderNickname 是系统名称（可选，作为额外判断）
       systemNotifications.value = processed.filter(n => {
-        // 明确是系统通知类型（如密码重置）
-        if (n.type === 'PASSWORD_RESET') return true
-        // 排除用户互动通知
-        if (n.type === 'LIKE' || n.type === 'COLLECT' || n.type === 'FOLLOW' || n.type === 'COMMENT') return false
-        // 其他类型（如系统通知、管理员通知等）也显示
-        return true
+        // 明确是系统通知类型（如密码重置、系统通知）
+        if (n.type === 'PASSWORD_RESET' || n.type === 'SYSTEM_NOTIFICATION') return true
+        // 系统发送的通知（senderId为null）
+        if (!n.senderId || n.senderId === null) return true
+        // 排除所有用户互动通知（点赞、收藏、关注、评论等）
+        if (n.type === 'LIKE' || n.type === 'COLLECT' || n.type === 'FOLLOW' || n.type === 'COMMENT' || n.type === 'DIRECT_MESSAGE') return false
+        // 其他有senderId的通知都是用户发送的，不应该显示在系统通知中
+        return false
       }).sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt))
 
       unreadSystemNotifications.value = systemNotifications.value.filter(n => !n.isRead).length
+      
+      // 先检查用户当前的真实封禁状态
+      const isUserBanned = await checkUserBanStatus()
+      
+      // 如果用户已解封，清除封禁相关的处理记录，并跳过所有封禁通知的处理
+      if (!isUserBanned) {
+        clearBanNotificationRecords()
+      }
+      
+      // 检测封禁通知和警告通知（只处理未处理过的新通知）
+      systemNotifications.value.forEach(notif => {
+        const notificationId = notif.id || notif.createdAt || `${notif.title}_${notif.createdAt}`
+        
+        const eventData = notif.eventData || {}
+        const title = (eventData.title || notif.title || '').toString()
+        const message = (eventData.message || eventData.content || notif.content || '').toString()
+        
+        // 只有明确说明"已被封禁"、"账号已被封禁"、"永久封禁"等才认为是封禁通知
+        const isBanNotification = (title.includes('已被封禁') || message.includes('已被封禁') ||
+                                  title.includes('账号已被封禁') || message.includes('账号已被封禁') ||
+                                  title.includes('永久封禁') || message.includes('永久封禁')) &&
+                                  !title.includes('警告') && !message.includes('警告')
+        
+        // 警告通知（包含"警告"、"提醒"等，但不包含"已被封禁"）
+        const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
+                                      title.includes('提醒') || message.includes('提醒') ||
+                                      title.includes('违规') || message.includes('违规')) &&
+                                      !isBanNotification
+        
+        // 处理封禁通知
+        if (isBanNotification) {
+          // 如果用户已解封，跳过所有封禁通知的处理（即使通知未处理过）
+          if (!isUserBanned) {
+            // 用户已解封，标记封禁通知为已处理，避免再次弹窗
+            markNotificationAsProcessed(notificationId, true)
+            return
+          }
+          
+          // 如果通知已处理过，跳过弹窗
+          if (isNotificationProcessed(notificationId, true)) {
+            return
+          }
+          
+          // 用户确实被封禁，且通知未处理过，弹窗提示
+          handleBanNotification(notif, notificationId)
+          return
+        }
+        
+        // 处理警告通知
+        if (isWarningNotification) {
+          // 如果通知已处理过，跳过弹窗
+          if (isNotificationProcessed(notificationId, false)) {
+            return
+          }
+          
+          // 警告通知，只显示提示，不强制退出
+          handleWarningNotification(notif, notificationId)
+          return
+        }
+      })
+      
+      // 注：通知的定时删除由后端处理
     }
   } catch (e) {
     console.error('加载系统通知失败:', e)
@@ -1028,6 +1272,8 @@ const loadSystemNotifications = async () => {
     loading.value = false
   }
 }
+
+// 注：通知的定时删除由后端定时任务处理，前端不主动删除
 
 // 预加载回复未读数量（不加载详细列表）
 const loadReplyNotificationsCount = async () => {
@@ -1090,6 +1336,12 @@ const loadLikesNotificationsCount = async () => {
 const loadMessageThreads = async () => {
   try {
     loading.value = true
+    // 确保 currentUserId 已初始化（如果还没有，从 sessionStorage 读取）
+    if (!currentUserId.value) {
+      const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+      currentUserId.value = userInfo.id
+    }
+
     // 调用真实的API获取私信会话列表
     const response = await request.get('/api/dm/threads')
     if (response && response.data) {
@@ -1101,7 +1353,7 @@ const loadMessageThreads = async () => {
           threadMap.set(peerId, thread)
         }
       })
-      messageThreads.value = Array.from(threadMap.values()).map(thread => ({
+      const threads = Array.from(threadMap.values()).map(thread => ({
         id: thread.threadId, // 使用threadId作为会话ID
         peerId: thread.peer.id, // 对等用户的ID（用于选择会话）
         name: thread.peer.nickname,
@@ -1110,74 +1362,266 @@ const loadMessageThreads = async () => {
         unreadCount: thread.unreadCount || 0
       }))
       
+      // 如果当前登录用户是官方账号（ID为1），则不显示官方账号
+      const isCurrentUserOfficial = currentUserId.value === 1 || Number(currentUserId.value) === 1
+
+      if (isCurrentUserOfficial) {
+        // 当前用户是官方账号，过滤掉所有peerId为1的会话
+        messageThreads.value = threads.filter(t => t.peerId !== 1)
+      } else {
+        // 将官方账号（ID为1）排到最前面
+        const officialThread = threads.find(t => t.peerId === 1)
+        const otherThreads = threads.filter(t => t.peerId !== 1)
+        messageThreads.value = officialThread ? [officialThread, ...otherThreads] : threads
+
+        // 如果没有官方账号的会话，添加默认的官方账号会话
+        if (!officialThread) {
+          try {
+            // 获取官方账号信息
+            const officialUserResponse = await request.get('/api/user/1')
+            if (officialUserResponse && (officialUserResponse.code === '200' || officialUserResponse.success)) {
+              const officialUser = officialUserResponse.data || officialUserResponse
+              const defaultOfficialThread = {
+                id: null, // 没有真实会话ID，使用null
+                peerId: 1, // 官方账号ID
+                name: officialUser.nickname || '官方账号',
+                avatar: officialUser.avatar || '/default-avatar.jpg',
+                lastMessage: '暂无消息',
+                unreadCount: 0
+              }
+              // 将官方账号插入到最前面
+              messageThreads.value = [defaultOfficialThread, ...messageThreads.value]
+            }
+          } catch (error) {
+            console.warn('获取官方账号信息失败，使用默认信息:', error)
+            // 如果获取失败，使用默认信息
+            const defaultOfficialThread = {
+              id: null,
+              peerId: 1,
+              name: '官方账号',
+              avatar: '/default-avatar.jpg',
+              lastMessage: '暂无消息',
+              unreadCount: 0
+            }
+            messageThreads.value = [defaultOfficialThread, ...messageThreads.value]
+          }
+        }
+      }
+      
       // 计算未读消息总数
       unreadMessages.value = messageThreads.value.reduce((sum, thread) => sum + (thread.unreadCount || 0), 0)
       
       // 不自动选择任何会话，只有在通过私信按钮进入时（createOrSelectThread）才会选择
     } else {
-      // 如果没有数据，初始化为空数组
-      messageThreads.value = []
+      // 确保 currentUserId 已初始化（如果还没有，从 sessionStorage 读取）
+      if (!currentUserId.value) {
+        const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+        currentUserId.value = userInfo.id
+      }
+
+      // 如果没有数据，也要显示官方账号（除非当前用户是官方账号）
+      const isCurrentUserOfficial = currentUserId.value === 1 || Number(currentUserId.value) === 1
+
+      if (!isCurrentUserOfficial) {
+        try {
+          // 获取官方账号信息
+          const officialUserResponse = await request.get('/api/user/1')
+          if (officialUserResponse && (officialUserResponse.code === '200' || officialUserResponse.success)) {
+            const officialUser = officialUserResponse.data || officialUserResponse
+            messageThreads.value = [{
+              id: null,
+              peerId: 1,
+              name: officialUser.nickname || '官方账号',
+              avatar: officialUser.avatar || '/default-avatar.jpg',
+              lastMessage: '暂无消息',
+              unreadCount: 0
+            }]
+          } else {
+            // 如果获取失败，使用默认信息
+            messageThreads.value = [{
+              id: null,
+              peerId: 1,
+              name: '官方账号',
+              avatar: '/default-avatar.jpg',
+              lastMessage: '暂无消息',
+              unreadCount: 0
+            }]
+          }
+        } catch (error) {
+          console.warn('获取官方账号信息失败，使用默认信息:', error)
+          // 如果获取失败，使用默认信息
+          messageThreads.value = [{
+            id: null,
+            peerId: 1,
+            name: '官方账号',
+            avatar: '/default-avatar.jpg',
+            lastMessage: '暂无消息',
+            unreadCount: 0
+          }]
+        }
+      } else {
+        // 当前用户是官方账号，不显示官方账号会话
+        messageThreads.value = []
+      }
     }
   } catch (error) {
     console.error('加载消息线程失败:', error)
     ElMessage.error('加载消息线程失败')
-    messageThreads.value = []
+
+    // 确保 currentUserId 已初始化（如果还没有，从 sessionStorage 读取）
+    if (!currentUserId.value) {
+      const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+      currentUserId.value = userInfo.id
+    }
+
+    // 即使出错，也尝试显示官方账号（除非当前用户是官方账号）
+    const isCurrentUserOfficial = currentUserId.value === 1 || Number(currentUserId.value) === 1
+
+    if (!isCurrentUserOfficial) {
+      try {
+        const officialUserResponse = await request.get('/api/user/1')
+        if (officialUserResponse && (officialUserResponse.code === '200' || officialUserResponse.success)) {
+          const officialUser = officialUserResponse.data || officialUserResponse
+          messageThreads.value = [{
+            id: null,
+            peerId: 1,
+            name: officialUser.nickname || '官方账号',
+            avatar: officialUser.avatar || '/default-avatar.jpg',
+            lastMessage: '暂无消息',
+            unreadCount: 0
+          }]
+        } else {
+          messageThreads.value = [{
+            id: null,
+            peerId: 1,
+            name: '官方账号',
+            avatar: '/default-avatar.jpg',
+            lastMessage: '暂无消息',
+            unreadCount: 0
+          }]
+        }
+      } catch (fallbackError) {
+        console.warn('获取官方账号信息失败:', fallbackError)
+        messageThreads.value = [{
+          id: null,
+          peerId: 1,
+          name: '官方账号',
+          avatar: '/default-avatar.jpg',
+          lastMessage: '暂无消息',
+          unreadCount: 0
+        }]
+      }
+    } else {
+      // 当前用户是官方账号，不显示官方账号会话
+      messageThreads.value = []
+    }
   } finally {
     loading.value = false
   }
 }
 
 const createOrSelectThread = async (authorId) => {
+  console.log('[createOrSelectThread] ========== 创建或选择会话 ==========')
+  console.log('[createOrSelectThread] authorId:', authorId)
+  console.log('[createOrSelectThread] 当前会话列表:', messageThreads.value.map(t => ({ id: t.id, peerId: t.peerId, name: t.name })))
+  
   try {
-    console.log('createOrSelectThread 调用，authorId:', authorId)
-    console.log('当前会话列表:', messageThreads.value.map(t => ({ id: t.id, peerId: t.peerId, name: t.name })))
-    
     // 转换为数字进行比较
     const authorIdNum = Number(authorId)
-    console.log('authorId (字符串):', authorId, '转换为数字:', authorIdNum)
+    console.log('[createOrSelectThread] authorId (字符串):', authorId, '转换为数字:', authorIdNum)
     
     // 检查是否已存在与该作者的会话（使用 peerId 匹配，支持字符串和数字比较）
     const existingThread = messageThreads.value.find(t => 
       Number(t.peerId) === authorIdNum || String(t.peerId) === String(authorId)
     )
-    console.log('找到的已有会话:', existingThread)
+    console.log('[createOrSelectThread] 找到的已有会话:', existingThread)
     
-    if (existingThread) {
-      console.log('使用已有会话:', existingThread.id)
+    if (existingThread && existingThread.id !== null) {
+      console.log('[createOrSelectThread] 使用已有会话:', existingThread.id)
       selectedThreadId.value = existingThread.id  // 使用真实的 threadId
       await loadMessages()
+      // 创建会话后立即更新剩余消息数
+      await updateRemainingMessages()
       return
     }
     
-    // 如果没有现有会话，创建一个临时会话项
-    console.log('创建新临时会话')
-    const authorResponse = await request.get(`/api/user/${authorId}`)
-    if (authorResponse.data) {
-      const authorInfo = authorResponse.data
-      
-      const newThread = {
-        id: `temp-${Date.now()}`,  // 临时ID
-        peerId: authorId,           // 对等用户ID
-        name: authorInfo.nickname || '未知用户',
-        avatar: authorInfo.avatar || '/default-avatar.jpg',
-        lastMessage: '开始你们的对话吧',
-        unreadCount: 0
-      }
-      
-      // 再次检查是否已存在（防止重复）
-      const finalCheck = messageThreads.value.find(t => t.peerId === authorId)
-      if (finalCheck) {
-        console.log('再次检查发现已有会话，使用已有会话')
-        selectedThreadId.value = finalCheck.id
-        await loadMessages()
-      } else {
-        console.log('添加新临时会话到列表')
-        messageThreads.value.unshift(newThread)
-        selectedThreadId.value = newThread.id
+    // 如果已有会话但id为null（默认官方账号），需要创建临时会话
+    if (existingThread && existingThread.id === null) {
+      console.log('[createOrSelectThread] 已有会话id为null，创建临时会话')
+      // 移除默认的官方账号项
+      const officialIndex = messageThreads.value.findIndex(t => t.peerId === authorId && t.id === null)
+      if (officialIndex !== -1) {
+        messageThreads.value.splice(officialIndex, 1)
       }
     }
+    
+    // 如果没有现有会话，创建一个临时会话项
+    console.log('[createOrSelectThread] 创建新临时会话')
+    let authorInfo = null
+    try {
+      const authorResponse = await request.get(`/api/user/${authorId}`)
+      // 处理不同的响应格式
+      if (authorResponse && (authorResponse.code === '200' || authorResponse.success)) {
+        authorInfo = authorResponse.data || authorResponse
+      } else if (authorResponse && !authorResponse.code && !authorResponse.success) {
+        authorInfo = authorResponse
+      }
+    } catch (error) {
+      console.warn('[createOrSelectThread] 获取用户信息失败，使用默认信息:', error)
+    }
+    
+    // 使用获取到的用户信息或默认值
+    const newThread = {
+      id: `temp-${Date.now()}`,  // 临时ID
+      peerId: authorId,           // 对等用户ID
+      name: authorInfo?.nickname || '官方账号',
+      avatar: authorInfo?.avatar || '/default-avatar.jpg',
+      lastMessage: '开始你们的对话吧',
+      unreadCount: 0
+    }
+    
+    // 再次检查是否已存在（防止重复）
+    const finalCheck = messageThreads.value.find(t => t.peerId === authorId && t.id !== null)
+    if (finalCheck) {
+      console.log('[createOrSelectThread] 再次检查发现已有会话，使用已有会话')
+      selectedThreadId.value = finalCheck.id
+      await loadMessages()
+      await updateRemainingMessages()
+    } else {
+      console.log('[createOrSelectThread] 添加新临时会话到列表:', newThread)
+      // 如果已有官方账号的默认项（id为null），先移除它
+      const officialIndex = messageThreads.value.findIndex(t => t.peerId === authorId && t.id === null)
+      if (officialIndex !== -1) {
+        messageThreads.value.splice(officialIndex, 1)
+      }
+      messageThreads.value.unshift(newThread)
+      selectedThreadId.value = newThread.id
+      console.log('[createOrSelectThread] 临时会话已创建，selectedThreadId:', selectedThreadId.value)
+      console.log('[createOrSelectThread] selectedThread:', selectedThread.value)
+      
+      // 等待DOM更新
+      await nextTick()
+      
+      // 加载消息（即使没有消息，也会显示空状态）
+      await loadMessages()
+      
+      // 检查关注状态（通过获取文章列表检查，因为后端在getAllArticles中会返回isFollowed）
+      try {
+        const articleResponse = await request.get(`/api/article/getAllArticles?authorId=${authorId}&page=1&size=1`)
+        if (articleResponse?.content && articleResponse.content.length > 0) {
+          isFollowing.value = articleResponse.content[0].isFollowed === true
+          console.log('[createOrSelectThread] 关注状态:', isFollowing.value)
+        }
+      } catch (error) {
+        console.warn('[createOrSelectThread] 检查关注状态失败:', error)
+      }
+      
+      // 临时会话创建后，立即检查限制
+      await updateRemainingMessages()
+    }
+    console.log('[createOrSelectThread] ========== 创建或选择会话完成 ==========')
   } catch (error) {
-    console.error('创建会话失败:', error)
+    console.error('[createOrSelectThread] ❌ 创建会话失败:', error)
     ElMessage.error('创建会话失败')
   }
 }
@@ -1221,7 +1665,7 @@ const closeThread = async (threadId) => {
     
     if (!isTempThread) {
       await ElMessageBox.confirm(
-        '删除此会话将会清空所有聊天记录，且无法恢复。确定要删除吗？',
+        '删除此会话将会清空您这边的聊天记录，且无法恢复。注意：对方那边的聊天记录不会被删除，对方仍可以看到。发送限制不会重置，仍然基于对方接收到的消息数。确定要删除吗？',
         '确认删除',
         {
           confirmButtonText: '确定删除',
@@ -1281,27 +1725,49 @@ const loadMessages = async () => {
     
     // 查找当前线程对象获取peerId
     const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+    console.log('[loadMessages] 当前会话:', currentThread)
+    
     if (!currentThread) {
+      console.warn('[loadMessages] 找不到当前会话，清空消息列表')
       messages.value = []
       return
     }
     
     // 如果是临时会话（新会话），没有历史消息
     const threadIdStr = String(selectedThreadId.value)
+    console.log('[loadMessages] 检查是否为临时会话:', { threadIdStr, isTemp: threadIdStr.startsWith('temp-'), hasPeerId: !!currentThread.peerId })
+    
     if (threadIdStr.startsWith('temp-') || !currentThread.peerId) {
+      console.log('[loadMessages] 临时会话或无peerId，清空消息列表')
       messages.value = []
       return
     }
     
     // 调用真实的API获取消息历史（需要使用peerId）
+    console.log('[loadMessages] 请求消息历史, peerId:', currentThread.peerId)
     const response = await request.get(`/api/dm/history/${currentThread.peerId}`)
+    console.log('[loadMessages] 收到消息历史:', response.data)
+    
     if (response.data) {
       // 规范化每条消息，确保撤回状态正确
       messages.value = [...response.data].map(normalizeMessage).reverse()
+      console.log('[loadMessages] 已加载消息数量:', messages.value.length)
     }
     
     // 标记为已读
     await markMessageThreadAsRead()
+    
+    // 检查关注状态（通过获取文章列表检查，因为后端在getAllArticles中会返回isFollowed）
+    try {
+      const articleResponse = await request.get(`/api/article/getAllArticles?authorId=${currentThread.peerId}&page=1&size=1`)
+      if (articleResponse?.content && articleResponse.content.length > 0) {
+        isFollowing.value = articleResponse.content[0].isFollowed === true
+        console.log('[loadMessages] 关注状态:', isFollowing.value)
+      }
+    } catch (error) {
+      console.warn('[loadMessages] 检查关注状态失败:', error)
+      // 如果检查失败，保持当前状态
+    }
     
     // 获取剩余消息数
     await updateRemainingMessages()
@@ -1311,8 +1777,10 @@ const loadMessages = async () => {
     setTimeout(() => {
       scrollToBottom()
     }, 100)
+    
+    console.log('[loadMessages] ========== 加载消息完成 ==========')
   } catch (error) {
-    console.error('加载消息失败:', error)
+    console.error('[loadMessages] ❌ 加载消息失败:', error)
     ElMessage.error('加载消息失败')
   } finally {
     loadingMessages.value = false
@@ -1348,19 +1816,36 @@ const markMessageThreadAsRead = async () => {
 
 // 更新剩余消息数
 const updateRemainingMessages = async () => {
-  if (!selectedThreadId.value) return
+  console.log('[updateRemainingMessages] 开始更新剩余消息数, selectedThreadId:', selectedThreadId.value)
+  if (!selectedThreadId.value) {
+    console.log('[updateRemainingMessages] selectedThreadId为空，返回')
+    return
+  }
   
   try {
     // 查找当前线程对象获取peerId
     const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
     const threadIdStr = String(selectedThreadId.value)
-    if (!currentThread || !currentThread.peerId || threadIdStr.startsWith('temp-')) {
-      // 临时会话默认无限制
-      remainingMessages.value = -1
+    console.log('[updateRemainingMessages] 当前会话:', currentThread, 'threadIdStr:', threadIdStr)
+    
+    if (!currentThread || !currentThread.peerId) {
+      console.warn('[updateRemainingMessages] 找不到当前会话或peerId为空')
+      remainingMessages.value = 0 // 找不到会话时，设置为0，禁止发送
       return
     }
     
-    const response = await request.get(`/api/dm/remaining/${currentThread.peerId}`)
+    // 即使是临时会话，也要检查限制（通过peerId）
+    if (threadIdStr.startsWith('temp-')) {
+      console.log('[updateRemainingMessages] 临时会话，通过peerId检查限制:', currentThread.peerId)
+      // 临时会话也需要检查限制，不能默认无限制
+    }
+    
+    // 确保peerId是数字类型
+    const peerId = Number(currentThread.peerId)
+    console.log('[updateRemainingMessages] 请求剩余消息数, peerId:', peerId, '原始值:', currentThread.peerId)
+    const response = await request.get(`/api/dm/remaining/${peerId}`)
+    console.log('[updateRemainingMessages] 后端返回:', response.data)
+    
     if (response.data !== undefined) {
       let remaining = response.data
       // 前端兜底：如果已存在对方的任何一条消息（双方已对答），直接解除限制
@@ -1369,11 +1854,16 @@ const updateRemainingMessages = async () => {
         const senderId = m.sender?.id ?? m.senderId
         return senderId === peerId
       })
+      console.log('[updateRemainingMessages] 对方是否已回复:', hasPeerReply, '后端返回剩余数:', remaining)
       remainingMessages.value = hasPeerReply ? -1 : remaining
-      console.log('更新剩余消息数:', remainingMessages.value)
+      console.log('[updateRemainingMessages] 最终剩余消息数:', remainingMessages.value)
+    } else {
+      console.warn('[updateRemainingMessages] 后端返回数据为空')
+      remainingMessages.value = 0 // 如果后端没有返回，默认禁止发送
     }
   } catch (error) {
-    console.error('获取剩余消息数失败:', error)
+    console.error('[updateRemainingMessages] 获取剩余消息数失败:', error)
+    remainingMessages.value = 0 // 出错时禁止发送
   }
 }
 
@@ -1386,7 +1876,7 @@ const getMessageAvatar = (message) => {
   }
 }
 
-// 获取图片完整URL
+// 获取图片完整URL（使用统一的文件路径处理函数）
 const getImageUrl = (imagePath) => {
   if (!imagePath) {
     console.log('图片路径为空')
@@ -1395,33 +1885,17 @@ const getImageUrl = (imagePath) => {
   
   console.log('原始图片路径:', imagePath)
   
-  const backendBaseUrl = getBackendBaseURL()
-
-  // 如果已经是完整的URL，直接返回
-  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-    console.log('已经是完整URL，直接返回:', imagePath)
-    return imagePath
-  }
+  // 使用统一的文件路径处理函数，自动处理 /files/ 到 /media/ 的转换
+  const fileUrl = getFileImageUrl(imagePath)
   
-  // 处理相对路径，加上后端基础URL
-  const baseUrl = backendBaseUrl
-  let fullUrl = ''
-  
-  // 确保路径以 / 开头
-  if (imagePath.startsWith('/')) {
-    fullUrl = `${baseUrl}${imagePath}`
-  } else {
-    fullUrl = `${baseUrl}/${imagePath}`
-  }
-  
-  console.log('拼接后的完整URL:', fullUrl)
-  return fullUrl
+  console.log('处理后的文件URL:', fileUrl)
+  return fileUrl
 }
 
-// 获取音频完整URL
+// 获取音频完整URL（使用统一的文件路径处理函数）
 const getAudioUrl = (audioPath) => {
-  // 复用getImageUrl的逻辑
-  return getImageUrl(audioPath)
+  // 使用统一的文件路径处理函数
+  return getFileUrl(audioPath)
 }
 
 
@@ -1450,6 +1924,18 @@ const markNotificationAsRead = async (notificationId) => {
       // 更新未读计数
       unreadLikes.value = likeNotifications.value.filter(n => !n.isRead).length
       console.log('新的未读点赞数:', unreadLikes.value)
+    }
+
+    // 检查是否是系统通知
+    const systemIndex = systemNotifications.value.findIndex(n => n.id === notificationId)
+    if (systemIndex > -1) {
+      console.log('更新系统通知的本地状态')
+      systemNotifications.value[systemIndex].isRead = true
+      systemNotifications.value[systemIndex].read = true
+      unreadSystemNotifications.value = systemNotifications.value.filter(n => !n.isRead).length
+      // 通过事件总线通知通知中心同步已读状态
+      const { emitter } = await import('@/utils/eventBus.js')
+      emitter.emit('notification-marked-read', { source: 'message-center', notificationId })
     }
   } catch (error) {
     console.error('标记通知为已读失败:', error)
@@ -1513,9 +1999,15 @@ const clearAllLikes = async () => {
 const markAllNotificationsAsRead = async () => {
   try {
     await request.post('/api/notifications/markAllRead')
-    systemNotifications.value.forEach(n => n.isRead = true)
+    systemNotifications.value.forEach(n => {
+      n.isRead = true
+      n.read = true
+    })
     unreadSystemNotifications.value = 0
     ElMessage.success('已全部标记为已读')
+    // 通过事件总线通知通知中心同步已读状态
+    const { emitter } = await import('@/utils/eventBus.js')
+    emitter.emit('notifications-marked-read', { source: 'message-center' })
   } catch (error) {
     console.error('标记全部系统通知为已读失败:', error)
     ElMessage.error('操作失败')
@@ -1529,6 +2021,9 @@ const clearAllNotifications = async () => {
     systemNotifications.value = []
     unreadSystemNotifications.value = 0
     ElMessage.success('已清空系统通知')
+    // 通过事件总线通知通知中心同步清空状态
+    const { emitter } = await import('@/utils/eventBus.js')
+    emitter.emit('notifications-cleared', { source: 'message-center' })
   } catch (error) {
     console.error('清空系统通知失败:', error)
     ElMessage.error('操作失败')
@@ -1539,7 +2034,7 @@ const clearAllNotifications = async () => {
 const clearAllMessages = async () => {
   try {
     await ElMessageBox.confirm(
-      '清空所有私信将会删除所有会话和聊天记录，且无法恢复。确定要清空吗？',
+      '确定要清空所有私信吗？此操作将删除您这边的所有会话和聊天记录，且无法恢复。',
       '确认清空',
       {
         confirmButtonText: '确定清空',
@@ -1551,6 +2046,7 @@ const clearAllMessages = async () => {
     
     // 调用后端API清空所有私信
     const response = await request.delete('/api/dm/threads/all')
+    console.log('[clearAllMessages] 后端返回:', response)
     
     // 清空前端数据
     messageThreads.value = []
@@ -1558,7 +2054,10 @@ const clearAllMessages = async () => {
     selectedThreadId.value = null
     unreadMessages.value = 0
     
-    ElMessage.success(`已清空 ${response.data.data} 个会话`)
+    // 获取清空的会话数，处理可能的响应格式
+    const clearedCount = response?.data?.data ?? response?.data ?? 0
+    console.log('[clearAllMessages] 清空的会话数:', clearedCount)
+    ElMessage.success(`已清空 ${clearedCount} 个会话`)
   } catch (error) {
     if (error !== 'cancel') {
       console.error('清空消息失败:', error)
@@ -1583,6 +2082,16 @@ const getNotificationTarget = (notification) => {
   return '内容'
 }
 
+// 获取系统通知头像（系统消息使用系统logo）
+const getSystemNotificationAvatar = (notification) => {
+  // 如果是系统通知（PASSWORD_RESET类型或senderId为null），使用系统logo
+  if (notification.type === 'PASSWORD_RESET' || !notification.senderId) {
+    return systemLogo
+  }
+  // 否则使用发送者头像，如果没有则使用默认头像
+  return notification.senderAvatar || '/default-avatar.jpg'
+}
+
 // 生成通知消息
 const getNotificationMessage = (notification) => {
   const eventData = notification.eventData || {}
@@ -1590,23 +2099,107 @@ const getNotificationMessage = (notification) => {
   
   switch (notificationType) {
     case 'PASSWORD_RESET':
-      // 密码重置通知：显示新密码和修改提醒
-      const newPassword = eventData.newPassword || ''
+      // 密码重置通知
+      // 获取新密码（兼容多种字段名）
+      const newPassword = eventData.newPassword || eventData.originalPassword || ''
       const resetTime = eventData.resetTime ? new Date(eventData.resetTime).toLocaleString('zh-CN') : ''
-      if (newPassword) {
-        return `您的账户密码已被管理员重置。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请妥善保管密码，建议您尽快登录后自行修改密码。${resetTime ? `（重置时间：${resetTime}）` : ''}`
+      
+      // 判断重置方式：管理员重置、人脸识别找回、邮箱验证重置
+      if (eventData.adminAction) {
+        // 管理员重置密码
+        if (newPassword) {
+          return `您的账户密码已被管理员重置。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请妥善保管密码，建议您尽快登录后自行修改密码。${resetTime ? `（重置时间：${resetTime}）` : ''}`
+        }
+        return '您的账户密码已被管理员重置，请查看通知详情'
+      } else if (eventData.faceRecovery) {
+        // 人脸识别找回密码
+        if (newPassword) {
+          return `您的账户密码已通过人脸识别找回。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请谨慎保管。${resetTime ? `（找回时间：${resetTime}）` : ''}`
+        }
+        return '您的账户密码已通过人脸识别找回，请查看通知详情'
+      } else if (eventData.emailRecovery) {
+        // 邮箱验证重置密码
+        if (newPassword) {
+          return `您的账户密码已通过邮箱验证重置。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请谨慎保管。${resetTime ? `（重置时间：${resetTime}）` : ''}`
+        }
+        return '您的账户密码已通过邮箱验证重置，请查看通知详情'
+      } else if (eventData.phoneRecovery) {
+        // 手机号验证重置密码
+        if (newPassword) {
+          return `您的账户密码已通过手机号验证重置。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请谨慎保管。${resetTime ? `（重置时间：${resetTime}）` : ''}`
+        }
+        return '您的账户密码已通过手机号验证重置，请查看通知详情'
+      } else {
+        // 默认情况（兼容旧数据）
+        if (newPassword) {
+          return `您的账户密码已被系统重置。新密码：<strong style="color: #10b981; font-weight: 600;">${newPassword}</strong>。请谨慎保管。${resetTime ? `（重置时间：${resetTime}）` : ''}`
+        }
+        return '您的账户密码已被系统重置，请查看通知详情'
       }
-      return eventData && eventData.message ? eventData.message : '您的账户密码已被管理员重置，请尽快修改密码'
+    case 'SYSTEM_NOTIFICATION':
+      // 系统通知：显示标题和内容
+      const title = eventData.title || '系统通知'
+      const message = eventData.message || eventData.content || ''
+      if (message) {
+        return `<strong style="color: #1f2937; font-weight: 700; font-size: 15px;">${title}</strong>  ${message}`
+      }
+      return `<strong style="color: #1f2937; font-weight: 700; font-size: 15px;">${title}</strong>`
     case 'LIKE':
       return `点赞了你的文章《${eventData.articleTitle || '未知文章'}》`
     case 'COMMENT':
-      return `评论了你的文章《${eventData.articleTitle || '未知文章'}》`
+      return `评论了你的文章《${eventData.articleTitle || '未知文章'}》：`
     case 'COLLECT':
       return `收藏了你的文章《${eventData.articleTitle || '未知文章'}》`
     case 'FOLLOW':
       return `关注了你`
     default:
       return '系统通知'
+  }
+}
+
+// 获取评论预览（限制50个字符）
+const getCommentPreview = (content) => {
+  if (!content) return ''
+  if (content.length <= 50) return content
+  return content.substring(0, 50) + '...'
+}
+
+// 显示评论详情
+const showCommentDetail = (notification) => {
+  selectedComment.value = notification
+  showCommentDialog.value = true
+}
+
+// 从评论弹窗跳转到文章
+const goToArticleFromComment = () => {
+  if (selectedComment.value?.eventData?.articleId) {
+    router.push({
+      path: `/article/${selectedComment.value.eventData.articleId}`,
+      query: { from: router.currentRoute.value.path }
+    })
+    showCommentDialog.value = false
+  }
+}
+
+// 处理头像点击
+const handleAvatarClick = async (userId) => {
+  if (!userId) return
+  try {
+    await ElMessageBox.confirm(
+      '是否进入该用户的主页？',
+      '确认跳转',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'info'
+      }
+    )
+    router.push({
+      path: `/community/author/${userId}`,
+      query: { from: 'directMessage' }
+    })
+  } catch {
+    // 用户取消
   }
 }
 
@@ -1621,8 +2214,25 @@ const handleNotificationClick = async (notification) => {
   
   // 获取跳转信息
   const eventData = notification.eventData || {}
-  const articleId = eventData.articleId
+  const notificationType = notification.type
   
+  // 系统通知（包括PASSWORD_RESET）：跳转到系统通知标签页
+  if (notificationType === 'SYSTEM_NOTIFICATION' || notificationType === 'PASSWORD_RESET' || (!notification.senderId && notificationType !== 'PASSWORD_RESET')) {
+    // 如果当前不在 /directMessage 页面，则跳转过去
+    if (router.currentRoute.value.path !== '/directMessage') {
+      router.push({
+        path: '/directMessage',
+        query: { tab: 'notifications' }
+      })
+    } else {
+      // 如果已经在 /directMessage 页面，切换到系统通知标签页
+      activeTab.value = 'notifications'
+    }
+    return
+  }
+  
+  // 文章相关通知：跳转到文章详情页
+  const articleId = eventData.articleId
   if (articleId) {
     // 显示确认弹窗
     try {
@@ -1648,7 +2258,7 @@ const handleNotificationClick = async (notification) => {
 }
 
 // WebSocket 收到系统通知
-const handleWsNotification = (notif) => {
+const handleWsNotification = async (notif) => {
   try {
     let n = { ...notif }
     if (typeof n.eventData === 'string') {
@@ -1656,30 +2266,207 @@ const handleWsNotification = (notif) => {
     }
     n.isRead = n.read !== undefined ? n.read : (n.isRead ?? false)
 
-    // 系统通知：主要是管理端发送的通知（如PASSWORD_RESET），排除用户互动通知
+    // 检测封禁通知（只有明确说明"已被封禁"、"账号已被封禁"等才认为是封禁通知）
+    const notificationId = n.id || n.createdAt || `${n.title}_${n.createdAt}`
+    
+    const eventData = n.eventData || {}
+    const title = (eventData.title || n.title || '').toString()
+    const message = (eventData.message || eventData.content || n.content || '').toString()
+    // 只有明确说明"已被封禁"、"账号已被封禁"、"永久封禁"等才认为是封禁通知
+    // 警告通知（包含"警告"、"提醒"但不包含"已被封禁"）不算封禁通知
+    const isBanNotification = (title.includes('已被封禁') || message.includes('已被封禁') ||
+                              title.includes('账号已被封禁') || message.includes('账号已被封禁') ||
+                              title.includes('永久封禁') || message.includes('永久封禁')) &&
+                              !title.includes('警告') && !message.includes('警告')
+    
+    // 处理封禁通知
+    if (isBanNotification) {
+      // 先检查用户当前的真实封禁状态
+      const isUserBanned = await checkUserBanStatus()
+      
+      // 如果用户已解封，跳过封禁通知的处理，并标记为已处理
+      if (!isUserBanned) {
+        markNotificationAsProcessed(notificationId, true)
+        // 继续处理，添加到系统通知列表，但不弹窗
+      } else {
+        // 用户确实被封禁，检查通知是否已处理过
+        if (isNotificationProcessed(notificationId, true)) {
+          // 继续处理，添加到系统通知列表，但不弹窗
+        } else {
+          // 封禁通知，强制退出登录
+          handleBanNotification(n, notificationId)
+          return
+        }
+      }
+    } else {
+      // 非封禁通知，检查是否是警告通知
+      const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
+                                    title.includes('提醒') || message.includes('提醒') ||
+                                    title.includes('违规') || message.includes('违规')) &&
+                                    !isBanNotification
+      
+      if (isWarningNotification) {
+        // 警告通知，检查是否已处理过
+        if (isNotificationProcessed(notificationId, false)) {
+          // 继续处理，添加到系统通知列表，但不弹窗
+        } else {
+          // 显示警告提示，等待用户点击确认，不强制退出
+          handleWarningNotification(n, notificationId)
+          return
+        }
+      }
+    }
+
+    // 系统通知：只显示系统发送的通知（senderId为null或type为PASSWORD_RESET或SYSTEM_NOTIFICATION）
     const isSystemNotification = (n.type === 'PASSWORD_RESET') || 
-                                 !(n.type === 'LIKE' || n.type === 'COLLECT' || n.type === 'FOLLOW' || n.type === 'COMMENT')
+                                 (n.type === 'SYSTEM_NOTIFICATION') ||
+                                 (!n.senderId || n.senderId === null)
     
     if (isSystemNotification) {
-      systemNotifications.value.unshift(n)
-      if (!n.isRead) unreadSystemNotifications.value += 1
+      // 检查是否已存在（避免重复添加）
+      const existingIndex = systemNotifications.value.findIndex(existing => 
+        existing.id === n.id || 
+        (existing.id === undefined && existing.createdAt === n.createdAt)
+      )
+      
+      if (existingIndex === -1) {
+        systemNotifications.value.unshift(n)
+        if (!n.isRead) unreadSystemNotifications.value += 1
+      } else {
+        // 如果已存在，更新通知（可能状态有变化）
+        systemNotifications.value[existingIndex] = n
+      }
+      
+      // 注：通知的定时删除由后端处理
     }
   } catch (e) {
     console.error('处理WebSocket系统通知失败:', e)
   }
 }
 
+// 处理警告通知，只显示提示，不强制退出
+const handleWarningNotification = (notification, notificationId) => {
+  try {
+    const eventData = notification.eventData || {}
+    const title = eventData.title || notification.title || '违规行为警告'
+    const message = eventData.message || eventData.content || notification.content || '检测到您的账号存在违规行为'
+    
+    // 显示警告提示，等待用户点击确认，不强制退出
+    ElMessageBox.alert(
+      `${title}\n\n${message}\n\n请遵守社区规范，避免账号被封禁。`,
+      '违规行为警告',
+      {
+        confirmButtonText: '我知道了',
+        type: 'warning',
+        center: true,
+        dangerouslyUseHTMLString: false,
+        closeOnClickModal: false,
+        closeOnPressEscape: false,
+        callback: () => {
+          // 标记为已处理（警告通知）
+          markNotificationAsProcessed(notificationId, false)
+        }
+      }
+    )
+  } catch (error) {
+    console.error('处理警告通知失败:', error)
+  }
+}
+
+// 处理封禁通知，强制退出登录
+const handleBanNotification = (notification, notificationId) => {
+  try {
+    const eventData = notification.eventData || {}
+    const title = eventData.title || notification.title || '账号已被封禁'
+    const message = eventData.message || eventData.content || notification.content || '您的账号因违规行为已被封禁'
+    
+    // 显示封禁提示，等待用户点击确认或5秒后自动退出
+    ElMessageBox.alert(
+      `${title}\n\n${message}\n\n您的账号已被强制退出登录，如有疑问请联系客服：rayson_sun@foxmail.com`,
+      '账号异常',
+      {
+        confirmButtonText: '我知道了',
+        type: 'error',
+        center: true,
+        dangerouslyUseHTMLString: false,
+        closeOnClickModal: false,
+        closeOnPressEscape: false,
+        callback: () => {
+          // 标记为已处理（封禁通知）
+          markNotificationAsProcessed(notificationId, true)
+          
+          // 清除登录信息
+          sessionStorage.removeItem('token')
+          sessionStorage.removeItem('userInfo')
+          sessionStorage.removeItem('userId')
+          sessionStorage.removeItem('processedNotificationIds') // 清除处理记录
+          
+          // 关闭WebSocket连接
+          if (wsManager && wsManager.isConnected) {
+            wsManager.close()
+          }
+          
+          // 跳转到首页并强制刷新
+          window.location.href = '/'
+        }
+      }
+    )
+    
+    // 如果用户没有点击确认，5秒后强制退出
+    setTimeout(() => {
+      // 标记为已处理（封禁通知）
+      markNotificationAsProcessed(notificationId, true)
+      
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('userInfo')
+      sessionStorage.removeItem('userId')
+      sessionStorage.removeItem('processedNotificationIds') // 清除处理记录
+      if (wsManager && wsManager.isConnected) {
+        wsManager.close()
+      }
+      window.location.href = '/'
+    }, 5000)
+  } catch (error) {
+    console.error('处理封禁通知失败:', error)
+    // 即使出错也强制退出
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('userInfo')
+    sessionStorage.removeItem('userId')
+    sessionStorage.removeItem('processedNotificationIds')
+    window.location.href = '/'
+  }
+}
+
 const sendMessage = async () => {
+  console.log('[sendMessage] ========== 开始发送消息 ==========')
+  console.log('[sendMessage] selectedThreadId:', selectedThreadId.value)
+  console.log('[sendMessage] canSendMessage:', canSendMessage.value)
+  console.log('[sendMessage] remainingMessages:', remainingMessages.value)
+  console.log('[sendMessage] isFollowing:', isFollowing.value)
+  
   // 检查是否有内容可发送（文字、图片或音频）
-  if (!newMessage.value.trim() && !selectedImage.value) return
-  if (!canSendMessage.value) return
+  if (!newMessage.value.trim() && !selectedImage.value) {
+    console.log('[sendMessage] 没有内容可发送，返回')
+    return
+  }
+  
+  if (!canSendMessage.value) {
+    console.warn('[sendMessage] 发送权限检查失败，禁止发送')
+    ElMessage.warning('对方未回复之前，最多只能发送3条消息')
+    return
+  }
 
   // 查找当前会话获取 peerId（对应用户ID）
   const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+  console.log('[sendMessage] 当前会话:', currentThread)
+  
   if (!currentThread || !currentThread.peerId) {
+    console.error('[sendMessage] 会话信息错误:', { currentThread, selectedThreadId: selectedThreadId.value })
     ElMessage.error('无法发送消息：会话信息错误')
     return
   }
+  
+  console.log('[sendMessage] 准备发送消息到 peerId:', currentThread.peerId)
 
   // 判断发送的是图片还是音频
   let contentType = 'TEXT'
@@ -1688,8 +2475,8 @@ const sendMessage = async () => {
   // 如果有图片，优先发送图片（文字作为附加说明）
   // 注意：AUDIO类型只在uploadAudioAndSend中处理，这里不处理
   if (selectedImage.value) {
-    // 检查是否为音频（通过URL判断）
-    if (selectedImage.value.includes('/files/dm_audio_') || selectedImage.value.includes('.webm')) {
+    // 检查是否为音频（通过URL判断，兼容旧数据中的 /media/ 路径）
+    if (selectedImage.value.includes('/media/dm_audio_') || selectedImage.value.includes('/files/dm_audio_') || selectedImage.value.includes('.webm')) {
       console.warn('检测到音频URL，但sendMessage不应该处理AUDIO类型')
       // 不处理AUDIO类型，只处理IMAGE和TEXT
     } else {
@@ -1703,21 +2490,26 @@ const sendMessage = async () => {
     }
   }
 
+  // 确保receiverId是数字类型
+  const receiverId = Number(currentThread.peerId)
+  console.log('[sendMessage] receiverId类型转换:', { original: currentThread.peerId, converted: receiverId })
+
   const messageData = {
-    receiverId: currentThread.peerId,
+    receiverId: receiverId,  // 确保是数字类型
     contentType: contentType,
     content: content,
     clientMsgId: Date.now().toString()
   }
 
   // 创建一个临时消息（乐观更新）
+  // 注意：时间会在收到服务器确认后更新为服务器时间
   const tempMessage = {
     clientMsgId: messageData.clientMsgId,
     senderId: currentUserId.value,
     receiverId: currentThread.peerId,
     contentType: messageData.contentType,
     content: messageData.content,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(), // 临时时间，会被服务器时间替换
     isRead: false,
     sender: {
       id: currentUserId.value,
@@ -1727,13 +2519,15 @@ const sendMessage = async () => {
   }
   
   // 立即添加到消息列表（乐观更新）
+  console.log('[sendMessage] 添加临时消息到列表:', tempMessage)
   messages.value.push(tempMessage)
   
   // 保存待发送的内容（用于失败时恢复）
   const sendContent = contentType === 'TEXT' ? content : newMessage.value.trim()
   const sendImage = contentType === 'IMAGE' ? selectedImage.value : null
   
-  console.log('发送消息数据:', messageData)
+  console.log('[sendMessage] 发送消息数据:', messageData)
+  console.log('[sendMessage] 当前selectedThreadId:', selectedThreadId.value, '是否为临时会话:', String(selectedThreadId.value).startsWith('temp-'))
   
   // 清空输入
   newMessage.value = ''  // 清空文字
@@ -1747,17 +2541,22 @@ const sendMessage = async () => {
 
   try {
     // 使用WebSocket发送消息
+    console.log('[sendMessage] 尝试通过WebSocket发送')
     const success = wsManager.sendDirectMessage(messageData)
+    console.log('[sendMessage] WebSocket发送结果:', success)
+    
     if (!success) {
       // WebSocket发送失败，回退到HTTP
-      console.warn('WebSocket发送失败，使用HTTP回退')
+      console.warn('[sendMessage] WebSocket发送失败，使用HTTP回退')
       const response = await request.post('/api/dm/send', messageData)
+      console.log('[sendMessage] HTTP发送响应:', response)
       if (response.data) {
-        // 更新消息（将临时消息替换为真实消息）
+        // 更新消息（将临时消息替换为真实消息，使用服务器返回的时间）
         const index = messages.value.findIndex(m => m.clientMsgId === messageData.clientMsgId)
         if (index !== -1) {
+          const serverMessage = response.data
           messages.value[index] = {
-            ...response.data,
+            ...serverMessage,
             senderId: currentUserId.value,
             sender: {
               id: currentUserId.value,
@@ -1765,15 +2564,92 @@ const sendMessage = async () => {
               avatar: currentUserInfo.value?.avatar || '/default-avatar.jpg'
             }
           }
+          
+          // 如果当前会话是临时会话，更新为真实会话ID
+          const threadIdStr = String(selectedThreadId.value)
+          console.log('[sendMessage] 检查是否需要更新临时会话ID:', { threadIdStr, isTemp: threadIdStr.startsWith('temp-'), serverThreadId: serverMessage.threadId })
+          
+          if (threadIdStr.startsWith('temp-') && serverMessage.threadId) {
+            console.log('[sendMessage] 开始更新临时会话ID为真实ID')
+            // 先尝试通过当前selectedThreadId查找
+            let currentThreadIndex = messageThreads.value.findIndex(t => t.id === selectedThreadId.value)
+            console.log('[sendMessage] 通过selectedThreadId查找会话索引:', currentThreadIndex)
+            
+            // 如果找不到，尝试通过peerId查找（可能selectedThreadId已经变化）
+            if (currentThreadIndex === -1 && currentThread) {
+              console.log('[sendMessage] 通过peerId查找临时会话')
+              currentThreadIndex = messageThreads.value.findIndex(t => 
+                t.peerId === currentThread.peerId && String(t.id).startsWith('temp-')
+              )
+              console.log('[sendMessage] 通过peerId找到的会话索引:', currentThreadIndex)
+            }
+            
+            if (currentThreadIndex !== -1) {
+              const threadToUpdate = messageThreads.value[currentThreadIndex]
+              // 保存peerId，确保更新后仍能匹配
+              const savedPeerId = threadToUpdate.peerId
+              const oldThreadId = threadToUpdate.id
+              console.log('[sendMessage] 准备更新会话:', { oldThreadId, newThreadId: serverMessage.threadId, savedPeerId })
+              
+              // 先更新会话列表中的ID，确保 selectedThread 计算属性能正确找到会话
+              threadToUpdate.id = serverMessage.threadId
+              console.log('[sendMessage] 已更新会话列表中的ID')
+              
+              // 使用 nextTick 确保响应式更新完成后再更新 selectedThreadId
+              await nextTick()
+              console.log('[sendMessage] nextTick完成，检查更新后的会话')
+              
+              // 再次验证会话是否存在，确保不会导致闪退
+              const updatedThread = messageThreads.value.find(t => t.id === serverMessage.threadId)
+              console.log('[sendMessage] 更新后的会话:', updatedThread)
+              
+              if (updatedThread && updatedThread.peerId === savedPeerId) {
+                // 确保更新selectedThreadId时，selectedThread计算属性能找到会话
+                const oldSelectedThreadId = selectedThreadId.value
+                selectedThreadId.value = serverMessage.threadId
+                console.log('[sendMessage] ✅ 临时会话已更新为真实会话ID:', { oldSelectedThreadId, newSelectedThreadId: serverMessage.threadId, peerId: savedPeerId })
+                
+                // 验证selectedThread计算属性是否能找到会话
+                const verifyThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+                console.log('[sendMessage] 验证selectedThread:', verifyThread)
+                if (!verifyThread) {
+                  console.error('[sendMessage] ❌ 严重错误：更新后selectedThread找不到会话！')
+                }
+              } else {
+                console.error('[sendMessage] ❌ 更新会话ID失败：找不到更新后的会话或peerId不匹配', { updatedThread, savedPeerId })
+                // 如果更新失败，保持临时ID，避免闪退
+              }
+            } else {
+              console.warn('[sendMessage] ⚠️ 找不到临时会话，无法更新为真实会话ID')
+            }
+          }
         }
       }
     }
     
     // 发送成功后，重新获取剩余消息数（如果对方已有回复会自动解除限制）
+    console.log('[sendMessage] 发送成功，更新剩余消息数')
     await updateRemainingMessages()
+    console.log('[sendMessage] ========== 发送消息完成 ==========')
   } catch (error) {
-    console.error('发送消息失败:', error)
+    console.error('[sendMessage] ❌ 发送消息失败:', error)
     const errorMsg = error?.message || error?.response?.data?.message || ''
+    console.log('[sendMessage] 错误信息:', errorMsg)
+    
+    // 如果是限制错误，显示提示并移除临时消息
+    if (errorMsg.includes('最多只能发送3条消息')) {
+      console.log('[sendMessage] 检测到限制错误，移除临时消息')
+      const idx = messages.value.findIndex(m => m.clientMsgId === messageData.clientMsgId)
+      if (idx !== -1) {
+        messages.value.splice(idx, 1)
+        console.log('[sendMessage] 已移除临时消息，索引:', idx)
+      }
+      ElMessage.error(errorMsg)
+      // 更新剩余消息数
+      await updateRemainingMessages()
+      return
+    }
+    
     const idx = messages.value.findIndex(m => m.clientMsgId === messageData.clientMsgId)
     
     // 恢复输入内容（如果是发送失败）
@@ -2345,52 +3221,170 @@ const scrollToBottom = () => {
 }
 
 const formatTime = (dateString) => {
-  const date = new Date(dateString)
-  const now = new Date()
-  const diff = now - date
+  if (!dateString) return ''
   
-  if (diff < 60000) {
-    return '刚刚'
-  } else if (diff < 3600000) {
-    return `${Math.floor(diff / 60000)}分钟前`
-  } else if (diff < 86400000) {
-    return `${Math.floor(diff / 3600000)}小时前`
-  } else {
-    return date.toLocaleDateString()
+  let date
+  try {
+    if (typeof dateString === 'string') {
+      // 检查是否包含时区信息
+      const hasTimezone = dateString.includes('Z') || dateString.includes('+') || dateString.match(/[+-]\d{2}:\d{2}$/)
+      
+      // 匹配不带时区的ISO格式（可能包含毫秒）
+      // 格式类似 "2025-12-03T15:37:00" 或 "2025-12-03T15:37:00.123"
+      if (!hasTimezone && dateString.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?$/)) {
+        // 格式类似 "2025-12-03T15:37:00"，不带时区
+        // 后端返回的是服务器时区（Asia/Shanghai，UTC+8）的时间
+        // 手动添加UTC+8时区信息，让浏览器正确解析
+        date = new Date(dateString + '+08:00')
+        
+        // 如果解析失败，尝试直接解析
+        if (isNaN(date.getTime())) {
+          date = new Date(dateString)
+        }
+      } else {
+        // 包含时区信息，直接解析
+        date = new Date(dateString)
+      }
+    } else {
+      date = new Date(dateString)
+    }
+  } catch (e) {
+    console.error('日期解析异常:', dateString, e)
+    date = new Date(dateString)
   }
+  
+  // 检查日期是否有效
+  if (isNaN(date.getTime())) {
+    console.error('无效的日期:', dateString)
+    // 最后尝试：如果是标准格式但没有时区，添加UTC+8时区
+    if (typeof dateString === 'string' && dateString.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?$/)) {
+      try {
+        date = new Date(dateString + '+08:00')
+        if (isNaN(date.getTime())) {
+          return dateString // 仍然失败，返回原始字符串
+        }
+      } catch (e) {
+        return dateString
+      }
+    } else {
+      return dateString
+    }
+  }
+  
+  // 显示完整日期时间：年月日时分
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+
+  return `${year}-${month}-${day} ${hours}:${minutes}`
 }
 
 const formatDateTime = (dateString) => {
-  const date = new Date(dateString)
+  if (!dateString) return ''
+  
+  // 后端返回的格式是 "2025-12-03T15:37:00"（不带时区，但后端已指定为Asia/Shanghai时区，UTC+8）
+  // 关键问题：当浏览器解析不带时区的ISO字符串时，会将其作为本地时间解析
+  // 如果服务器时区是UTC+8，而用户时区也是UTC+8，则解析正确
+  // 如果服务器时区是UTC+8，而用户时区是UTC+0，则解析会错误（相差8小时）
+  
+  let date
+  try {
+    if (typeof dateString === 'string') {
+      // 检查是否包含时区信息
+      const hasTimezone = dateString.includes('Z') || dateString.includes('+') || dateString.match(/[+-]\d{2}:\d{2}$/)
+      
+      // 匹配不带时区的ISO格式（可能包含毫秒）
+      // 格式类似 "2025-12-03T15:37:00" 或 "2025-12-03T15:37:00.123"
+      if (!hasTimezone && dateString.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?$/)) {
+        // 格式类似 "2025-12-03T15:37:00"，不带时区
+        // 后端返回的是服务器时区（Asia/Shanghai，UTC+8）的时间
+        // 需要手动添加时区信息，然后让浏览器正确解析
+        
+        // 方案：手动添加UTC+8时区信息
+        // 这样浏览器会正确解析为UTC+8时区的时间，然后自动转换为用户本地时间显示
+        date = new Date(dateString + '+08:00')
+        
+        // 如果解析失败，尝试直接解析（假设用户和服务器在同一时区）
+        if (isNaN(date.getTime())) {
+          date = new Date(dateString)
+        }
+      } else {
+        // 包含时区信息，直接解析
+        date = new Date(dateString)
+      }
+    } else {
+      date = new Date(dateString)
+    }
+  } catch (e) {
+    console.error('日期解析异常:', dateString, e)
+    // 尝试直接解析
+    date = new Date(dateString)
+  }
+  
+  // 检查日期是否有效
+  if (isNaN(date.getTime())) {
+    console.error('无效的日期:', dateString)
+    // 最后尝试：如果是标准格式但没有时区，添加UTC+8时区（可能包含毫秒）
+    if (typeof dateString === 'string' && dateString.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?$/)) {
+      try {
+        date = new Date(dateString + '+08:00')
+        if (isNaN(date.getTime())) {
+          return dateString // 仍然失败，返回原始字符串
+        }
+      } catch (e) {
+        return dateString
+      }
+    } else {
+      return dateString
+    }
+  }
+  
+  // 使用本地时区显示时间（date对象已经转换为用户本地时间）
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const messageDate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
   
-  const diff = now - date
+  const diff = now.getTime() - date.getTime()
   
-  // 如果是今天，只显示时间
+  // 如果是今天，只显示时间（使用本地时区）
   if (today.getTime() === messageDate.getTime()) {
-    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${hours}:${minutes}`
   }
   
   // 如果是昨天
-  if (today.getTime() - messageDate.getTime() === 86400000) {
-    return '昨天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (messageDate.getTime() === yesterday.getTime()) {
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `昨天 ${hours}:${minutes}`
   }
   
-  // 如果是本周
-  if (diff < 604800000) {
+  // 如果是本周（7天内）
+  if (diff < 604800000 && diff > 0) {
     const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-    return weekdays[date.getDay()] + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${weekdays[date.getDay()]} ${hours}:${minutes}`
   }
   
   // 其他情况，显示完整日期时间
-  return date.toLocaleString('zh-CN', { 
-    month: '2-digit', 
-    day: '2-digit', 
-    hour: '2-digit', 
-    minute: '2-digit' 
-  })
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  
+  // 如果是今年，不显示年份
+  if (year === now.getFullYear()) {
+    return `${month}-${day} ${hours}:${minutes}`
+  } else {
+    return `${year}-${month}-${day} ${hours}:${minutes}`
+  }
 }
 
 const formatDuration = (seconds) => {
@@ -2518,8 +3512,9 @@ const recallMessageById = async (id) => {
 }
 
 // WebSocket事件处理
-const handleDirectMessage = (data) => {
-  console.log('收到WebSocket私信消息，完整数据:', data)
+const handleDirectMessage = async (data) => {
+  console.log('[handleDirectMessage] ========== 收到WebSocket私信消息 ==========')
+  console.log('[handleDirectMessage] 完整数据:', data)
   
   // WebSocket返回的数据结构: { type: 'dm', data: {...} }
   // 但是经过websocket.js处理，回调函数收到的是 data.data
@@ -2536,25 +3531,60 @@ const handleDirectMessage = (data) => {
     message = data
   }
   
-  console.log('解析后的消息:', message)
-  console.log('当前用户ID:', currentUserId.value, '当前会话ID:', selectedThreadId.value)
-  console.log('消息发送者:', message.senderId, '消息接收者:', message.receiverId)
+  console.log('[handleDirectMessage] 解析后的消息:', message)
+  console.log('[handleDirectMessage] 当前用户ID:', currentUserId.value, '当前会话ID:', selectedThreadId.value)
+  console.log('[handleDirectMessage] 消息发送者:', message.senderId, '消息接收者:', message.receiverId)
   
   // 获取当前会话的peerId
-  const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
-  const currentPeerId = currentThread?.peerId
+  let currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+  let currentPeerId = currentThread?.peerId
+  
+  console.log('[handleDirectMessage] 初始查找会话:', { currentThread, currentPeerId, selectedThreadId: selectedThreadId.value })
+  
+  // 如果是临时会话，可能还没有真实ID，需要通过peerId匹配
+  if (!currentThread && selectedThreadId.value) {
+    const threadIdStr = String(selectedThreadId.value)
+    console.log('[handleDirectMessage] 未找到会话，检查是否为临时会话:', threadIdStr)
+    
+    if (threadIdStr.startsWith('temp-')) {
+      console.log('[handleDirectMessage] 是临时会话，尝试通过peerId匹配')
+      // 临时会话：通过消息的receiverId或senderId来匹配
+      if (message.senderId === currentUserId.value) {
+        // 我发送的消息，通过receiverId匹配
+        console.log('[handleDirectMessage] 我发送的消息，通过receiverId匹配:', message.receiverId)
+        currentThread = messageThreads.value.find(t => t.peerId === message.receiverId)
+      } else if (message.receiverId === currentUserId.value) {
+        // 我接收的消息，通过senderId匹配
+        console.log('[handleDirectMessage] 我接收的消息，通过senderId匹配:', message.senderId)
+        currentThread = messageThreads.value.find(t => t.peerId === message.senderId)
+      }
+      currentPeerId = currentThread?.peerId
+      console.log('[handleDirectMessage] 通过peerId匹配后的会话:', { currentThread, currentPeerId })
+    }
+  }
   
   // 检查是否属于当前会话
   // 情况1: 我是接收者，对方是发送者（对方给我发消息）
+  // 注意：需要处理类型转换，因为peerId可能是字符串，而message.senderId可能是数字
   const isIncomingMessage = message.receiverId === currentUserId.value && 
-                            message.senderId === currentPeerId
+                            (Number(message.senderId) === Number(currentPeerId) || 
+                             (currentThread && Number(currentThread.peerId) === Number(message.senderId)))
   
   // 情况2: 我是发送者，对方是接收者（我刚刚发的消息被确认返回）
+  // 注意：需要处理类型转换，因为peerId可能是字符串，而message.receiverId可能是数字
   const isMyOutgoingMessage = message.senderId === currentUserId.value &&
-                              message.receiverId === currentPeerId
+                              (Number(message.receiverId) === Number(currentPeerId) ||
+                               (currentThread && Number(currentThread.peerId) === Number(message.receiverId)))
   
-  console.log('当前会话peerId:', currentPeerId)
-  console.log('是否属于当前会话:', isIncomingMessage || isMyOutgoingMessage)
+  console.log('[handleDirectMessage] 会话匹配结果:', {
+    currentPeerId,
+    currentThread,
+    messageSenderId: message.senderId,
+    messageReceiverId: message.receiverId,
+    isIncomingMessage,
+    isMyOutgoingMessage,
+    belongsToCurrentThread: isIncomingMessage || isMyOutgoingMessage
+  })
   
   if (isIncomingMessage || isMyOutgoingMessage) {
     // 规范化消息，确保撤回状态正确
@@ -2572,22 +3602,175 @@ const handleDirectMessage = (data) => {
     })
     
     if (!exists) {
-      console.log('添加到当前会话消息列表')
+      console.log('[handleDirectMessage] 添加到当前会话消息列表')
       messages.value.push(message)
       nextTick(() => {
         scrollToBottom()
       })
+      
     // 如果是对方发来的消息，视为已对答，解除限制
     const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
     if (currentThread) {
       const peerId = currentThread.peerId
       const senderId = message.sender?.id || message.senderId
-      if (senderId === peerId) {
+        console.log('[handleDirectMessage] 检查对方是否回复:', { senderId, peerId, match: Number(senderId) === Number(peerId) })
+        if (Number(senderId) === Number(peerId)) {
+          console.log('[handleDirectMessage] 对方已回复，解除限制')
         remainingMessages.value = -1
       }
     }
+      
+      // 如果是我发送的消息被确认返回，且当前会话是临时会话，更新为真实会话ID
+      if (isMyOutgoingMessage && message.threadId) {
+        const threadIdStr = String(selectedThreadId.value)
+        console.log('[handleDirectMessage] 检查是否需要更新临时会话ID:', { threadIdStr, isTemp: threadIdStr.startsWith('temp-'), messageThreadId: message.threadId })
+        
+        if (threadIdStr.startsWith('temp-')) {
+          console.log('[handleDirectMessage] 开始更新临时会话ID为真实ID')
+          // 先尝试通过当前selectedThreadId查找
+          let currentThreadIndex = messageThreads.value.findIndex(t => t.id === selectedThreadId.value)
+          console.log('[handleDirectMessage] 通过selectedThreadId查找会话索引:', currentThreadIndex)
+          
+          // 如果找不到，尝试通过peerId查找（可能selectedThreadId已经变化）
+          if (currentThreadIndex === -1 && currentThread) {
+            console.log('[handleDirectMessage] 通过peerId查找临时会话:', currentThread.peerId)
+            currentThreadIndex = messageThreads.value.findIndex(t => 
+              t.peerId === currentThread.peerId && String(t.id).startsWith('temp-')
+            )
+            console.log('[handleDirectMessage] 通过peerId找到的会话索引:', currentThreadIndex)
+          }
+          
+          if (currentThreadIndex !== -1) {
+            const threadToUpdate = messageThreads.value[currentThreadIndex]
+            // 保存peerId，确保更新后仍能匹配
+            const savedPeerId = threadToUpdate.peerId
+            const oldThreadId = threadToUpdate.id
+            console.log('[handleDirectMessage] 准备更新会话:', { oldThreadId, newThreadId: message.threadId, savedPeerId })
+            
+            // 先更新会话列表中的ID，确保 selectedThread 计算属性能正确找到会话
+            threadToUpdate.id = message.threadId
+            console.log('[handleDirectMessage] 已更新会话列表中的ID')
+            
+            // 使用 nextTick 确保响应式更新完成后再更新 selectedThreadId
+            await nextTick()
+            console.log('[handleDirectMessage] nextTick完成，检查更新后的会话')
+            
+            // 再次验证会话是否存在，确保不会导致闪退
+            const updatedThread = messageThreads.value.find(t => t.id === message.threadId)
+            console.log('[handleDirectMessage] 更新后的会话:', updatedThread)
+            
+            if (updatedThread && updatedThread.peerId === savedPeerId) {
+              // 确保更新selectedThreadId时，selectedThread计算属性能找到会话
+              const oldSelectedThreadId = selectedThreadId.value
+              selectedThreadId.value = message.threadId
+              console.log('[handleDirectMessage] ✅ 临时会话已更新为真实会话ID:', { oldSelectedThreadId, newSelectedThreadId: message.threadId, peerId: savedPeerId })
+              
+              // 验证selectedThread计算属性是否能找到会话
+              const verifyThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+              console.log('[handleDirectMessage] 验证selectedThread:', verifyThread)
+              if (!verifyThread) {
+                console.error('[handleDirectMessage] ❌ 严重错误：更新后selectedThread找不到会话！')
+                // 如果验证失败，恢复临时ID
+                selectedThreadId.value = oldSelectedThreadId
+                console.error('[handleDirectMessage] 已恢复临时ID，避免闪退')
     } else {
-      console.log('消息已存在，跳过')
+                console.log('[handleDirectMessage] ✅ 验证通过，会话更新成功')
+              }
+            } else {
+              console.error('[handleDirectMessage] ❌ 更新会话ID失败：找不到更新后的会话或peerId不匹配', { updatedThread, savedPeerId })
+              // 如果更新失败，保持临时ID，避免闪退
+            }
+          } else {
+            console.warn('[handleDirectMessage] ⚠️ 找不到临时会话，无法更新为真实会话ID')
+          }
+        }
+      }
+    } else {
+      console.log('[handleDirectMessage] 消息已存在，更新消息（使用服务器时间）')
+      // 如果消息已存在（临时消息），更新为服务器返回的真实消息（使用服务器时间）
+      const index = messages.value.findIndex(m => {
+        if (m.id && message.id) {
+          return m.id === message.id
+        }
+        if (m.clientMsgId && message.clientMsgId) {
+          return m.clientMsgId === message.clientMsgId
+        }
+        return false
+      })
+      if (index !== -1) {
+        // 保留临时消息的显示，但更新为服务器返回的真实数据（包括正确的时间）
+        messages.value[index] = {
+          ...message,
+          sender: message.sender || messages.value[index].sender
+        }
+        console.log('[handleDirectMessage] 已更新消息，索引:', index)
+      }
+      
+      // 即使消息已存在，如果是第一次发送（临时会话），也需要更新临时会话ID
+      if (isMyOutgoingMessage && message.threadId) {
+        const threadIdStr = String(selectedThreadId.value)
+        console.log('[handleDirectMessage] 消息已存在，但检查是否需要更新临时会话ID:', { threadIdStr, isTemp: threadIdStr.startsWith('temp-'), messageThreadId: message.threadId })
+        
+        if (threadIdStr.startsWith('temp-')) {
+          console.log('[handleDirectMessage] 开始更新临时会话ID为真实ID（消息已存在的情况）')
+          // 先尝试通过当前selectedThreadId查找
+          let currentThreadIndex = messageThreads.value.findIndex(t => t.id === selectedThreadId.value)
+          console.log('[handleDirectMessage] 通过selectedThreadId查找会话索引:', currentThreadIndex)
+          
+          // 如果找不到，尝试通过peerId查找（可能selectedThreadId已经变化）
+          if (currentThreadIndex === -1 && currentThread) {
+            console.log('[handleDirectMessage] 通过peerId查找临时会话:', currentThread.peerId)
+            currentThreadIndex = messageThreads.value.findIndex(t => 
+              t.peerId === currentThread.peerId && String(t.id).startsWith('temp-')
+            )
+            console.log('[handleDirectMessage] 通过peerId找到的会话索引:', currentThreadIndex)
+          }
+          
+          if (currentThreadIndex !== -1) {
+            const threadToUpdate = messageThreads.value[currentThreadIndex]
+            // 保存peerId，确保更新后仍能匹配
+            const savedPeerId = threadToUpdate.peerId
+            const oldThreadId = threadToUpdate.id
+            console.log('[handleDirectMessage] 准备更新会话:', { oldThreadId, newThreadId: message.threadId, savedPeerId })
+            
+            // 先更新会话列表中的ID，确保 selectedThread 计算属性能正确找到会话
+            threadToUpdate.id = message.threadId
+            console.log('[handleDirectMessage] 已更新会话列表中的ID')
+            
+            // 使用 nextTick 确保响应式更新完成后再更新 selectedThreadId
+            await nextTick()
+            console.log('[handleDirectMessage] nextTick完成，检查更新后的会话')
+            
+            // 再次验证会话是否存在，确保不会导致闪退
+            const updatedThread = messageThreads.value.find(t => t.id === message.threadId)
+            console.log('[handleDirectMessage] 更新后的会话:', updatedThread)
+            
+            if (updatedThread && updatedThread.peerId === savedPeerId) {
+              // 确保更新selectedThreadId时，selectedThread计算属性能找到会话
+              const oldSelectedThreadId = selectedThreadId.value
+              selectedThreadId.value = message.threadId
+              console.log('[handleDirectMessage] ✅ 临时会话已更新为真实会话ID（消息已存在）:', { oldSelectedThreadId, newSelectedThreadId: message.threadId, peerId: savedPeerId })
+              
+              // 验证selectedThread计算属性是否能找到会话
+              const verifyThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+              console.log('[handleDirectMessage] 验证selectedThread:', verifyThread)
+              if (!verifyThread) {
+                console.error('[handleDirectMessage] ❌ 严重错误：更新后selectedThread找不到会话！')
+                // 如果验证失败，恢复临时ID
+                selectedThreadId.value = oldSelectedThreadId
+                console.error('[handleDirectMessage] 已恢复临时ID，避免闪退')
+              } else {
+                console.log('[handleDirectMessage] ✅ 验证通过，会话更新成功')
+              }
+            } else {
+              console.error('[handleDirectMessage] ❌ 更新会话ID失败：找不到更新后的会话或peerId不匹配', { updatedThread, savedPeerId })
+              // 如果更新失败，保持临时ID，避免闪退
+            }
+          } else {
+            console.warn('[handleDirectMessage] ⚠️ 找不到临时会话，无法更新为真实会话ID')
+          }
+        }
+      }
     }
   } else {
     console.log('不属于当前会话，更新/创建会话项')
@@ -2758,6 +3941,9 @@ const updateUnreadMessageCount = async () => {
 onMounted(async () => {
   console.log('DirectMessage组件挂载')
   
+  // 加载已处理的通知记录
+  loadProcessedNotifications()
+  
   // 初始化WebSocket连接
   if (!wsManager.isConnected) {
     console.log('WebSocket未连接，正在初始化...')
@@ -2798,6 +3984,15 @@ onMounted(async () => {
   await loadReplyNotificationsCount()
   await loadLikesNotificationsCount()
   
+  // 预加载系统通知（确保未读数量正确显示）
+  await loadSystemNotifications()
+  
+  // 检查路由参数，决定显示哪个标签页
+  const tabParam = route.query.tab
+  if (tabParam && ['replies', 'likes', 'notifications', 'messages', 'settings'].includes(tabParam)) {
+    activeTab.value = tabParam
+  }
+  
   // 如果有authorId，创建或选择会话（必须在loadMessageThreads之后）
   if (authorId) {
     // 切换到"我的消息"标签页
@@ -2813,15 +4008,46 @@ onMounted(async () => {
   wsManager.on('dmCount', handleDirectMessageCount)
   wsManager.on('dmError', handleDirectMessageError)
   
+  // 监听通知中心的已读和清空操作，实现同步
+  const { emitter } = await import('@/utils/eventBus.js')
+  emitter.on('notifications-marked-read', handleNotificationsMarkedReadFromCenter)
+  emitter.on('notifications-cleared', handleNotificationsClearedFromCenter)
+
   console.log('DirectMessage组件初始化完成')
 })
 
-onUnmounted(() => {
+// 处理通知中心的已读同步
+const handleNotificationsMarkedReadFromCenter = (data) => {
+  if (data.source === 'notification-center') {
+    console.log('收到通知中心的已读同步事件')
+    systemNotifications.value.forEach(n => {
+      n.isRead = true
+      n.read = true
+    })
+    unreadSystemNotifications.value = 0
+  }
+}
+
+// 处理通知中心的清空同步
+const handleNotificationsClearedFromCenter = (data) => {
+  if (data.source === 'notification-center') {
+    console.log('收到通知中心的清空同步事件')
+    systemNotifications.value = []
+    unreadSystemNotifications.value = 0
+  }
+}
+
+onUnmounted(async () => {
   wsManager.off('dm', handleDirectMessage)
   wsManager.off('notification')
   wsManager.off('dmCount', handleDirectMessageCount)
   wsManager.off('dmError', handleDirectMessageError)
   
+  // 移除事件总线监听
+  const { emitter } = await import('@/utils/eventBus.js')
+  emitter.off('notifications-marked-read', handleNotificationsMarkedReadFromCenter)
+  emitter.off('notifications-cleared', handleNotificationsClearedFromCenter)
+
   // 清理语音识别
   if (recognition.value && isVoiceRecording.value) {
     recognition.value.stop()
@@ -3262,6 +4488,20 @@ onUnmounted(() => {
                 transform: scale(1.1);
               }
             }
+            
+            .official-badge {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              width: 24px;
+              height: 24px;
+              cursor: default;
+              
+              .icon {
+                width: 20px;
+                height: 20px;
+              }
+            }
           }
           
           .thread-info {
@@ -3275,6 +4515,10 @@ onUnmounted(() => {
               overflow: hidden;
               text-overflow: ellipsis;
               transition: color 0.3s ease;
+              
+              &.official-account {
+                color: #10b981;
+              }
             }
             
             .thread-preview {
@@ -3734,6 +4978,23 @@ onUnmounted(() => {
           }
         }
         
+        .message-unlimit-banner {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 24px;
+          background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+          color: #155724;
+          font-size: 13px;
+          font-weight: 500;
+          border-top: 1px solid #c3e6cb;
+          
+          .el-icon {
+            font-size: 16px;
+            color: #28a745;
+          }
+        }
+        
         .input-area {
           background: transparent;
           border-top: none;
@@ -4186,6 +5447,7 @@ onUnmounted(() => {
   }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
   .message-center {
     flex-direction: column;
@@ -4193,6 +5455,7 @@ onUnmounted(() => {
     margin: 0;
     border-radius: 0;
     padding: 0;
+    background-attachment: scroll;
   }
   
   .left-sidebar {
@@ -4200,8 +5463,10 @@ onUnmounted(() => {
     height: auto;
     flex-direction: row;
     overflow-x: auto;
-    padding: 12px 16px;
+    padding: 0.75rem 1rem;
     border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    flex-shrink: 0;
+    -webkit-overflow-scrolling: touch;
     
     .sidebar-header {
       display: none;
@@ -4210,24 +5475,34 @@ onUnmounted(() => {
     .sidebar-menu {
       display: flex;
       padding: 0;
-      gap: 8px;
+      gap: 0.5rem;
+      width: 100%;
       
       .menu-item {
         white-space: nowrap;
         flex-shrink: 0;
-        padding: 8px 16px;
-        font-size: 13px;
-        min-width: 80px;
+        padding: 0.625rem 1rem;
+        font-size: 0.8125rem;
+        min-width: 90px;
         text-align: center;
+        border-radius: 0.5rem;
       }
       
       .menu-content {
         flex-direction: column;
-        gap: 4px;
+        gap: 0.25rem;
+        align-items: center;
       }
       
       .menu-dot {
         display: none;
+      }
+
+      .unread-badge {
+        font-size: 0.7rem;
+        padding: 0.125rem 0.375rem;
+        min-width: 18px;
+        height: 18px;
       }
     }
   }
@@ -4235,6 +5510,7 @@ onUnmounted(() => {
   .main-content {
     flex: 1;
     min-height: 0;
+    overflow: hidden;
   }
   
   .main-content .content-area {
@@ -4243,166 +5519,303 @@ onUnmounted(() => {
     
     .message-list {
       width: 100%;
-      height: 200px;
-      min-height: 200px;
-      max-height: 200px;
+      height: 220px;
+      min-height: 220px;
+      max-height: 220px;
       border-right: none;
       border-bottom: 1px solid #e5e7eb;
       flex-shrink: 0;
+      overflow-y: auto;
     }
     
     .chat-container {
       flex: 1;
       min-height: 0;
+      display: flex;
+      flex-direction: column;
     }
   }
   
   .list-header {
-    padding: 12px 16px;
+    padding: 0.75rem 1rem;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 0.5rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   }
   
   .list-header h4 {
-    font-size: 16px;
+    font-size: 0.9375rem;
     width: 100%;
+    margin: 0;
   }
   
   .list-actions {
     width: 100%;
     display: flex;
-    gap: 8px;
+    gap: 0.5rem;
   }
   
   .list-actions .el-button {
     flex: 1;
-    font-size: 12px;
-    padding: 6px 12px;
+    font-size: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
   }
   
+  .threads-list,
+  .notification-list {
+    padding: 0.5rem;
+    overflow-y: auto;
+    max-height: calc(220px - 60px);
+  }
+
   .notification-card {
-    padding: 12px;
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 0.5rem;
+    gap: 0.75rem;
   }
   
   .notification-card .avatar {
     width: 36px;
     height: 36px;
+    flex-shrink: 0;
   }
   
+  .content-wrapper {
+    flex: 1;
+    min-width: 0;
+  }
+
   .notification-content {
-    font-size: 13px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    margin-bottom: 0.25rem;
+  }
+
+  .nickname {
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   
   .notification-time {
-    font-size: 11px;
+    font-size: 0.7rem;
+    color: #9ca3af;
+  }
+
+  .unread-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
   }
   
   .thread-item {
-    padding: 12px;
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 0.5rem;
+    gap: 0.75rem;
   }
   
   .thread-avatar {
     width: 40px;
     height: 40px;
+    flex-shrink: 0;
   }
   
   .thread-info {
     min-width: 0;
+    flex: 1;
   }
   
   .thread-name {
-    font-size: 14px;
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
   }
   
   .thread-preview {
-    font-size: 12px;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    margin-bottom: 0.25rem;
   }
   
   .thread-time {
-    font-size: 11px;
+    font-size: 0.7rem;
+  }
+
+  .empty-state {
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+
+  .empty-state .el-icon {
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .empty-state p {
+    font-size: 0.875rem;
+    color: #9ca3af;
+  }
+
+  .loading-state {
+    padding: 2rem 1rem;
+    text-align: center;
+    gap: 0.75rem;
+  }
+
+  .loading-icon {
+    font-size: 1.5rem;
+  }
+
+  .loading-state span {
+    font-size: 0.875rem;
   }
   
   .chat-header {
-    padding: 12px 16px;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
   }
   
   .chat-header .user-info {
-    gap: 10px;
+    gap: 0.625rem;
   }
   
   .chat-header .avatar {
     width: 36px;
     height: 36px;
+    flex-shrink: 0;
   }
   
   .chat-header .user-name {
-    font-size: 15px;
+    font-size: 0.9375rem;
+  }
+
+  .chat-header .user-status {
+    font-size: 0.7rem;
   }
   
   .chat-messages {
-    padding: 12px;
+    padding: 0.75rem;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
   }
   
   .message-item {
-    margin-bottom: 12px;
-    gap: 10px;
+    margin-bottom: 0.75rem;
+    gap: 0.625rem;
   }
   
   .message-avatar {
     width: 32px;
     height: 32px;
+    flex-shrink: 0;
   }
   
   .message-bubble {
-    padding: 10px 14px;
-    font-size: 14px;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
     max-width: 85%;
+    line-height: 1.4;
+    border-radius: 0.75rem;
   }
   
   .message-time {
-    font-size: 11px;
+    font-size: 0.7rem;
+    margin-top: 0.25rem;
   }
   
   .chat-input-area {
-    padding: 12px;
+    padding: 0.75rem;
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
   }
   
   .input-tools {
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
   }
   
   .input-tool-btn {
     width: 32px;
     height: 32px;
-    font-size: 14px;
+    font-size: 0.875rem;
+    border-radius: 0.5rem;
   }
   
   .message-input {
-    min-height: 44px;
-    font-size: 14px;
+    min-height: 40px;
+    font-size: 0.875rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.5rem;
+    line-height: 1.4;
   }
   
   .send-btn {
-    width: 44px;
-    height: 44px;
-    font-size: 16px;
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+    border-radius: 0.5rem;
+  }
+
+  .settings-content {
+    padding: 1rem 0.75rem;
+  }
+
+  .settings-section {
+    margin-bottom: 1.25rem;
+  }
+
+  .settings-section h3 {
+    font-size: 0.9375rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .settings-item {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 0.5rem;
+  }
+
+  .settings-item-label {
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .settings-item-desc {
+    font-size: 0.75rem;
+    margin-bottom: 0.5rem;
   }
 }
 
+/* 响应式设计 - 小屏移动端（480px以下） */
 @media (max-width: 480px) {
+  .message-center {
+    height: calc(100vh - 60px);
+  }
+
   .left-sidebar {
-    padding: 10px 12px;
+    padding: 0.625rem 0.75rem;
   }
   
   .left-sidebar .sidebar-menu {
-    gap: 6px;
+    gap: 0.4rem;
   }
   
   .left-sidebar .sidebar-menu .menu-item {
-    padding: 6px 12px;
-    font-size: 12px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
     min-width: 70px;
+    border-radius: 0.4rem;
+  }
+
+  .left-sidebar .sidebar-menu .unread-badge {
+    font-size: 0.65rem;
+    padding: 0.1rem 0.3rem;
+    min-width: 16px;
+    height: 16px;
   }
   
   .main-content .content-area .message-list {
@@ -4412,20 +5825,31 @@ onUnmounted(() => {
   }
   
   .list-header {
-    padding: 10px 12px;
+    padding: 0.625rem 0.75rem;
+    gap: 0.4rem;
   }
   
   .list-header h4 {
-    font-size: 15px;
+    font-size: 0.875rem;
   }
   
   .list-actions .el-button {
-    font-size: 11px;
-    padding: 5px 10px;
+    font-size: 0.7rem;
+    padding: 0.4rem 0.625rem;
+    border-radius: 0.4rem;
   }
   
+  .threads-list,
+  .notification-list {
+    padding: 0.4rem;
+    max-height: calc(180px - 50px);
+  }
+
   .notification-card {
-    padding: 10px;
+    padding: 0.625rem;
+    margin-bottom: 0.4rem;
+    border-radius: 0.4rem;
+    gap: 0.625rem;
   }
   
   .notification-card .avatar {
@@ -4434,15 +5858,28 @@ onUnmounted(() => {
   }
   
   .notification-content {
-    font-size: 12px;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
+  .nickname {
+    font-size: 0.75rem;
   }
   
   .notification-time {
-    font-size: 10px;
+    font-size: 0.65rem;
+  }
+
+  .unread-dot {
+    width: 6px;
+    height: 6px;
   }
   
   .thread-item {
-    padding: 10px;
+    padding: 0.625rem;
+    margin-bottom: 0.4rem;
+    border-radius: 0.4rem;
+    gap: 0.625rem;
   }
   
   .thread-avatar {
@@ -4451,19 +5888,48 @@ onUnmounted(() => {
   }
   
   .thread-name {
-    font-size: 13px;
+    font-size: 0.8125rem;
+    margin-bottom: 0.2rem;
   }
   
   .thread-preview {
-    font-size: 11px;
+    font-size: 0.7rem;
+    line-height: 1.2;
+    margin-bottom: 0.2rem;
   }
   
   .thread-time {
-    font-size: 10px;
+    font-size: 0.65rem;
+  }
+
+  .empty-state {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .empty-state .el-icon {
+    font-size: 1.75rem;
+    margin-bottom: 0.625rem;
+  }
+
+  .empty-state p {
+    font-size: 0.8125rem;
+  }
+
+  .loading-state {
+    padding: 1.5rem 0.75rem;
+    gap: 0.625rem;
+  }
+
+  .loading-icon {
+    font-size: 1.25rem;
+  }
+
+  .loading-state span {
+    font-size: 0.8125rem;
   }
   
   .chat-header {
-    padding: 10px 12px;
+    padding: 0.625rem 0.75rem;
   }
   
   .chat-header .avatar {
@@ -4472,16 +5938,20 @@ onUnmounted(() => {
   }
   
   .chat-header .user-name {
-    font-size: 14px;
+    font-size: 0.875rem;
+  }
+
+  .chat-header .user-status {
+    font-size: 0.65rem;
   }
   
   .chat-messages {
-    padding: 10px;
+    padding: 0.625rem;
   }
   
   .message-item {
-    margin-bottom: 10px;
-    gap: 8px;
+    margin-bottom: 0.625rem;
+    gap: 0.5rem;
   }
   
   .message-avatar {
@@ -4490,35 +5960,76 @@ onUnmounted(() => {
   }
   
   .message-bubble {
-    padding: 8px 12px;
-    font-size: 13px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
     max-width: 90%;
+    line-height: 1.3;
+    border-radius: 0.625rem;
   }
   
   .message-time {
-    font-size: 10px;
+    font-size: 0.65rem;
+    margin-top: 0.2rem;
   }
   
   .chat-input-area {
-    padding: 10px;
+    padding: 0.625rem;
+  }
+  
+  .input-tools {
+    gap: 0.4rem;
+    margin-bottom: 0.4rem;
   }
   
   .input-tool-btn {
     width: 28px;
     height: 28px;
-    font-size: 13px;
+    font-size: 0.8125rem;
+    border-radius: 0.4rem;
   }
   
   .message-input {
-    min-height: 40px;
-    font-size: 13px;
-    padding: 8px 10px;
+    min-height: 36px;
+    font-size: 0.8125rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.4rem;
+    line-height: 1.3;
   }
   
   .send-btn {
-    width: 40px;
-    height: 40px;
-    font-size: 14px;
+    width: 36px;
+    height: 36px;
+    font-size: 0.875rem;
+    border-radius: 0.4rem;
+  }
+
+  .settings-content {
+    padding: 0.875rem 0.625rem;
+  }
+
+  .settings-section {
+    margin-bottom: 1rem;
+  }
+
+  .settings-section h3 {
+    font-size: 0.875rem;
+    margin-bottom: 0.625rem;
+  }
+
+  .settings-item {
+    padding: 0.625rem;
+    margin-bottom: 0.4rem;
+    border-radius: 0.4rem;
+  }
+
+  .settings-item-label {
+    font-size: 0.8125rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .settings-item-desc {
+    font-size: 0.7rem;
+    margin-bottom: 0.4rem;
   }
 }
 
@@ -4772,7 +6283,35 @@ onUnmounted(() => {
   margin-top: 8px;
   border-radius: 18px;
   outline: none;
-  
+}
 
+/* 评论预览样式 */
+.comment-preview {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #f5f5f5;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  
+  &:hover {
+    background: #e8e8e8;
+  }
+  
+  .comment-text {
+    color: #333;
+    font-size: 14px;
+    line-height: 1.5;
+    display: block;
+  }
+  
+  .comment-more {
+    color: #10b981;
+    font-size: 12px;
+    margin-top: 4px;
+    display: block;
+    font-weight: 500;
+  }
 }
 </style>

@@ -2,8 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/Healthy_communityPlatform.iml" filepath="$PROJECT_DIR$/Healthy_communityPlatform.iml" />
-      <module fileurl="file://$PROJECT_DIR$/health-platform-backend/springboot.iml" filepath="$PROJECT_DIR$/health-platform-backend/springboot.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/Healthy_communityPlatform.iml" filepath="$PROJECT_DIR$/.idea/Healthy_communityPlatform.iml" />
     </modules>
   </component>
 </project>

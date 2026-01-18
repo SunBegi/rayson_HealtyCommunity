@@ -48,6 +48,12 @@ public class FileUploadController {
             "video/mp4", "video/mpeg", "video/quicktime", "video/x-ms-wmv"
     };
 
+    // 允许的音频类型（用于“音频测试”页面录音上传）
+    private static final String[] ALLOWED_AUDIO_TYPES = {
+            "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav",
+            "audio/mpeg", "audio/mp4", "audio/aac"
+    };
+
     @PostMapping(
             value = "/upload",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -58,7 +64,7 @@ public class FileUploadController {
             @RequestParam("type") String type) {
 
         // 验证文件类型参数
-        if (!"image".equals(type) && !"video".equals(type)) {
+        if (!"image".equals(type) && !"video".equals(type) && !"audio".equals(type)) {
             return ResponseEntity.badRequest().body("无效的文件类型");
         }
 
@@ -88,13 +94,21 @@ public class FileUploadController {
                     break;
                 }
             }
+        } else if ("audio".equals(type)) {
+            for (String allowedType : ALLOWED_AUDIO_TYPES) {
+                if (contentType.startsWith(allowedType)) {
+                    isValidType = true;
+                    break;
+                }
+            }
         }
 
         if (!isValidType) {
             return ResponseEntity.badRequest().body(
                     "无效的文件类型，允许的" + type + "类型: " +
-                            (type.equals("image") ? String.join(", ", ALLOWED_IMAGE_TYPES) :
-                                    String.join(", ", ALLOWED_VIDEO_TYPES)));
+                            ("image".equals(type) ? String.join(", ", ALLOWED_IMAGE_TYPES) :
+                                    ("video".equals(type) ? String.join(", ", ALLOWED_VIDEO_TYPES) :
+                                            String.join(", ", ALLOWED_AUDIO_TYPES))));
         }
 
         try {

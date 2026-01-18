@@ -1,13 +1,23 @@
 import axios from 'axios'
 import { getBackendBaseURL } from '@/utils/apiBase'
 
-const API_BASE_URL = '/api/admin'
-
 // 创建axios实例
 // 注意：baseURL 使用相对路径，由 apiBase.js 统一管理
-const analyticsBaseURL = getBackendBaseURL();
+// 在开发环境中，baseURL应该是空字符串，让Vite代理处理/api路径
+// 在生产环境中，baseURL也应该是空字符串，让Nginx代理处理/api路径
+const getAnalyticsBaseURL = () => {
+  const backendBaseURL = getBackendBaseURL();
+  // 在开发环境和生产环境中都返回空字符串，让代理层处理路径
+  if (backendBaseURL && (backendBaseURL.includes('localhost') || backendBaseURL.includes('127.0.0.1'))) {
+    // 开发环境：返回空字符串，让 Vite 代理处理 /api 路径
+    return '';
+  }
+  // 生产环境：返回空字符串，让 Nginx 代理处理
+  return '';
+};
+
 const apiClient = axios.create({
-  baseURL: analyticsBaseURL || '', // 生产环境为空字符串，使用相对路径
+  baseURL: getAnalyticsBaseURL(),
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json'
@@ -57,7 +67,7 @@ class AnalyticsService {
    */
   async getPlatformOverview(period = 'month') {
     try {
-      const response = await apiClient.get('/analytics/overview', {
+      const response = await apiClient.get('/api/admin/analytics/overview', {
         params: { period }
       })
       return response
@@ -75,7 +85,7 @@ class AnalyticsService {
    */
   async getUserBehaviorAnalysis(type = 'activity', period = 'month') {
     try {
-      const response = await apiClient.get('/analytics/user-behavior', {
+      const response = await apiClient.get('/api/admin/analytics/user-behavior', {
         params: { type, period }
       })
       return response
@@ -92,7 +102,7 @@ class AnalyticsService {
    */
   async getContentAnalysis(period = 'month') {
     try {
-      const response = await apiClient.get('/analytics/content', {
+      const response = await apiClient.get('/api/admin/analytics/content', {
         params: { period }
       })
       return response
@@ -109,7 +119,7 @@ class AnalyticsService {
    */
   async getHealthInsights(period = 'month') {
     try {
-      const response = await apiClient.get('/analytics/health-insights', {
+      const response = await apiClient.get('/api/admin/analytics/health-insights', {
         params: { period }
       })
       return response
@@ -125,7 +135,7 @@ class AnalyticsService {
    */
   async getAIAnalysisReport() {
     try {
-      const response = await apiClient.get('/analytics/ai-insights')
+      const response = await apiClient.get('/api/admin/analytics/ai-insights')
       return response
     } catch (error) {
       console.error('获取AI分析报告失败:', error)
@@ -140,7 +150,7 @@ class AnalyticsService {
    */
   async getTrendPredictions(type = 'all') {
     try {
-      const response = await apiClient.get('/analytics/predictions', {
+      const response = await apiClient.get('/api/admin/analytics/predictions', {
         params: { type }
       })
       return response
@@ -156,7 +166,7 @@ class AnalyticsService {
    */
   async getRealTimeStats() {
     try {
-      const response = await apiClient.get('/analytics/realtime')
+      const response = await apiClient.get('/api/admin/analytics/realtime')
       return response
     } catch (error) {
       console.error('获取实时统计失败:', error)
@@ -172,7 +182,7 @@ class AnalyticsService {
    */
   async implementAISuggestion(insightId, action = 'accept') {
     try {
-      const response = await apiClient.post('/analytics/ai-insights/implement', {
+      const response = await apiClient.post('/api/admin/analytics/ai-insights/implement', {
         insightId,
         action
       })
@@ -190,7 +200,7 @@ class AnalyticsService {
    */
   async generateReport(options = {}) {
     try {
-      const response = await apiClient.post('/analytics/generate-report', options)
+      const response = await apiClient.post('/api/admin/analytics/generate-report', options)
       return response
     } catch (error) {
       console.error('生成报告失败:', error)
@@ -204,7 +214,7 @@ class AnalyticsService {
    */
   async getUserStatistics() {
     try {
-      const response = await apiClient.get('/users/statistics')
+      const response = await apiClient.get('/api/admin/users/statistics')
       return response
     } catch (error) {
       console.error('获取用户统计失败:', error)
@@ -218,7 +228,7 @@ class AnalyticsService {
    */
   async getHealthScienceStatistics() {
     try {
-      const response = await apiClient.get('/health-science/statistics')
+      const response = await apiClient.get('/api/admin/health-science/statistics')
       return response
     } catch (error) {
       console.error('获取健康科普统计失败:', error)
@@ -232,7 +242,7 @@ class AnalyticsService {
    */
   async getAIChatStatistics() {
     try {
-      const response = await apiClient.get('/ai-chat/statistics')
+      const response = await apiClient.get('/api/admin/ai-chat/statistics')
       return response
     } catch (error) {
       console.error('获取AI问答统计失败:', error)
@@ -246,7 +256,7 @@ class AnalyticsService {
    */
   async getAuditStatistics() {
     try {
-      const response = await apiClient.get('/audit/statistics')
+      const response = await apiClient.get('/api/admin/audit/statistics')
       return response
     } catch (error) {
       console.error('获取审核统计失败:', error)

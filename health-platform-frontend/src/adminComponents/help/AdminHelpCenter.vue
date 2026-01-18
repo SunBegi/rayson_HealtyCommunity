@@ -155,6 +155,29 @@
             </div>
           </div>
 
+          <!-- 消息管理模块 -->
+          <div class="module-card">
+            <div class="module-header">
+              <div class="module-icon system">
+                <i class="fas fa-bell"></i>
+              </div>
+              <h3>消息管理中心</h3>
+            </div>
+            <div class="module-content">
+              <p class="module-desc">管理系统通知、消息清理和配置</p>
+              <ul class="feature-list">
+                <li><i class="fas fa-check"></i> 发送系统通知给用户</li>
+                <li><i class="fas fa-check"></i> 消息清理配置与管理</li>
+                <li><i class="fas fa-check"></i> 消息统计与监控</li>
+                <li><i class="fas fa-check"></i> 用户消息管理</li>
+              </ul>
+              <button class="module-btn" @click="navigateTo('/admin/message-management')">
+                <i class="fas fa-external-link-alt"></i>
+                进入模块
+              </button>
+            </div>
+          </div>
+
           <!-- AI 助手模块 -->
           <div class="module-card">
             <div class="module-header">

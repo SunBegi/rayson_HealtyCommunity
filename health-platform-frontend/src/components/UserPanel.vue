@@ -36,7 +36,7 @@
         <!-- 头像区域 -->
         <div class="author-avatar-container">
           <img
-              :src="authorData.avatar || defaultAvatar"
+              :src="authorData.avatar ? getFileUrl(authorData.avatar) : defaultAvatar"
               class="author-avatar"
               @click.stop
           >
@@ -100,13 +100,16 @@ import { useRoute, useRouter } from 'vue-router';
 import { getAuthorArticles } from '@/api/article';
 import { InfoFilled, Plus, ChatDotRound } from '@element-plus/icons-vue';
 import ArticleList from '@/components/ArticleList.vue';
-import defaultAvatar from '@/assets/default-avatar.jpg';
-import fm from '@/assets/article_2.png';
+// import defaultAvatar from '@/assets/default-avatar.jpg';
+const defaultAvatar = '/logo.png';
+import fm from '@/assets/cover_personal.png';
 import { ElMessage } from 'element-plus'
 import axios from '@/utils/axios.js';
 import { watch } from 'vue' // 新增 watch
 
 import { emitter } from "@/utils/eventBus.js";
+import { getFileUrl } from '@/utils/filePath.js';
+import { openLoginDialog } from '@/utils/authDialog';
 const loading = ref(true);
 const route = useRoute();
 const router = useRouter();
@@ -126,7 +129,7 @@ const loadAuthorData = async () => {
     if (res.length) {
       const first = res[0];
       authorData.value = {
-        avatar: first.author?.avatar || defaultAvatar,
+        avatar: first.author?.avatar ? getFileUrl(first.author.avatar) : defaultAvatar,
         nickname: first.author?.nickname || '匿名作者',
         bio: first.author?.bio || ''
       };
@@ -147,7 +150,7 @@ const loadAuthorData = async () => {
       isCollected: article.isCollected || false,
       author: {
         id: article.author.id,
-        avatar: article.author.avatar,
+        avatar: article.author.avatar ? getFileUrl(article.author.avatar) : defaultAvatar,
         nickname: article.author.nickname
       },
       createdAt: article.createdAt
@@ -203,7 +206,7 @@ const logout = () => {
     } else {
       ElMessage.error('身份认证已过期！：' + (error.response?.data?.message || '重新登录'));
     }
-    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`
+    openLoginDialog();
   });
 };
 

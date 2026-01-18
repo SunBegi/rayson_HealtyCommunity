@@ -111,4 +111,10 @@ public interface DirectMessageRepository extends JpaRepository<DirectMessage, Lo
      */
     @Query("SELECT COUNT(dm) > 0 FROM DirectMessage dm WHERE dm.senderId = :senderId AND dm.receiverId = :receiverId")
     boolean existsBySenderIdAndReceiverId(@Param("senderId") Long senderId, @Param("receiverId") Long receiverId);
+    
+    /**
+     * 统计对方接收到的消息总数（用于判断发送限制，即使清空聊天记录也不影响）
+     */
+    @Query("SELECT COUNT(dm) FROM DirectMessage dm WHERE dm.senderId = :senderId AND dm.receiverId = :receiverId")
+    long countReceivedMessagesByReceiver(@Param("senderId") Long senderId, @Param("receiverId") Long receiverId);
 }

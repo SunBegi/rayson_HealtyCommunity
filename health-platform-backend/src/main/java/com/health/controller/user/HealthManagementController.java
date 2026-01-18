@@ -105,6 +105,24 @@ public class HealthManagementController {
             return ResponseEntity.ok(Result.error("计算健康评分失败: " + e.getMessage()));
         }
     }
+
+    /**
+     * 保存前端计算的健康评分
+     */
+    @Operation(summary = "保存健康评分", description = "保存前端计算的健康评分到数据库")
+    @PostMapping("/score/save")
+    public ResponseEntity<Result<HealthScoreDTO>> saveHealthScore(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody HealthScoreDTO scoreDTO) {
+        try {
+            Long userId = getCurrentUserId(userDetails);
+            HealthScoreDTO savedScore = healthManagementService.saveHealthScore(userId, scoreDTO);
+            return ResponseEntity.ok(Result.success(savedScore, "健康评分保存成功"));
+        } catch (Exception e) {
+            log.error("保存健康评分失败", e);
+            return ResponseEntity.ok(Result.error("保存健康评分失败: " + e.getMessage()));
+        }
+    }
     
     /**
      * 保存扩展健康数据

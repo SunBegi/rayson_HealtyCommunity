@@ -15,6 +15,15 @@
             <i class="fas fa-sync-alt" :class="{ 'fa-spin': isRefreshing }"></i>
             {{ isRefreshing ? '刷新中...' : '刷新数据' }}
           </button>
+          <button 
+            class="batch-delete-btn" 
+            :disabled="!selectedAdminIds.length || !canManageAdmins"
+            @click="openBatchDeleteModal"
+            :title="!canManageAdmins ? '权限不足：仅超级管理员可批量删除' : '批量删除选中的管理员'"
+          >
+            <i class="fas fa-trash"></i>
+            批量删除
+          </button>
           <button class="add-admin-btn" @click="showAddAdminModal" title="添加新管理员">
             <i class="fas fa-plus"></i>
             添加管理员
@@ -44,100 +53,195 @@
       </div>
 
       <div class="admin-table-wrapper">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th style="width: 60px;">ID</th>
-              <th style="width: 60px;">头像</th>
-              <th style="width: 100px;">昵称</th>
-              <th style="width: 120px;">手机号</th>
-              <th style="width: 120px;">权限等级</th>
-              <th style="width: 100px;">人脸注册</th>
-              <th style="width: 140px;">创建时间</th>
-              <th style="width: 160px;">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="admin in admins" :key="admin.id" class="admin-row">
-              <td class="id-cell">
-                <div class="id-container">
-                  <span class="admin-id">{{ admin.id }}</span>
-                  <i v-if="admin.id === 1" class="fas fa-crown super-admin-crown" title="超级管理员"></i>
-                </div>
-              </td>
-              <td class="avatar-cell">
-                <div class="admin-avatar">
-                  <img :src="admin.avatar || defaultAvatar" :alt="admin.nickname" />
-                </div>
-              </td>
-              <td class="name-cell">
-                <div class="admin-name">{{ admin.nickname }}</div>
-              </td>
-              <td class="phone-cell">
-                <span class="phone-number">{{ admin.phone }}</span>
-              </td>
-              <td class="permission-cell">
-                <div class="permission-badge" :class="admin.permission === 1 ? 'full-access' : 'read-only'">
-                  <i :class="admin.permission === 1 ? 'fas fa-key' : 'fas fa-eye'"></i>
-                  {{ admin.permission === 1 ? '完全权限' : '只读权限' }}
-                </div>
-              </td>
-              <td class="face-cell">
-                <div class="face-status" :class="admin.faceRegistered ? 'registered' : 'not-registered'">
-                  <i :class="admin.faceRegistered ? 'fas fa-check-circle' : 'fas fa-times-circle'"></i>
-                  {{ admin.faceRegistered ? '已注册' : '未注册' }}
-                </div>
-              </td>
-              <td class="time-cell">
-                <span class="create-time">{{ formatDateTime(admin.createdAt) }}</span>
-              </td>
-              <td class="action-cell">
-                <div class="action-buttons">
-                  <!-- 编辑按钮 -->
-                  <button
-                    class="action-btn edit"
-                    @click="editAdmin(admin)"
-                    :disabled="!canManageAdmins"
-                    :title="canManageAdmins ? '编辑管理员信息' : '权限不足：仅超级管理员可编辑'"
-                  >
-                    <i class="fas fa-edit"></i>
-                  </button>
+        <transition name="fade" mode="out-in">
+          <div v-if="isRefreshing" key="loading" class="loading-state">
+            <div class="loading-spinner"></div>
+            <p>正在加载管理员数据...</p>
+          </div>
 
-                  <!-- 权限管理按钮 -->
-                  <button
-                    class="action-btn permission"
-                    @click="managePermission(admin)"
-                    :disabled="!canSetPermissions || admin.id === 1"
-                    :title="getPermissionButtonTitle(admin)"
-                  >
-                    <i class="fas fa-shield-alt"></i>
-                  </button>
+          <div v-else-if="admins.length === 0" key="empty" class="empty-state">
+            <div class="empty-icon">
+              <i class="fas fa-users-cog"></i>
+            </div>
+            <h4>暂无管理员数据</h4>
+            <p>系统中还没有管理员</p>
+          </div>
 
-                  <!-- 人脸管理按钮 -->
-                  <button
-                    class="action-btn face"
-                    @click="manageFace(admin)"
-                    :disabled="!canManageFace(admin)"
-                    :title="getFaceButtonTitle(admin)"
-                  >
-                    <i class="fas fa-user-circle"></i>
-                  </button>
+          <div v-else key="content" class="table-content">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th style="width: 30px;" class="select-col">
+                    <input
+                      type="checkbox"
+                      :checked="isAllSelected"
+                      @change="toggleSelectAll($event)"
+                      :disabled="!canManageAdmins"
+                      :title="!canManageAdmins ? '权限不足：仅超级管理员可选择' : '全选/取消全选'"
+                    >
+                  </th>
+                  <th style="width: 30px;">ID</th>
+                  <th style="width: 60px;">头像</th>
+                  <th style="width: 100px;">昵称</th>
+                  <th style="width: 120px;">手机号</th>
+                  <th style="width: 120px;">权限等级</th>
+                  <th style="width: 100px;">人脸注册</th>
+                  <th style="width: 140px;">创建时间</th>
+                  <th style="width: 160px;">操作</th>
+                </tr>
+              </thead>
+              <transition-group name="table-row" tag="tbody">
+                <tr v-for="(admin, index) in admins" :key="admin.id" class="admin-row"
+                    :style="{ 'animation-delay': `${index * 50}ms` }">
+                  <td class="select-cell">
+                    <input
+                      type="checkbox"
+                      :value="admin.id"
+                      :checked="selectedAdminIds.includes(admin.id)"
+                      @change="toggleSelectAdmin(admin.id, $event)"
+                      :disabled="!canManageAdmins || admin.id === 1"
+                      :title="admin.id === 1 ? '超级管理员不可删除' : (!canManageAdmins ? '权限不足' : '选择此管理员')"
+                    >
+                  </td>
+                  <td class="id-cell">
+                    <div class="id-container">
+                      <span class="admin-id">{{ admin.id }}</span>
+                      <i v-if="admin.id === 1" class="fas fa-crown super-admin-crown" title="超级管理员"></i>
+                    </div>
+                  </td>
+                  <td class="avatar-cell">
+                    <div class="admin-avatar">
+                      <img :src="admin.avatar || defaultAvatar" :alt="admin.nickname" />
+                    </div>
+                  </td>
+                  <td class="name-cell">
+                    <div class="admin-name">{{ admin.nickname }}</div>
+                  </td>
+                  <td class="phone-cell">
+                    <span class="phone-number">{{ admin.phone }}</span>
+                  </td>
+                  <td class="permission-cell">
+                    <div class="permission-badge" :class="admin.permission === 1 ? 'full-access' : 'read-only'">
+                      <i :class="admin.permission === 1 ? 'fas fa-key' : 'fas fa-eye'"></i>
+                      {{ admin.permission === 1 ? '完全权限' : '只读权限' }}
+                    </div>
+                  </td>
+                  <td class="face-cell">
+                    <div class="face-status" :class="admin.faceRegistered ? 'registered' : 'not-registered'">
+                      <i :class="admin.faceRegistered ? 'fas fa-check-circle' : 'fas fa-times-circle'"></i>
+                      {{ admin.faceRegistered ? '已注册' : '未注册' }}
+                    </div>
+                  </td>
+                  <td class="time-cell">
+                    <span class="create-time">{{ formatDateTime(admin.createdAt) }}</span>
+                  </td>
+                  <td class="action-cell">
+                    <div class="action-buttons">
+                      <!-- 编辑按钮 -->
+                      <button
+                        class="action-btn edit"
+                        @click="editAdmin(admin)"
+                        :disabled="!canManageAdmins"
+                        :title="canManageAdmins ? '编辑管理员信息' : '权限不足：仅超级管理员可编辑'"
+                      >
+                        <i class="fas fa-edit"></i>
+                      </button>
 
-                  <!-- 删除按钮 -->
-                  <button
-                    class="action-btn delete"
-                    @click="deleteAdmin(admin)"
-                    :disabled="!canManageAdmins || admin.id === 1"
-                    :title="getDeleteButtonTitle(admin)"
-                  >
-                    <i class="fas fa-trash"></i>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                      <!-- 权限管理按钮 -->
+                      <button
+                        class="action-btn permission"
+                        @click="managePermission(admin)"
+                        :disabled="!canSetPermissions || admin.id === 1"
+                        :title="getPermissionButtonTitle(admin)"
+                      >
+                        <i class="fas fa-shield-alt"></i>
+                      </button>
+
+                      <!-- 人脸管理按钮 -->
+                      <button
+                        class="action-btn face"
+                        @click="manageFace(admin)"
+                        :disabled="!canManageFace(admin)"
+                        :title="getFaceButtonTitle(admin)"
+                      >
+                        <i class="fas fa-user-circle"></i>
+                      </button>
+
+                      <!-- 删除按钮 -->
+                      <button
+                        class="action-btn delete"
+                        @click="deleteAdmin(admin)"
+                        :disabled="!canManageAdmins || admin.id === 1"
+                        :title="getDeleteButtonTitle(admin)"
+                      >
+                        <i class="fas fa-trash"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </transition-group>
+            </table>
+          </div>
+        </transition>
       </div>
+
+      <!-- 分页组件（完全照搬健康科普样式与动效） -->
+      <transition name="slide-up">
+        <div class="pagination-container" v-if="!isRefreshing && admins.length > 0">
+          <div class="pagination-info">
+            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }} 页
+            <span class="page-size-wrapper">
+              每页
+              <select
+                class="page-size-select"
+                :value="pagination.pageSize"
+                @change="handlePageSizeChange($event)"
+              >
+                <option :value="5">5</option>
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+                <option :value="50">50</option>
+              </select>
+              条
+            </span>
+          </div>
+          <div class="pagination-controls">
+            <button
+              class="page-btn"
+              :disabled="pagination.current <= 1"
+              @click="changePage(pagination.current - 1)"
+            >
+              <i class="fas fa-chevron-left"></i>
+              上一页
+            </button>
+
+            <div class="page-numbers">
+              <transition-group name="page-number" tag="div" class="page-numbers-group">
+                <template v-for="(page, index) in getPageNumbers()" :key="`page-${index}-${page}`">
+                  <button
+                    v-if="page !== '...'"
+                    class="page-number"
+                    :class="{ active: page === pagination.current }"
+                    @click="changePage(page)"
+                  >
+                    {{ page }}
+                  </button>
+                  <span v-else class="page-ellipsis">...</span>
+                </template>
+              </transition-group>
+            </div>
+
+            <button
+              class="page-btn"
+              :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)"
+              @click="changePage(pagination.current + 1)"
+            >
+              下一页
+              <i class="fas fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </transition>
     </div>
 
     <!-- 添加/编辑管理员弹窗 -->
@@ -166,7 +270,23 @@
               <label>密码 <span class="required">*</span></label>
               <input v-model="adminForm.password" type="password" class="form-control" placeholder="请输入密码" required>
             </div>
-            <div class="form-group">
+            <div class="form-group" v-if="isEditing">
+              <label>修改头像</label>
+              <div style="display: flex; gap: 12px; align-items: center;">
+                <div v-if="adminForm.avatar" style="display:flex; align-items:center; gap:10px;">
+                  <img :src="adminForm.avatar" alt="当前头像" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0;"/>
+                  <span style="color:#6b7280; font-size:12px;">当前头像</span>
+                </div>
+                <input ref="avatarFileInput" type="file" accept="image/*" @change="handleAvatarSelect" style="display: none;">
+                <button type="button" class="btn btn-secondary" @click="$refs.avatarFileInput.click()">选择新图片</button>
+                <button type="button" class="btn btn-primary" @click="uploadAvatar" :disabled="!selectedAvatarFile">上传并更新</button>
+              </div>
+              <div v-if="avatarPreview" style="margin-top: 10px; display:flex; align-items:center; gap:10px;">
+                <img :src="avatarPreview" alt="预览" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0;"/>
+                <span style="color:#6b7280; font-size:12px;">新头像预览</span>
+              </div>
+            </div>
+            <div class="form-group" v-else>
               <label>头像URL</label>
               <input v-model="adminForm.avatar" type="url" class="form-control" placeholder="请输入头像URL（可选）">
             </div>
@@ -298,21 +418,13 @@
             <div class="face-actions">
               <div v-if="!selectedAdmin?.faceRegistered" class="register-section">
                 <h4>注册人脸</h4>
-                <p class="register-hint">请先验证管理员身份，然后进行人脸注册</p>
+                <p class="register-hint">请上传管理员的人脸照片进行注册</p>
                 <div class="auth-form">
                   <div class="form-group">
-                    <label>手机号</label>
-                    <input v-model="faceForm.phone" type="tel" class="form-control" placeholder="请输入手机号" maxlength="11">
-                  </div>
-                  <div class="form-group">
-                    <label>密码</label>
-                    <input v-model="faceForm.password" type="password" class="form-control" placeholder="请输入密码">
-                  </div>
-                  <div class="form-group">
-                    <label>人脸照片</label>
+                    <label>人脸照片 <span class="required">*</span></label>
                     <div class="face-capture">
                       <input type="file" ref="faceImageInput" @change="handleImageSelect" accept="image/*" style="display: none;">
-                      <button class="capture-btn" @click="$refs.faceImageInput.click()">
+                      <button type="button" class="capture-btn" @click="$refs.faceImageInput.click()">
                         <i class="fas fa-camera"></i>
                         选择照片
                       </button>
@@ -344,12 +456,61 @@
         </div>
       </div>
     </div>
+
+    <!-- 批量删除确认弹窗 -->
+    <div v-if="showBatchDeleteModal" class="modal-overlay" @click="closeBatchDeleteModal">
+      <div class="modal-content delete-modal" @click.stop>
+        <div class="modal-header danger">
+          <h3>
+            <i class="fas fa-exclamation-triangle"></i>
+            批量删除管理员
+          </h3>
+          <button class="close-btn" @click="closeBatchDeleteModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="delete-warning">
+            <p class="warning-text">
+              <i class="fas fa-exclamation-circle"></i>
+              确定要删除选中的 <strong>{{ selectedAdminIds.filter(id => id !== 1 && id !== currentAdmin.id).length }}</strong> 个管理员吗？
+            </p>
+            <p class="warning-detail">⚠️ 警告：删除后无法恢复！</p>
+            <div class="selected-admins-list" v-if="selectedAdmins.length > 0">
+              <p class="list-title">将要删除的管理员：</p>
+              <ul>
+                <li v-for="admin in selectedAdmins.filter(a => a.id !== 1 && a.id !== currentAdmin.id)" :key="admin.id">
+                  <span class="admin-info">ID: {{ admin.id }} | {{ admin.nickname }} | {{ admin.phone }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-danger" @click="batchDeleteAdmins" :disabled="isDeleting">
+            <i class="fas fa-trash"></i>
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+          <button class="btn btn-secondary" @click="closeBatchDeleteModal" :disabled="isDeleting">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
 
 import adminAxios from "@/utils/adminAxios.js";
+import { ElMessage } from 'element-plus';
+
+// 创建高优先级的 ElMessage 包装函数，确保 z-index 最高
+// 使用最大 z-index 值 2147483647，确保在所有弹窗之上
+const showMessage = {
+  success: (message) => ElMessage.success({ message, zIndex: 2147483647 }),
+  error: (message) => ElMessage.error({ message, zIndex: 2147483647 }),
+  warning: (message) => ElMessage.warning({ message, zIndex: 2147483647 }),
+  info: (message) => ElMessage.info({ message, zIndex: 2147483647 })
+};
 
 export default {
   name: 'AdminManagement',
@@ -383,18 +544,30 @@ export default {
         permission: 0
       },
       faceForm: {
-        phone: '',
-        password: '',
-        image: '',
+        image: null,
         imagePreview: ''
       },
+      selectedAvatarFile: null,
+      avatarPreview: '',
       
       // 编辑状态
       isEditing: false,
       selectedAdmin: null,
 
+      // 批量删除相关
+      selectedAdminIds: [],
+      showBatchDeleteModal: false,
+      isDeleting: false,
+
       // 页面状态
       isRefreshing: false,
+
+      // 分页信息
+      pagination: {
+        current: 1,
+        pageSize: 5,
+        total: 0
+      },
 
       // 默认头像
       defaultAvatar: 'https://picsum.photos/id/237/200/200'
@@ -419,10 +592,20 @@ export default {
     
     // 是否可以注册人脸
     canRegisterFace() {
-      return this.faceForm.phone && this.faceForm.password && this.faceForm.image
+      return this.faceForm.image !== null
     },
 
+    // 全选状态
+    isAllSelected() {
+      const selectableAdmins = this.admins.filter(admin => admin.id !== 1 && this.canManageAdmins)
+      return selectableAdmins.length > 0 && 
+             selectableAdmins.every(admin => this.selectedAdminIds.includes(admin.id))
+    },
 
+    // 选中的管理员列表
+    selectedAdmins() {
+      return this.admins.filter(admin => this.selectedAdminIds.includes(admin.id))
+    }
   },
   
   mounted() {
@@ -434,7 +617,7 @@ export default {
     // 加载当前管理员信息
     loadCurrentAdmin() {
       try {
-        const adminInfo = JSON.parse(localStorage.getItem('adminInfo') || '{}')
+        const adminInfo = JSON.parse(sessionStorage.getItem('adminInfo') || '{}')
         this.currentAdmin = {
           id: adminInfo.id || null,
           permission: adminInfo.permission || 0,
@@ -444,13 +627,15 @@ export default {
 
         // 如果没有管理员信息，尝试从token中获取
         if (!this.currentAdmin.id) {
-          const token = localStorage.getItem('adminToken')
+          const token = sessionStorage.getItem('adminToken') || localStorage.getItem('adminToken')
           if (token) {
             // 这里可以调用接口获取当前管理员信息
             // 或者从token中解析用户信息
             console.log('需要从token获取管理员信息')
           }
         }
+        
+        console.log('当前管理员信息:', this.currentAdmin)
       } catch (error) {
         console.error('加载当前管理员信息失败:', error)
         this.currentAdmin = {
@@ -464,21 +649,47 @@ export default {
     
     // 加载管理员列表
     async loadAdmins() {
+      this.isRefreshing = true
       try {
-        const response = await adminAxios.get('/api/admin/list')
-        if (response.data && response.success) {
-          this.admins = response.data.map(admin => ({
-            ...admin,
-            // 使用后端返回的真实 faceRegistered 字段，如果没有则默认为 false
-            faceRegistered: admin.faceRegistered !== undefined ? admin.faceRegistered : false,
-            createdAt: admin.createdAt || new Date().toISOString(),
-            permission: admin.permission !== undefined ? admin.permission : 0 // 确保有权限字段
-          }))
-          console.log('✅ 管理员列表加载成功，人脸注册状态:', this.admins.map(a => ({ id: a.id, nickname: a.nickname, faceRegistered: a.faceRegistered })))
+        const params = {
+          page: this.pagination.current,
+          size: this.pagination.pageSize
         }
+        const response = await adminAxios.get('/api/admin/list', { params })
+        
+        // 后端返回 Result<PageResult>，adminAxios 拦截器返回 response.data，所以这里拿到的是 Result 对象
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const pageData = response.data // PageResult 对象
+          if (pageData && pageData.list) {
+            this.admins = pageData.list.map(admin => ({
+              ...admin,
+              // 使用后端返回的真实 faceRegistered 字段，如果没有则默认为 false
+              faceRegistered: admin.faceRegistered !== undefined ? admin.faceRegistered : false,
+              createdAt: admin.createdAt || new Date().toISOString(),
+              permission: admin.permission !== undefined ? admin.permission : 0 // 确保有权限字段
+            }))
+            this.pagination.total = pageData.total || 0
+            this.pagination.current = pageData.pageNum || 1
+            console.log('✅ 管理员列表加载成功，人脸注册状态:', this.admins.map(a => ({ id: a.id, nickname: a.nickname, faceRegistered: a.faceRegistered })))
+          } else {
+            this.admins = []
+            this.pagination.total = 0
+          }
+        } else {
+          this.admins = []
+          this.pagination.total = 0
+        }
+        // 过滤掉已删除的管理员ID（保留仍在列表中的选中项）
+        this.selectedAdminIds = this.selectedAdminIds.filter(id => 
+          this.admins.some(admin => admin.id === id)
+        )
       } catch (error) {
         console.error('加载管理员列表失败:', error)
-        this.$message?.error('加载管理员列表失败') || alert('加载管理员列表失败')
+        showMessage.error('加载管理员列表失败') || alert('加载管理员列表失败')
+        this.admins = []
+        this.pagination.total = 0
+      } finally {
+        this.isRefreshing = false
       }
     },
 
@@ -486,7 +697,7 @@ export default {
     showAddAdminModal() {
       // 检查权限
       if (!this.canManageAdmins) {
-        this.$message?.warning('权限不足：仅超级管理员可以添加管理员') || alert('权限不足：仅超级管理员可以添加管理员')
+        showMessage.warning('权限不足：仅超级管理员可以添加管理员')
         return
       }
 
@@ -514,7 +725,7 @@ export default {
     editAdmin(admin) {
       // 检查权限
       if (!this.canManageAdmins) {
-        this.$message?.warning('权限不足：仅超级管理员可以编辑管理员') || alert('权限不足：仅超级管理员可以编辑管理员')
+        showMessage.warning('权限不足：仅超级管理员可以编辑管理员')
         return
       }
 
@@ -552,8 +763,8 @@ export default {
           }
 
           const response = await adminAxios.put(`/api/admin/update/${this.adminForm.id}?${params.toString()}`)
-          if (response.data && response.data.success) {
-            this.$message?.success('管理员信息更新成功') || alert('管理员信息更新成功')
+          if (response.data && response.success) {
+            showMessage.success('管理员信息更新成功')
             this.closeAdminModal()
             await this.loadAdmins()
           }
@@ -568,8 +779,8 @@ export default {
           }
 
           const response = await adminAxios.post(`/api/admin/add?${params.toString()}`)
-          if (response.data && response.data.success) {
-            this.$message?.success('管理员添加成功') || alert('管理员添加成功')
+          if (response.data && response.success) {
+            showMessage.success('管理员添加成功')
             this.closeAdminModal()
             await this.loadAdmins()
           }
@@ -577,7 +788,7 @@ export default {
       } catch (error) {
         console.error('保存管理员失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '操作失败'
-        this.$message?.error('保存失败：' + errorMessage) || alert('保存失败：' + errorMessage)
+        showMessage.error('保存失败：' + errorMessage)
       }
     },
 
@@ -585,19 +796,19 @@ export default {
     async deleteAdmin(admin) {
       // 检查权限
       if (!this.canManageAdmins) {
-        this.$message?.warning('权限不足：仅超级管理员可以删除管理员') || alert('权限不足：仅超级管理员可以删除管理员')
+        showMessage.warning('权限不足：仅超级管理员可以删除管理员') || alert('权限不足：仅超级管理员可以删除管理员')
         return
       }
 
       // 检查是否为超级管理员
       if (admin.id === 1) {
-        this.$message?.warning('超级管理员不能被删除') || alert('超级管理员不能被删除')
+        showMessage.warning('超级管理员不能被删除') || alert('超级管理员不能被删除')
         return
       }
 
       // 不能删除自己
       if (admin.id === this.currentAdmin.id) {
-        this.$message?.warning('不能删除自己的账户') || alert('不能删除自己的账户')
+        showMessage.warning('不能删除自己的账户') || alert('不能删除自己的账户')
         return
       }
 
@@ -606,20 +817,119 @@ export default {
 
       try {
         const response = await adminAxios.delete(`/api/admin/delete/${admin.id}`)
-        if (response.data && response.data.success) {
-          this.$message?.success(`管理员"${admin.nickname}"删除成功`) || alert(`管理员"${admin.nickname}"删除成功`)
+        if (response.data && response.success) {
+          showMessage.success(`管理员"${admin.nickname}"删除成功`) || alert(`管理员"${admin.nickname}"删除成功`)
+          // 从选中列表中移除
+          this.selectedAdminIds = this.selectedAdminIds.filter(id => id !== admin.id)
           await this.loadAdmins()
         }
       } catch (error) {
         console.error('删除管理员失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '删除失败'
-        this.$message?.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
+        showMessage.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
+      }
+    },
+
+    // 切换选择单个管理员
+    toggleSelectAdmin(adminId, event) {
+      if (event.target.checked) {
+        if (!this.selectedAdminIds.includes(adminId)) {
+          this.selectedAdminIds.push(adminId)
+        }
+      } else {
+        this.selectedAdminIds = this.selectedAdminIds.filter(id => id !== adminId)
+      }
+    },
+
+    // 全选/取消全选
+    toggleSelectAll(event) {
+      if (event.target.checked) {
+        // 全选（排除超级管理员和自己）
+        this.selectedAdminIds = this.admins
+          .filter(admin => admin.id !== 1 && admin.id !== this.currentAdmin.id)
+          .map(admin => admin.id)
+      } else {
+        // 取消全选
+        this.selectedAdminIds = []
+      }
+    },
+
+    // 打开批量删除确认弹窗
+    openBatchDeleteModal() {
+      if (!this.canManageAdmins) {
+        showMessage.warning('权限不足：仅超级管理员可以批量删除管理员') || alert('权限不足：仅超级管理员可以批量删除管理员')
+        return
+      }
+
+      if (this.selectedAdminIds.length === 0) {
+        showMessage.warning('请先选择要删除的管理员') || alert('请先选择要删除的管理员')
+        return
+      }
+
+      // 过滤掉超级管理员和自己
+      const validIds = this.selectedAdminIds.filter(id => id !== 1 && id !== this.currentAdmin.id)
+      if (validIds.length === 0) {
+        showMessage.warning('选中的管理员中包含不可删除的项（超级管理员或自己）') || alert('选中的管理员中包含不可删除的项（超级管理员或自己）')
+        return
+      }
+
+      this.showBatchDeleteModal = true
+      document.body.style.overflow = 'hidden'
+    },
+
+    // 关闭批量删除弹窗
+    closeBatchDeleteModal() {
+      this.showBatchDeleteModal = false
+      document.body.style.overflow = ''
+    },
+
+    // 批量删除管理员
+    async batchDeleteAdmins() {
+      if (this.isDeleting) return
+
+      // 过滤掉超级管理员和自己
+      const validIds = this.selectedAdminIds.filter(id => id !== 1 && id !== this.currentAdmin.id)
+      
+      if (validIds.length === 0) {
+        showMessage.warning('没有可删除的管理员') || alert('没有可删除的管理员')
+        this.closeBatchDeleteModal()
+        return
+      }
+
+      this.isDeleting = true
+
+      try {
+        const response = await adminAxios.delete('/api/admin/batch', {
+          data: validIds
+        })
+
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const message = response.message || `已成功删除 ${validIds.length} 个管理员`
+          showMessage.success(message) || alert(message)
+          
+          // 清空选中列表
+          this.selectedAdminIds = []
+          // 刷新列表
+          await this.loadAdmins()
+          this.closeBatchDeleteModal()
+        } else {
+          const errorMessage = response?.message || '批量删除失败'
+          showMessage.error(errorMessage) || alert(errorMessage)
+        }
+      } catch (error) {
+        console.error('批量删除管理员失败:', error)
+        const errorMessage = error.response?.data?.message || error.message || '批量删除失败'
+        showMessage.error('批量删除失败：' + errorMessage) || alert('批量删除失败：' + errorMessage)
+      } finally {
+        this.isDeleting = false
       }
     },
 
     // 关闭管理员弹窗
     closeAdminModal() {
       this.showAdminDialog = false
+      this.selectedAvatarFile = null
+      this.avatarPreview = ''
       document.body.style.overflow = ''
     },
 
@@ -627,19 +937,19 @@ export default {
     managePermission(admin) {
       // 检查权限
       if (!this.canSetPermissions) {
-        this.$message?.warning('权限不足：仅超级管理员可以设置权限') || alert('权限不足：仅超级管理员可以设置权限')
+        showMessage.warning('权限不足：仅超级管理员可以设置权限') || alert('权限不足：仅超级管理员可以设置权限')
         return
       }
 
       // 不能修改超级管理员的权限
       if (admin.id === 1) {
-        this.$message?.warning('超级管理员权限不可修改') || alert('超级管理员权限不可修改')
+        showMessage.warning('超级管理员权限不可修改') || alert('超级管理员权限不可修改')
         return
       }
 
       // 不能修改自己的权限
       if (admin.id === this.currentAdmin.id) {
-        this.$message?.warning('不能修改自己的权限') || alert('不能修改自己的权限')
+        showMessage.warning('不能修改自己的权限') || alert('不能修改自己的权限')
         return
       }
 
@@ -659,18 +969,43 @@ export default {
 
     // 更新权限
     async updatePermission() {
+      if (!this.selectedAdmin) {
+        showMessage.error('未选择管理员') || alert('未选择管理员')
+        return
+      }
+
+      // 不能修改超级管理员的权限
+      if (this.selectedAdmin.id === 1) {
+        showMessage.warning('超级管理员权限不可修改') || alert('超级管理员权限不可修改')
+        return
+      }
+
+      // 检查权限值是否改变
+      if (this.permissionForm.permission === this.selectedAdmin.permission) {
+        showMessage.info('权限未发生变化') || alert('权限未发生变化')
+        return
+      }
+
       try {
-        // 使用查询参数传递权限值
-        const response = await adminAxios.put(`/api/admin/permission/${this.selectedAdmin.id}?permission=${this.permissionForm.permission}`)
-        if (response.data && response.data.success) {
-          this.$message?.success('权限更新成功') || alert('权限更新成功')
+        const response = await adminAxios.put(`/api/admin/permission/${this.selectedAdmin.id}`, null, {
+          params: {
+            permission: this.permissionForm.permission
+          }
+        })
+
+        if (response && (response.success || response.data?.success)) {
+          const permissionText = this.permissionForm.permission === 1 ? '完全权限' : '只读权限'
+          showMessage.success(`权限更新成功，已设置为${permissionText}`) || alert(`权限更新成功，已设置为${permissionText}`)
           this.closePermissionModal()
-          await this.loadAdmins()
+          await this.loadAdmins() // 重新加载列表确保数据同步
+        } else {
+          const errorMessage = response?.message || response?.data?.message || '更新权限失败'
+          showMessage.error('更新权限失败：' + errorMessage) || alert('更新权限失败：' + errorMessage)
         }
       } catch (error) {
         console.error('更新权限失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '更新权限失败'
-        this.$message?.error('更新权限失败：' + errorMessage) || alert('更新权限失败：' + errorMessage)
+        showMessage.error('更新权限失败：' + errorMessage) || alert('更新权限失败：' + errorMessage)
       }
     },
 
@@ -689,15 +1024,13 @@ export default {
     manageFace(admin) {
       // 检查权限
       if (!this.canManageFace(admin)) {
-        this.$message?.warning('权限不足：仅超级管理员或本人可管理人脸') || alert('权限不足：仅超级管理员或本人可管理人脸')
+        showMessage.warning('权限不足：仅超级管理员或本人可管理人脸') || alert('权限不足：仅超级管理员或本人可管理人脸')
         return
       }
 
       this.selectedAdmin = admin
       this.faceForm = {
-        phone: admin.phone,
-        password: '',
-        image: '',
+        image: null,
         imagePreview: ''
       }
 
@@ -716,19 +1049,19 @@ export default {
       })
     },
 
-    // 处理图片选择
+    // 处理图片选择（人脸）
     handleImageSelect(event) {
       const file = event.target.files[0]
       if (file) {
         // 验证文件类型
         if (!file.type.startsWith('image/')) {
-          this.$message?.error('请选择图片文件') || alert('请选择图片文件')
+          showMessage.error('请选择图片文件') || alert('请选择图片文件')
           return
         }
 
         // 验证文件大小（限制为5MB）
         if (file.size > 5 * 1024 * 1024) {
-          this.$message?.error('图片大小不能超过5MB') || alert('图片大小不能超过5MB')
+          showMessage.error('图片大小不能超过5MB') || alert('图片大小不能超过5MB')
           return
         }
 
@@ -744,6 +1077,69 @@ export default {
       }
     },
 
+    // 处理头像选择（编辑管理员）
+    handleAvatarSelect(event) {
+      const file = event.target.files && event.target.files[0]
+      if (!file) return
+      if (!file.type.startsWith('image/')) {
+        showMessage.error('请选择图片文件') || alert('请选择图片文件')
+        return
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showMessage.error('图片大小不能超过5MB') || alert('图片大小不能超过5MB')
+        return
+      }
+      this.selectedAvatarFile = file
+      const reader = new FileReader()
+      reader.onload = (ev) => {
+        this.avatarPreview = ev.target?.result
+      }
+      reader.readAsDataURL(file)
+    },
+
+    // 上传头像（仅编辑模式可用）
+    async uploadAvatar() {
+      if (!this.isEditing) {
+        showMessage.warning('请先创建管理员后再上传头像') || alert('请先创建管理员后再上传头像')
+        return
+      }
+      if (!this.adminForm.id) {
+        showMessage.error('缺少管理员ID，无法上传头像') || alert('缺少管理员ID，无法上传头像')
+        return
+      }
+      if (!this.selectedAvatarFile) {
+        showMessage.warning('请先选择图片文件') || alert('请先选择图片文件')
+        return
+      }
+      try {
+        const fd = new FormData()
+        fd.append('file', this.selectedAvatarFile)
+        fd.append('type', 'image')
+        const res = await adminAxios.post('/api/admin/upload', fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+        if (res && (res.success || res.data?.success)) {
+          // 从响应中提取头像URL
+          const avatarUrl = res.data?.data?.url || res.data?.url || ''
+          if (avatarUrl) {
+            this.adminForm.avatar = avatarUrl
+            showMessage.success('头像上传成功，请点击"保存修改"保存更改') || alert('头像上传成功，请点击"保存修改"保存更改')
+            this.selectedAvatarFile = null
+            this.avatarPreview = ''
+          } else {
+            showMessage.error('上传成功但未返回头像URL') || alert('上传成功但未返回头像URL')
+          }
+        } else {
+          const msg = res?.message || res?.data?.message || '上传失败'
+          showMessage.error(msg) || alert(msg)
+        }
+      } catch (error) {
+        console.error('上传头像失败:', error)
+        const errorMessage = error.response?.data?.message || error.message || '上传头像失败'
+        showMessage.error('上传头像失败：' + errorMessage) || alert('上传头像失败：' + errorMessage)
+      }
+    },
+
     // 检查真实的人脸注册状态
     async checkFaceRegistrationStatus(admin) {
       try {
@@ -756,32 +1152,17 @@ export default {
       }
     },
 
-    // 注册人脸 - 使用管理员专用接口
+    // 注册人脸 - 使用管理员专用接口（简化版，直接上传图片）
     async registerFace() {
+      if (!this.faceForm.image) {
+        showMessage.warning('请先选择人脸图片') || alert('请先选择人脸图片')
+        return
+      }
+
       try {
-        // 验证管理员身份
-        const authResponse = await adminAxios.post('/api/admin/login', {
-          phone: this.faceForm.phone,
-          password: this.faceForm.password
-        })
-
-        if (!authResponse.success) {
-          this.$message?.error('身份验证失败，请检查手机号和密码') || alert('身份验证失败')
-          return
-        }
-
-        // 将base64图片转换为FormData
         const formData = new FormData()
-
-        // 如果图片是base64格式，需要转换为blob
-        if (this.faceForm.image.startsWith('data:image')) {
-          const response = await fetch(this.faceForm.image)
-          const blob = await response.blob()
-          formData.append('faceImage', blob, 'face.jpg')
-        } else {
-          // 如果是文件对象，直接添加
-          formData.append('faceImage', this.faceForm.image)
-        }
+        // 直接添加文件对象
+        formData.append('faceImage', this.faceForm.image)
 
         // 调用管理员人脸注册接口
         const registerResponse = await adminAxios.post('/api/admin/auth/registerFace', formData, {
@@ -791,7 +1172,7 @@ export default {
         })
 
         if (registerResponse.success) {
-          this.$message?.success('人脸注册成功') || alert('人脸注册成功')
+          showMessage.success('人脸注册成功') || alert('人脸注册成功')
           this.selectedAdmin.faceRegistered = true
           // 更新列表中对应该管理员的状态
           const adminIndex = this.admins.findIndex(a => a.id === this.selectedAdmin.id)
@@ -801,11 +1182,12 @@ export default {
           this.closeFaceModal()
           await this.loadAdmins() // 重新加载列表确保数据同步
         } else {
-          this.$message?.error('人脸注册失败：' + (registerResponse.message || '未知错误')) || alert('人脸注册失败')
+          showMessage.error('人脸注册失败：' + (registerResponse.message || '未知错误')) || alert('人脸注册失败')
         }
       } catch (error) {
         console.error('人脸注册失败:', error)
-        this.$message?.error('人脸注册失败：' + error.message) || alert('人脸注册失败：' + error.message)
+        const errorMessage = error.response?.data?.message || error.message || '人脸注册失败'
+        showMessage.error('人脸注册失败：' + errorMessage) || alert('人脸注册失败：' + errorMessage)
       }
     },
 
@@ -815,31 +1197,50 @@ export default {
       if (!confirmed) return
 
       try {
-        // 使用手机号删除接口（适用于删除任意管理员的人脸）
-        const response = await adminAxios.delete(`/api/face/register/${this.selectedAdmin.phone}`)
+        // 使用管理员删除人脸接口（适用于删除任意管理员的人脸）
+        // 优先使用管理员ID，如果phone不存在则使用phone
+        const params = {}
+        if (this.selectedAdmin.id) {
+          params.adminId = this.selectedAdmin.id
+        }
+        if (this.selectedAdmin.phone) {
+          params.phone = this.selectedAdmin.phone
+        }
         
-        if (response.success || (response.code === '200') || (response.data && (response.data.success || response.data.code === '200'))) {
-          this.$message?.success('人脸信息删除成功') || alert('人脸信息删除成功')
+        const response = await adminAxios.delete('/api/admin/auth/deleteFaceByPhone', {
+          params: params
+        })
+        
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          showMessage.success('人脸信息删除成功') || alert('人脸信息删除成功')
           this.selectedAdmin.faceRegistered = false
           // 更新列表中对应该管理员的状态
           const adminIndex = this.admins.findIndex(a => a.id === this.selectedAdmin.id)
           if (adminIndex !== -1) {
             this.admins[adminIndex].faceRegistered = false
           }
-          this.closeFaceModal()
           await this.loadAdmins() // 重新加载列表确保数据同步
         } else {
-          this.$message?.error('删除失败：' + (response.message || response.data?.message || '未知错误')) || alert('删除失败')
+          const errorMessage = response?.message || response?.data?.message || '删除失败'
+          showMessage.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
         }
       } catch (error) {
         console.error('删除人脸信息失败:', error)
-        this.$message?.error('删除失败：' + error.message) || alert('删除失败：' + error.message)
+        const errorMessage = error.response?.data?.message || error.message || '删除失败'
+        showMessage.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
+      } finally {
+        // 无论成功或失败，都关闭弹窗
+        this.closeFaceModal()
       }
     },
 
     // 关闭人脸弹窗
     closeFaceModal() {
       this.showFaceDialog = false
+      this.faceForm = {
+        image: null,
+        imagePreview: ''
+      }
       document.body.style.overflow = ''
     },
 
@@ -861,10 +1262,10 @@ export default {
       this.isRefreshing = true
       try {
         await this.loadAdmins()
-        this.$message?.success('数据刷新成功') || alert('数据刷新成功')
+        showMessage.success('数据刷新成功') || alert('数据刷新成功')
       } catch (error) {
         console.error('刷新数据失败:', error)
-        this.$message?.error('刷新数据失败') || alert('刷新数据失败')
+        showMessage.error('刷新数据失败') || alert('刷新数据失败')
       } finally {
         this.isRefreshing = false
       }
@@ -897,6 +1298,67 @@ export default {
         return '权限不足：仅超级管理员可删除管理员'
       }
       return '删除管理员'
+    },
+
+    // 分页相关（完全照搬健康科普缓冲效果）
+    async changePage(page) {
+      const maxPage = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1);
+      if (page < 1 || page > maxPage || page === this.pagination.current) {
+        return;
+      }
+
+      this.pagination.current = page;
+
+      setTimeout(async () => {
+        await this.loadAdmins();
+      }, 150);
+    },
+
+    handlePageSizeChange(event) {
+      const newSize = Number(event.target.value);
+      if (!newSize || newSize === this.pagination.pageSize) return;
+
+      this.pagination.pageSize = newSize;
+      this.pagination.current = 1;
+
+      setTimeout(async () => {
+        await this.loadAdmins();
+      }, 150);
+    },
+
+    getPageNumbers() {
+      const current = this.pagination.current;
+      const totalPages = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1);
+      const pages = [];
+
+      if (totalPages <= 5) {
+        for (let i = 1; i <= totalPages; i++) {
+          pages.push(i);
+        }
+      } else {
+        if (current <= 3) {
+          for (let i = 1; i <= 4; i++) {
+            pages.push(i);
+          }
+          pages.push('...');
+          pages.push(totalPages);
+        } else if (current >= totalPages - 2) {
+          pages.push(1);
+          pages.push('...');
+          for (let i = totalPages - 3; i <= totalPages; i++) {
+            pages.push(i);
+          }
+        } else {
+          pages.push(1);
+          pages.push('...');
+          for (let i = current - 1; i <= current + 1; i++) {
+            pages.push(i);
+          }
+          pages.push('...');
+          pages.push(totalPages);
+        }
+      }
+      return pages;
     }
   }
 }
@@ -1036,6 +1498,31 @@ export default {
   box-shadow: 0 8px 25px rgba(22, 163, 74, 0.3);
 }
 
+.batch-delete-btn {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.batch-delete-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
+}
+
+.batch-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -1109,6 +1596,22 @@ export default {
   font-size: 14px;
   border-bottom: 2px solid #e2e8f0;
   white-space: nowrap;
+}
+
+.select-col {
+  text-align: center;
+}
+
+.select-cell {
+  text-align: center;
+  padding: 8px 6px;
+}
+
+.select-cell input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #16a34a;
 }
 
 .admin-table tbody tr {
@@ -1364,6 +1867,10 @@ export default {
   max-width: 700px;
 }
 
+.delete-modal {
+  max-width: 520px;
+}
+
 .modal-header {
   padding: 28px 28px 0 28px;
   display: flex;
@@ -1383,6 +1890,93 @@ export default {
   height: 4px;
   background: linear-gradient(90deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
   border-radius: 20px 20px 0 0;
+}
+
+.modal-header.danger {
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f7 100%);
+  border-bottom: 1px solid #fca5a5;
+}
+
+.modal-header.danger::before {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
+}
+
+.modal-header.danger h3 {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.delete-warning {
+  padding: 20px;
+}
+
+.warning-text {
+  font-size: 16px;
+  color: #1f2937;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.warning-text i {
+  color: #ef4444;
+  font-size: 20px;
+}
+
+.warning-text strong {
+  color: #ef4444;
+  font-size: 18px;
+}
+
+.warning-detail {
+  color: #dc2626;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-radius: 8px;
+  border-left: 4px solid #ef4444;
+}
+
+.selected-admins-list {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.list-title {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.selected-admins-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.selected-admins-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.selected-admins-list li:last-child {
+  border-bottom: none;
+}
+
+.admin-info {
+  display: block;
 }
 
 .modal-header h3 {
@@ -1831,6 +2425,126 @@ body .modal-content {
   object-fit: cover;
 }
 
+/* 加载和空状态样式 */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #e5e7eb;
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-state p {
+  color: #6b7280;
+  font-size: 14px;
+  margin: 0;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  font-size: 36px;
+  color: #9ca3af;
+}
+
+.empty-state h4 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+  margin: 0 0 8px 0;
+}
+
+.empty-state p {
+  color: #6b7280;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* 过渡动画样式（完全照搬健康科普页面） */
+.fade-enter-active, .fade-leave-active {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.95);
+}
+
+.table-row-enter-active {
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInUp 0.5s ease-out forwards;
+}
+
+.table-row-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  width: 100%;
+}
+
+.table-row-enter-from {
+  opacity: 0;
+  transform: translateY(30px) scale(0.95);
+}
+
+.table-row-leave-to {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95);
+}
+
+.table-row-move {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* 响应式设计 */
 @media (max-width: 1024px) {
   .admin-management-container {
@@ -1877,5 +2591,154 @@ body .modal-content {
     height: 28px;
     font-size: 12px;
   }
+}
+
+/* 分页组件样式（完全照搬健康科普页面） */
+.pagination-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-top: 1px solid #e2e8f0;
+  margin-top: 20px;
+}
+
+.pagination-info {
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-btn {
+  padding: 8px 16px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: #374151;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: #16a34a;
+  color: white;
+  border-color: #16a34a;
+}
+
+.page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-numbers {
+  display: flex;
+  gap: 4px;
+}
+
+.page-number {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: white;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #374151;
+}
+
+.page-number:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.page-number.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.page-ellipsis {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.page-size-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.page-size-select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.page-size-select:hover {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.page-numbers-group {
+  display: flex;
+  gap: 4px;
+}
+
+.slide-up-enter-active, .slide-up-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+.page-number-enter-active, .page-number-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-number-enter-from {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
 }
 </style>

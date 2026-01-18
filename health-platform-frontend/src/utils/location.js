@@ -1,50 +1,118 @@
 /**
  * 地理位置工具函数
  * 用于获取用户的真实地理位置信息
+ * 支持全局缓存到sessionStorage，避免重复获取
  */
 
-// 缓存地理位置信息，避免重复请求
+// 内存缓存地理位置信息，避免重复请求
 let cachedLocation = null;
 let locationPromise = null;
 
+// sessionStorage的key
+const LOCATION_CACHE_KEY = 'userLocationCache';
+const LOCATION_CACHE_TIMESTAMP_KEY = 'userLocationCacheTimestamp';
+// 缓存有效期：24小时
+const CACHE_EXPIRY = 24 * 60 * 60 * 1000;
+
 /**
- * 获取用户地理位置信息
+ * 从sessionStorage加载缓存的位置信息
+ */
+function loadLocationFromCache() {
+  try {
+    const cached = sessionStorage.getItem(LOCATION_CACHE_KEY);
+    const timestamp = sessionStorage.getItem(LOCATION_CACHE_TIMESTAMP_KEY);
+    
+    if (cached && timestamp) {
+      const age = Date.now() - Number(timestamp);
+      if (age < CACHE_EXPIRY) {
+        // 缓存有效
+        return JSON.parse(cached);
+      } else {
+        // 缓存过期，清除
+        sessionStorage.removeItem(LOCATION_CACHE_KEY);
+        sessionStorage.removeItem(LOCATION_CACHE_TIMESTAMP_KEY);
+      }
+    }
+  } catch (error) {
+    console.warn('加载位置缓存失败:', error);
+  }
+  return null;
+}
+
+/**
+ * 保存位置信息到sessionStorage
+ */
+function saveLocationToCache(location) {
+  try {
+    sessionStorage.setItem(LOCATION_CACHE_KEY, JSON.stringify(location));
+    sessionStorage.setItem(LOCATION_CACHE_TIMESTAMP_KEY, String(Date.now()));
+  } catch (error) {
+    console.warn('保存位置缓存失败:', error);
+  }
+}
+
+/**
+ * 获取用户地理位置信息（带超时控制，优先使用IP定位）
+ * 优先从sessionStorage缓存读取，如果不存在或过期，则重新获取
  * @returns {Promise<Object>} 包含省市区信息的对象
  */
 export async function getUserLocation() {
-  // 如果已有缓存，直接返回
+  // 1. 优先检查内存缓存
   if (cachedLocation) {
     return cachedLocation;
   }
 
-  // 如果正在请求中，返回同一个Promise
+  // 2. 检查sessionStorage缓存
+  const cached = loadLocationFromCache();
+  if (cached) {
+    cachedLocation = cached;
+    return cached;
+  }
+
+  // 3. 如果正在请求中，返回同一个Promise
   if (locationPromise) {
     return locationPromise;
   }
 
-  locationPromise = new Promise(async (resolve) => {
-    try {
-      // 方法1: 使用浏览器Geolocation API获取坐标
-      const coordinates = await getCoordinates();
-      
-      if (coordinates) {
-        // 使用高德地图逆地理编码API获取地址信息
-        const locationInfo = await reverseGeocode(coordinates.latitude, coordinates.longitude);
-        cachedLocation = locationInfo;
-        resolve(locationInfo);
+  // 优先使用IP定位（更快更可靠），总超时3秒
+  locationPromise = Promise.race([
+    new Promise(async (resolve) => {
+      try {
+        // 方法1: 优先使用IP地址获取大概位置（最快最可靠）
+        const ipLocation = await Promise.race([
+          getLocationByIP(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('IP位置获取超时')), 2000))
+        ]);
+        cachedLocation = ipLocation;
+        saveLocationToCache(ipLocation); // 保存到sessionStorage
+        resolve(ipLocation);
         return;
+      } catch (error) {
+        console.warn('获取IP位置失败:', error);
       }
-    } catch (error) {
-      console.warn('获取坐标失败:', error);
-    }
 
-    try {
-      // 方法2: 使用IP地址获取大概位置
-      const ipLocation = await getLocationByIP();
-      cachedLocation = ipLocation;
-      resolve(ipLocation);
-    } catch (error) {
-      console.warn('获取IP位置失败:', error);
+      try {
+        // 方法2: 备用方案 - 使用浏览器Geolocation API获取坐标（带超时）
+        const coordinates = await Promise.race([
+          getCoordinates(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('获取坐标超时')), 2000))
+        ]);
+        
+        if (coordinates) {
+          // 使用逆地理编码API获取地址信息（带超时）
+          const locationInfo = await Promise.race([
+            reverseGeocode(coordinates.latitude, coordinates.longitude),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('逆地理编码超时')), 1500))
+          ]);
+          cachedLocation = locationInfo;
+          saveLocationToCache(locationInfo); // 保存到sessionStorage
+          resolve(locationInfo);
+          return;
+        }
+      } catch (error) {
+        console.warn('获取坐标或逆地理编码失败:', error);
+      }
+
       // 方法3: 使用默认位置
       cachedLocation = {
         province: '未知',
@@ -52,9 +120,26 @@ export async function getUserLocation() {
         district: '未知',
         fullLocation: '未知地区'
       };
+      saveLocationToCache(cachedLocation); // 也保存默认位置，避免重复请求
       resolve(cachedLocation);
-    }
-  });
+    }),
+    // 总超时：3秒后强制返回默认值（缩短超时时间）
+    new Promise((resolve) => {
+      setTimeout(() => {
+        if (!cachedLocation) {
+          console.warn('地理位置获取总超时，使用默认值');
+          cachedLocation = {
+            province: '未知',
+            city: '未知',
+            district: '未知',
+            fullLocation: '未知地区'
+          };
+          saveLocationToCache(cachedLocation); // 保存默认位置
+        }
+        resolve(cachedLocation);
+      }, 3000);
+    })
+  ]);
 
   return locationPromise;
 }
@@ -81,8 +166,8 @@ function getCoordinates() {
         reject(error);
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
+        enableHighAccuracy: false, // 改为false，加快获取速度
+        timeout: 3000, // 减少超时时间到3秒
         maximumAge: 300000 // 5分钟缓存
       }
     );
@@ -259,36 +344,50 @@ function convertPinyinToChinese(pinyinAddress) {
  */
 async function reverseGeocode(lat, lng) {
   try {
-    // 使用免费的Nominatim API (OpenStreetMap)
-    const response = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-      {
-        headers: {
-          'User-Agent': 'HealthPlatform/1.0'
+    // 使用免费的Nominatim API (OpenStreetMap)，添加超时控制
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2000); // 2秒超时
+    
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+        {
+          headers: {
+            'User-Agent': 'HealthPlatform/1.0'
+          },
+          signal: controller.signal
         }
-      }
-    );
-    
-    if (!response.ok) {
-      throw new Error('逆地理编码请求失败');
-    }
-
-    const data = await response.json();
-    
-    if (data.address) {
-      const address = data.address;
-      const rawLocation = `${address.state || ''}${address.city || address.town || ''}${address.suburb || ''}`.replace(/未知/g, '');
-      const chineseLocation = convertPinyinToChinese(rawLocation);
+      );
       
-      return {
-        province: convertPinyinToChinese(address.state || address.province || ''),
-        city: convertPinyinToChinese(address.city || address.town || address.village || ''),
-        district: convertPinyinToChinese(address.suburb || address.county || ''),
-        fullLocation: chineseLocation || '未知地区'
-      };
+      clearTimeout(timeoutId);
+      
+      if (!response.ok) {
+        throw new Error('逆地理编码请求失败');
+      }
+
+      const data = await response.json();
+      
+      if (data.address) {
+        const address = data.address;
+        const rawLocation = `${address.state || ''}${address.city || address.town || ''}${address.suburb || ''}`.replace(/未知/g, '');
+        const chineseLocation = convertPinyinToChinese(rawLocation);
+        
+        return {
+          province: convertPinyinToChinese(address.state || address.province || ''),
+          city: convertPinyinToChinese(address.city || address.town || address.village || ''),
+          district: convertPinyinToChinese(address.suburb || address.county || ''),
+          fullLocation: chineseLocation || '未知地区'
+        };
+      }
+      
+      throw new Error('逆地理编码数据解析失败');
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      if (fetchError.name === 'AbortError') {
+        throw new Error('逆地理编码请求超时');
+      }
+      throw fetchError;
     }
-    
-    throw new Error('逆地理编码数据解析失败');
   } catch (error) {
     console.warn('逆地理编码失败:', error);
     throw error;
@@ -296,37 +395,80 @@ async function reverseGeocode(lat, lng) {
 }
 
 /**
- * 使用IP地址获取大概位置
+ * 使用IP地址获取大概位置（使用多个备用API）
  * @returns {Promise<Object>} 地址信息
  */
 async function getLocationByIP() {
-  try {
-    // 使用免费的IP地理位置API
-    const response = await fetch('https://ipapi.co/json/');
-    
-    if (!response.ok) {
-      throw new Error('IP位置请求失败');
+  // 尝试多个IP定位API，按优先级排序
+  const apis = [
+    // API 1: ipapi.co (最快)
+    async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 1500);
+      try {
+        const response = await fetch('https://ipapi.co/json/', {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) throw new Error('请求失败');
+        const data = await response.json();
+        if (data.country_code) {
+          const rawLocation = `${data.region || ''}${data.city || ''}`;
+          const chineseLocation = convertPinyinToChinese(rawLocation);
+          return {
+            province: convertPinyinToChinese(data.region || ''),
+            city: convertPinyinToChinese(data.city || ''),
+            district: '未知',
+            fullLocation: chineseLocation || '未知地区'
+          };
+        }
+        throw new Error('数据解析失败');
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
+    },
+    // API 2: ip-api.com (备用)
+    async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 1500);
+      try {
+        const response = await fetch('http://ip-api.com/json/?lang=zh-CN', {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) throw new Error('请求失败');
+        const data = await response.json();
+        if (data.status === 'success') {
+          const rawLocation = `${data.regionName || ''}${data.city || ''}`;
+          return {
+            province: data.regionName || '未知',
+            city: data.city || '未知',
+            district: '未知',
+            fullLocation: rawLocation || '未知地区'
+          };
+        }
+        throw new Error('数据解析失败');
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
     }
+  ];
 
-    const data = await response.json();
-    
-    if (data.country_code) {
-      const rawLocation = `${data.region || ''}${data.city || ''}`;
-      const chineseLocation = convertPinyinToChinese(rawLocation);
-      
-      return {
-        province: convertPinyinToChinese(data.region || ''),
-        city: convertPinyinToChinese(data.city || ''),
-        district: '未知',
-        fullLocation: chineseLocation || '未知地区'
-      };
+  // 依次尝试各个API
+  for (const api of apis) {
+    try {
+      const result = await api();
+      return result;
+    } catch (error) {
+      console.warn('IP定位API失败，尝试下一个:', error);
+      continue;
     }
-    
-    throw new Error('IP位置数据解析失败');
-  } catch (error) {
-    console.warn('IP位置获取失败:', error);
-    throw error;
   }
+
+  // 所有API都失败，抛出错误
+  throw new Error('所有IP定位API都失败');
 }
 
 /**
@@ -349,4 +491,43 @@ export async function getLocationText() {
 export function clearLocationCache() {
   cachedLocation = null;
   locationPromise = null;
+  sessionStorage.removeItem(LOCATION_CACHE_KEY);
+  sessionStorage.removeItem(LOCATION_CACHE_TIMESTAMP_KEY);
+}
+
+/**
+ * 初始化位置获取（登录后调用）
+ * 异步获取位置并缓存，不阻塞主流程
+ */
+export function initUserLocation() {
+  // 如果已有缓存，直接返回
+  if (cachedLocation) {
+    return Promise.resolve(cachedLocation);
+  }
+  
+  const cached = loadLocationFromCache();
+  if (cached) {
+    cachedLocation = cached;
+    return Promise.resolve(cached);
+  }
+  
+  // 如果正在请求中，返回同一个Promise
+  if (locationPromise) {
+    return locationPromise;
+  }
+  
+  // 开始异步获取位置（不等待结果）
+  locationPromise = getUserLocation().catch(error => {
+    console.warn('初始化位置获取失败:', error);
+    return {
+      province: '未知',
+      city: '未知',
+      district: '未知',
+      fullLocation: '未知地区'
+    };
+  }).finally(() => {
+    locationPromise = null; // 完成后清除Promise引用
+  });
+  
+  return locationPromise;
 }

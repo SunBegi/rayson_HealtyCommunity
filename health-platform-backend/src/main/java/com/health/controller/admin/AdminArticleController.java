@@ -459,7 +459,9 @@ public class AdminArticleController {
         actionType = "UPDATE",
         actionDetail = "修改文章标签, ID: #{#tagId}, 新名称: #{#tagName}",
         targetType = "TAG",
-        targetIdParam = "tagId"
+        targetIdParam = "tagId",
+        recordBefore = true,
+        recordAfter = true
     )
     public ResponseEntity<Result> updateTags(
             @RequestParam @NotNull(message = "标签ID不能为空") Long tagId,
@@ -499,7 +501,8 @@ public class AdminArticleController {
         actionType = "DELETE",
         actionDetail = "删除文章标签, ID: #{#tagId}",
         targetType = "TAG",
-        targetIdParam = "tagId"
+        targetIdParam = "tagId",
+        recordBefore = true
     )
     public ResponseEntity<Result> deleteTag (
             @PathVariable @NotNull (message = "标签 ID 不能为空") Long tagId) {

@@ -61,65 +61,24 @@
       </div>
     </div>
 
-    <!-- 热度分布和Top5问题 -->
-    <div class="insights-section">
-      <div class="insights-grid">
-        <!-- 热度分布 -->
-        <div class="insight-card">
-          <div class="card-header">
-            <h3>
-              <i class="fas fa-chart-pie"></i>
-              热度分布
-            </h3>
-          </div>
-          <div class="card-body">
-            <div class="distribution-list">
-              <div v-for="item in heatDistribution" :key="item.level" class="distribution-item">
-                <div class="distribution-label">{{ item.level }}</div>
-                <div class="distribution-bar">
-                  <div class="distribution-progress" :style="{ width: getDistributionPercentage(item.count) + '%' }"></div>
-                </div>
-                <div class="distribution-count">{{ item.count }}个</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Top5热门问题 -->
-        <div class="insight-card">
-          <div class="card-header">
-            <h3>
-              <i class="fas fa-trophy"></i>
-              Top5热门问题
-            </h3>
-          </div>
-          <div class="card-body">
-            <div class="top-questions-list">
-              <div v-for="(item, index) in topQuestions.slice(0, 5)" :key="index" class="top-question-item">
-                <div class="question-rank">
-                  <span class="rank-number" :class="getRankClass(index + 1)">{{ index + 1 }}</span>
-                </div>
-                <div class="question-info">
-                  <div class="question-title">{{ item.question }}</div>
-                  <div class="question-meta">
-                    <span class="question-count">{{ item.count }}次提问</span>
-                    <span class="question-time">最后提问：{{ formatRelativeTime(item.lastAsked) }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 热门问题列表 -->
     <div class="questions-table-section">
       <div class="table-header">
-        <h3>
-          <i class="fas fa-list"></i>
-          热门健康话题统计
-        </h3>
+        <div class="table-header-left">
+          <h3>
+            <i class="fas fa-list"></i>
+            热门健康话题统计
+          </h3>
+          <button 
+            class="batch-delete-btn" 
+            :disabled="!selectedQuestionIds.length"
+            @click="openBatchDeleteModal"
+            title="批量删除选中的热门问题"
+          >
+            <i class="fas fa-trash"></i>
+            批量删除
+          </button>
+        </div>
         <div class="table-info">
           <span>共 {{ pagination.total }} 条热门问题</span>
           <span>第 {{ pagination.current }}/{{ Math.ceil(pagination.total / pagination.pageSize) }} 页</span>
@@ -127,9 +86,32 @@
       </div>
 
       <div class="table-container">
+        <transition name="fade" mode="out-in">
+          <div v-if="isRefreshing" key="loading" class="loading-state">
+            <div class="loading-spinner"></div>
+            <p>正在加载热门问题...</p>
+          </div>
+
+          <div v-else-if="hotQuestions.length === 0" key="empty" class="empty-state">
+            <div class="empty-icon">
+              <i class="fas fa-question-circle"></i>
+            </div>
+            <h4>暂无热门问题</h4>
+            <p>还没有热门问题数据</p>
+          </div>
+
+          <div v-else key="content" class="questions-table-wrapper">
         <table class="questions-table">
           <thead>
             <tr>
+              <th style="width: 50px;" class="select-col">
+                <input
+                  type="checkbox"
+                  :checked="isAllSelected"
+                  @change="toggleSelectAll($event)"
+                  title="全选/取消全选"
+                >
+              </th>
               <th style="width: 80px;">排名</th>
               <th style="width: auto;">问题内容</th>
               <th style="width: 120px;">热度</th>
@@ -138,8 +120,18 @@
               <th style="width: 100px;">操作</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="(question, index) in hotQuestions" :key="question.id" class="question-row">
+              <transition-group name="table-row" tag="tbody">
+                <tr v-for="(question, index) in hotQuestions" :key="question.id" class="question-row"
+                    :style="{ 'animation-delay': `${index * 50}ms` }">
+              <td class="select-cell">
+                <input
+                  type="checkbox"
+                  :value="question.id"
+                  :checked="selectedQuestionIds.includes(question.id)"
+                  @change="toggleSelectQuestion(question.id, $event)"
+                  title="选择此问题"
+                >
+              </td>
               <td class="rank-cell">
                 <div class="rank-badge" :class="getRankClass(question.rank || index + 1)">
                   <i v-if="(question.rank || index + 1) <= 3" :class="getRankIcon(question.rank || index + 1)"></i>
@@ -183,16 +175,31 @@
                 </div>
               </td>
             </tr>
-          </tbody>
+              </transition-group>
         </table>
+          </div>
+        </transition>
       </div>
 
-      <!-- 分页 -->
-      <div class="pagination-container">
+      <!-- 分页组件（完全照搬健康科普样式与动效） -->
+      <transition name="slide-up">
+        <div class="pagination-container" v-if="!isRefreshing && hotQuestions.length > 0">
         <div class="pagination-info">
-          显示第 {{ (pagination.current - 1) * pagination.pageSize + 1 }} - 
-          {{ Math.min(pagination.current * pagination.pageSize, pagination.total) }} 条，
-          共 {{ pagination.total }} 条记录
+            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }} 页
+            <span class="page-size-wrapper">
+              每页
+              <select
+                class="page-size-select"
+                :value="pagination.pageSize"
+                @change="handlePageSizeChange($event)"
+              >
+                <option :value="5">5</option>
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+                <option :value="50">50</option>
+              </select>
+              条
+            </span>
         </div>
         <div class="pagination-controls">
           <button 
@@ -203,7 +210,23 @@
             <i class="fas fa-chevron-left"></i>
             上一页
           </button>
-          <span class="page-info">{{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }}</span>
+
+            <div class="page-numbers">
+              <transition-group name="page-number" tag="div" class="page-numbers-group">
+                <template v-for="(page, index) in getPageNumbers()" :key="`page-${index}-${page}`">
+                  <button
+                    v-if="page !== '...'"
+                    class="page-number"
+                    :class="{ active: page === pagination.current }"
+                    @click="changePage(page)"
+                  >
+                    {{ page }}
+                  </button>
+                  <span v-else class="page-ellipsis">...</span>
+                </template>
+              </transition-group>
+            </div>
+
           <button 
             class="page-btn" 
             :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)" 
@@ -214,6 +237,7 @@
           </button>
         </div>
       </div>
+      </transition>
     </div>
 
     <!-- 问题详情弹窗 -->
@@ -276,6 +300,45 @@
         </div>
       </div>
     </div>
+
+    <!-- 批量删除确认弹窗 -->
+    <div v-if="showBatchDeleteModal" class="modal-overlay" @click="closeBatchDeleteModal">
+      <div class="modal-content delete-modal" @click.stop>
+        <div class="modal-header danger">
+          <h3>
+            <i class="fas fa-exclamation-triangle"></i>
+            批量删除热门问题
+          </h3>
+          <button class="close-btn" @click="closeBatchDeleteModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="delete-warning">
+            <p class="warning-text">
+              <i class="fas fa-exclamation-circle"></i>
+              确定要删除选中的 <strong>{{ selectedQuestionIds.length }}</strong> 个热门问题吗？
+            </p>
+            <p class="warning-detail">⚠️ 警告：删除后无法恢复！</p>
+            <div class="selected-questions-list" v-if="selectedQuestions.length > 0">
+              <p class="list-title">将要删除的问题：</p>
+              <ul>
+                <li v-for="question in selectedQuestions" :key="question.id">
+                  <span class="question-info">{{ question.content }} (热度: {{ question.heat }}次)</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-danger" @click="batchDeleteQuestions" :disabled="isDeleting">
+            <i class="fas fa-trash"></i>
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+          <button class="btn btn-secondary" @click="closeBatchDeleteModal" :disabled="isDeleting">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -294,13 +357,11 @@ export default {
       todayQuestions: 0,
       topQuestionHeat: 0,
       avgHeat: 0,
-      heatDistribution: [],
-      topQuestions: [],
       
       // 分页信息
       pagination: {
         current: 1,
-        pageSize: 20,
+        pageSize: 5,
         total: 0
       },
       
@@ -308,8 +369,26 @@ export default {
       showDetailModal: false,
       selectedQuestion: null,
       
+      // 批量删除相关
+      selectedQuestionIds: [],
+      showBatchDeleteModal: false,
+      isDeleting: false,
+      
       // 页面状态
       isRefreshing: false
+    }
+  },
+  
+  computed: {
+    // 全选状态
+    isAllSelected() {
+      return this.hotQuestions.length > 0 && 
+             this.hotQuestions.every(q => this.selectedQuestionIds.includes(q.id))
+    },
+
+    // 选中的问题列表
+    selectedQuestions() {
+      return this.hotQuestions.filter(q => this.selectedQuestionIds.includes(q.id))
     }
   },
   
@@ -321,32 +400,50 @@ export default {
   methods: {
     // 加载热门问题列表
     async loadHotQuestions() {
+      this.isRefreshing = true
       try {
         const params = {
-          pageNum: this.pagination.current,  // 使用pageNum而不是page
-          pageSize: this.pagination.pageSize
+          page: this.pagination.current,
+          size: this.pagination.pageSize
         }
 
         const response = await adminAxios.get('/api/admin/ai-chat/hot-questions', { params })
-        if (response && response.success) {
-          // 根据实际返回数据结构修正
-          this.hotQuestions = (response.data.list || []).map(item => ({
-            id: item.rank || Math.random(), // 使用rank作为id，如果没有则生成随机id
-            content: item.question,         // question字段映射到content
-            heat: item.count,              // count字段映射到heat
-            lastAskedAt: item.lastAsked,   // lastAsked字段映射到lastAskedAt
-            rank: item.rank,               // 排名
-            category: 'UNKNOWN',           // 默认分类，因为接口没有返回
-            keywords: ''                   // 默认关键词，因为接口没有返回
-          }))
+        
+        // 后端返回 Result<PageResult>，adminAxios 拦截器返回 response.data，所以这里拿到的是 Result 对象
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const pageData = response.data // PageResult 对象
+          if (pageData && pageData.list) {
+            this.hotQuestions = pageData.list.map((item, index) => ({
+              id: item.rank || ((this.pagination.current - 1) * this.pagination.pageSize + index + 1), // 使用rank或计算id
+              content: item.question,         // question字段映射到content
+              heat: item.count,              // count字段映射到heat
+              lastAskedAt: item.lastAsked ? new Date(item.lastAsked).toISOString() : null,   // lastAsked字段映射到lastAskedAt
+              rank: item.rank,               // 排名
+              category: 'UNKNOWN',           // 默认分类，因为接口没有返回
+              keywords: ''                   // 默认关键词，因为接口没有返回
+            }))
 
-          // 分页信息修正
-          this.pagination.total = response.data.total || 0
-          this.pagination.current = response.data.pageNum || 1
+            this.pagination.total = pageData.total || 0
+            this.pagination.current = pageData.pageNum || 1
+          } else {
+            this.hotQuestions = []
+            this.pagination.total = 0
+          }
+        } else {
+          this.hotQuestions = []
+          this.pagination.total = 0
         }
+        // 过滤掉已删除的问题ID（保留仍在列表中的选中项）
+        this.selectedQuestionIds = this.selectedQuestionIds.filter(id => 
+          this.hotQuestions.some(q => q.id === id)
+        )
       } catch (error) {
         console.error('加载热门问题失败:', error)
         this.$message?.error('加载热门问题失败') || alert('加载热门问题失败')
+        this.hotQuestions = []
+        this.pagination.total = 0
+      } finally {
+        this.isRefreshing = false
       }
     },
     
@@ -360,8 +457,6 @@ export default {
           this.todayQuestions = response.data.todayQuestions || 0
           this.topQuestionHeat = response.data.maxHeat || 0  // 使用maxHeat作为最高热度
           this.avgHeat = Math.round(response.data.averageHeat || 0)  // 平均热度取整
-          this.heatDistribution = response.data.heatDistribution || []
-          this.topQuestions = response.data.topQuestions || []
         }
       } catch (error) {
         console.error('加载统计数据失败:', error)
@@ -389,10 +484,65 @@ export default {
       }
     },
 
-    // 分页切换
+    // 分页相关（完全照搬健康科普缓冲效果）
     async changePage(page) {
+      const maxPage = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1)
+      if (page < 1 || page > maxPage || page === this.pagination.current) {
+        return
+      }
+
       this.pagination.current = page
-      await this.loadHotQuestions()
+
+      setTimeout(async () => {
+        await this.loadHotQuestions()
+      }, 150)
+    },
+
+    handlePageSizeChange(event) {
+      const newSize = Number(event.target.value)
+      if (!newSize || newSize === this.pagination.pageSize) return
+
+      this.pagination.pageSize = newSize
+      this.pagination.current = 1
+
+      setTimeout(async () => {
+        await this.loadHotQuestions()
+      }, 150)
+    },
+
+    getPageNumbers() {
+      const current = this.pagination.current
+      const totalPages = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1)
+      const pages = []
+
+      if (totalPages <= 5) {
+        for (let i = 1; i <= totalPages; i++) {
+          pages.push(i)
+        }
+      } else {
+        if (current <= 3) {
+          for (let i = 1; i <= 4; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(totalPages)
+        } else if (current >= totalPages - 2) {
+          pages.push(1)
+          pages.push('...')
+          for (let i = totalPages - 3; i <= totalPages; i++) {
+            pages.push(i)
+          }
+        } else {
+          pages.push(1)
+          pages.push('...')
+          for (let i = current - 1; i <= current + 1; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(totalPages)
+        }
+      }
+      return pages
     },
 
     // 查看问题详情
@@ -432,11 +582,15 @@ export default {
       if (!confirmed) return
 
       try {
-        // 使用rank作为删除的标识，如果没有rank则使用id
-        const deleteId = question.rank || question.id
-        const response = await adminAxios.delete(`/api/admin/ai-chat/hot-questions/${deleteId}`)
-        if (response && response.success) {
+        // 需要先找到问题的真实ID（从数据库查询或使用问题内容）
+        // 由于后端API使用questionId，我们需要通过问题内容查找ID
+        // 暂时使用问题内容作为标识，或者需要修改后端API支持通过问题内容删除
+        const response = await adminAxios.delete(`/api/admin/ai-chat/hot-questions/${question.id}`)
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
           this.$message?.success('热门问题删除成功') || alert('热门问题删除成功')
+
+          // 从选中列表中移除
+          this.selectedQuestionIds = this.selectedQuestionIds.filter(id => id !== question.id)
 
           // 如果是在详情弹窗中删除，关闭弹窗
           if (this.showDetailModal) {
@@ -450,6 +604,85 @@ export default {
         console.error('删除问题失败:', error)
         const errorMessage = error.response?.data?.message || error.message || '删除失败'
         this.$message?.error('删除失败：' + errorMessage) || alert('删除失败：' + errorMessage)
+      }
+    },
+
+    // 切换选择单个问题
+    toggleSelectQuestion(questionId, event) {
+      if (event.target.checked) {
+        if (!this.selectedQuestionIds.includes(questionId)) {
+          this.selectedQuestionIds.push(questionId)
+        }
+      } else {
+        this.selectedQuestionIds = this.selectedQuestionIds.filter(id => id !== questionId)
+      }
+    },
+
+    // 全选/取消全选
+    toggleSelectAll(event) {
+      if (event.target.checked) {
+        // 全选
+        this.selectedQuestionIds = this.hotQuestions.map(q => q.id)
+      } else {
+        // 取消全选
+        this.selectedQuestionIds = []
+      }
+    },
+
+    // 打开批量删除确认弹窗
+    openBatchDeleteModal() {
+      if (this.selectedQuestionIds.length === 0) {
+        this.$message?.warning('请先选择要删除的热门问题') || alert('请先选择要删除的热门问题')
+        return
+      }
+
+      this.showBatchDeleteModal = true
+      document.body.style.overflow = 'hidden'
+    },
+
+    // 关闭批量删除弹窗
+    closeBatchDeleteModal() {
+      this.showBatchDeleteModal = false
+      document.body.style.overflow = ''
+    },
+
+    // 批量删除问题
+    async batchDeleteQuestions() {
+      if (this.isDeleting) return
+
+      if (this.selectedQuestionIds.length === 0) {
+        this.$message?.warning('没有可删除的问题') || alert('没有可删除的问题')
+        this.closeBatchDeleteModal()
+        return
+      }
+
+      this.isDeleting = true
+
+      try {
+        const response = await adminAxios.delete('/api/admin/ai-chat/hot-questions/batch', {
+          data: this.selectedQuestionIds
+        })
+
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const message = response.message || `已成功删除 ${this.selectedQuestionIds.length} 个热门问题`
+          this.$message?.success(message) || alert(message)
+          
+          // 清空选中列表
+          this.selectedQuestionIds = []
+          // 刷新列表和统计
+          await this.loadHotQuestions()
+          await this.loadStatistics()
+          this.closeBatchDeleteModal()
+        } else {
+          const errorMessage = response?.message || '批量删除失败'
+          this.$message?.error(errorMessage) || alert(errorMessage)
+        }
+      } catch (error) {
+        console.error('批量删除问题失败:', error)
+        const errorMessage = error.response?.data?.message || error.message || '批量删除失败'
+        this.$message?.error('批量删除失败：' + errorMessage) || alert('批量删除失败：' + errorMessage)
+      } finally {
+        this.isDeleting = false
       }
     },
 
@@ -481,41 +714,6 @@ export default {
       return Math.min((heat / this.topQuestionHeat) * 100, 100)
     },
 
-    // 获取分布百分比
-    getDistributionPercentage(count) {
-      const maxCount = Math.max(...this.heatDistribution.map(item => item.count))
-      if (maxCount === 0) return 0
-      return Math.min((count / maxCount) * 100, 100)
-    },
-
-    // 格式化相对时间（用于Top5问题）
-    formatRelativeTime(dateTime) {
-      if (!dateTime) return ''
-      const date = new Date(dateTime)
-      const now = new Date()
-      const diff = now - date
-
-      // 小于1小时显示分钟
-      if (diff < 3600000) {
-        const minutes = Math.floor(diff / 60000)
-        return minutes <= 0 ? '刚刚' : `${minutes}分钟前`
-      }
-
-      // 小于24小时显示小时
-      if (diff < 86400000) {
-        const hours = Math.floor(diff / 3600000)
-        return `${hours}小时前`
-      }
-
-      // 小于7天显示天数
-      if (diff < 604800000) {
-        const days = Math.floor(diff / 86400000)
-        return `${days}天前`
-      }
-
-      // 超过7天显示具体日期
-      return date.toLocaleDateString('zh-CN')
-    },
 
     // 获取分类样式类
     getCategoryClass(category) {
@@ -672,6 +870,33 @@ export default {
   animation: spin 1s linear infinite;
 }
 
+.batch-delete-btn {
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.batch-delete-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+}
+
+.batch-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
 /* 统计概览 */
 .stats-overview {
   margin-bottom: 32px;
@@ -742,181 +967,6 @@ export default {
   to { transform: rotate(360deg); }
 }
 
-/* 洞察分析区域 */
-.insights-section {
-  margin-bottom: 32px;
-}
-
-.insights-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-  gap: 24px;
-}
-
-.insight-card {
-  background: white;
-  border-radius: 16px;
-  border: 2px solid #e2e8f0;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-}
-
-.card-header {
-  padding: 20px 24px 16px 24px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  border-bottom: 2px solid #e2e8f0;
-}
-
-.card-header h3 {
-  font-size: 18px;
-  font-weight: 700;
-  color: #1f2937;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.card-body {
-  padding: 24px;
-}
-
-/* 热度分布样式 */
-.distribution-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.distribution-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.distribution-label {
-  min-width: 120px;
-  font-weight: 600;
-  color: #374151;
-  font-size: 14px;
-}
-
-.distribution-bar {
-  flex: 1;
-  height: 8px;
-  background: #f3f4f6;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.distribution-progress {
-  height: 100%;
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  border-radius: 4px;
-  transition: width 0.3s ease;
-}
-
-.distribution-count {
-  min-width: 50px;
-  text-align: right;
-  font-weight: 600;
-  color: #ef4444;
-  font-size: 14px;
-}
-
-/* Top5问题样式 */
-.top-questions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.top-question-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  transition: all 0.3s ease;
-}
-
-.top-question-item:hover {
-  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-  border-color: #fecaca;
-  transform: translateY(-1px);
-}
-
-.question-rank {
-  flex-shrink: 0;
-}
-
-.rank-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  font-weight: 800;
-  font-size: 14px;
-}
-
-.rank-number.rank-first {
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(251, 191, 36, 0.4);
-}
-
-.rank-number.rank-second {
-  background: linear-gradient(135deg, #e5e7eb 0%, #9ca3af 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(156, 163, 175, 0.4);
-}
-
-.rank-number.rank-third {
-  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(217, 119, 6, 0.4);
-}
-
-.rank-number.rank-normal {
-  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
-  color: #374151;
-}
-
-.question-info {
-  flex: 1;
-}
-
-.question-title {
-  font-weight: 600;
-  color: #1f2937;
-  line-height: 1.5;
-  margin-bottom: 8px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.question-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.question-count {
-  color: #ef4444;
-  font-weight: 600;
-  font-size: 13px;
-}
-
-.question-time {
-  color: #6b7280;
-  font-size: 12px;
-}
 
 /* 问题表格区域 */
 .questions-table-section {
@@ -934,6 +984,12 @@ export default {
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 2px solid #f1f5f9;
+}
+
+.table-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .table-header h3 {
@@ -978,6 +1034,22 @@ export default {
   font-size: 14px;
   border-bottom: 2px solid #e2e8f0;
   white-space: nowrap;
+}
+
+.select-col {
+  text-align: center;
+}
+
+.select-cell {
+  text-align: center;
+  padding: 16px 12px;
+}
+
+.select-cell input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #ef4444;
 }
 
 .questions-table tbody tr {
@@ -1182,46 +1254,45 @@ export default {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
 }
 
-/* 分页 */
+/* 分页样式（完全照搬健康科普页面） */
 .pagination-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 2px solid #f1f5f9;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-top: 1px solid #e2e8f0;
 }
 
 .pagination-info {
-  color: #6b7280;
   font-size: 14px;
+  color: #6b7280;
 }
 
 .pagination-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 }
 
 .page-btn {
   padding: 8px 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border: 1px solid #e2e8f0;
+  background: white;
   color: #374151;
-  border: 2px solid #e2e8f0;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-size: 14px;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  background: #16a34a;
   color: white;
   border-color: #16a34a;
-  transform: translateY(-1px);
 }
 
 .page-btn:disabled {
@@ -1229,10 +1300,165 @@ export default {
   cursor: not-allowed;
 }
 
-.page-info {
-  color: #374151;
+.page-numbers {
+  display: flex;
+  gap: 4px;
+}
+
+.page-number {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: white;
+  border-radius: 8px;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
+  color: #374151;
+}
+
+.page-number:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.page-number.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.page-ellipsis {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.page-size-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.page-size-select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.page-size-select:hover {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.page-numbers-group {
+  display: flex;
+  gap: 4px;
+}
+
+/* 过渡动画样式（完全照搬健康科普页面） */
+.fade-enter-active, .fade-leave-active {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.95);
+}
+
+.table-row-enter-active {
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInUp 0.5s ease-out forwards;
+}
+
+.table-row-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  width: 100%;
+}
+
+.table-row-enter-from {
+  opacity: 0;
+  transform: translateY(30px) scale(0.95);
+}
+
+.table-row-leave-to {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95);
+}
+
+.table-row-move {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.slide-up-enter-active, .slide-up-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+.page-number-enter-active, .page-number-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-number-enter-from {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-move {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 弹窗样式 - 参考审核历史页面，确保最顶层显示 */
@@ -1295,6 +1521,97 @@ export default {
   height: 4px;
   background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
   border-radius: 20px 20px 0 0;
+}
+
+.modal-header.danger {
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f7 100%);
+  border-bottom: 1px solid #fca5a5;
+}
+
+.modal-header.danger::before {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
+}
+
+.modal-header.danger h3 {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.delete-modal {
+  max-width: 520px;
+}
+
+.delete-warning {
+  padding: 20px;
+}
+
+.warning-text {
+  font-size: 16px;
+  color: #1f2937;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.warning-text i {
+  color: #ef4444;
+  font-size: 20px;
+}
+
+.warning-text strong {
+  color: #ef4444;
+  font-size: 18px;
+}
+
+.warning-detail {
+  color: #dc2626;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-radius: 8px;
+  border-left: 4px solid #ef4444;
+}
+
+.selected-questions-list {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.list-title {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.selected-questions-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.selected-questions-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.selected-questions-list li:last-child {
+  border-bottom: none;
+}
+
+.question-info {
+  display: block;
 }
 
 .modal-header h3 {
@@ -1377,7 +1694,7 @@ body .modal-content {
 
 .detail-section h4 {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 400;
   color: #1f2937;
   margin: 0 0 16px 0;
   padding-bottom: 8px;
@@ -1396,7 +1713,7 @@ body .modal-content {
 
 .stats-detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 16px;
 }
 
@@ -1409,7 +1726,7 @@ body .modal-content {
 }
 
 .stats-value {
-  font-size: 18px;
+  font-size: 13px;
   font-weight: 800;
   color: #dc2626;
   margin-bottom: 4px;
@@ -1476,9 +1793,6 @@ body .modal-content {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }
 
-  .insights-grid {
-    grid-template-columns: 1fr;
-  }
 
   .header-content {
     flex-direction: column;

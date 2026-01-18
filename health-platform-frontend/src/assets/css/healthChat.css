@@ -1,14 +1,52 @@
 /* 基础样式 */
 .health-chat-container {
+    position: relative;
+    overflow-x: hidden;
+    width: 100vw;
+    max-width: 100vw;
+    margin: 0;
+    padding: 0;
+    /* 突破父容器限制，从页面最顶部和左右边缘开始 */
+    left: 50%;
+    right: 50%;
+    margin-left: -50vw;
+    margin-right: -50vw;
+    /* 从页面最顶部开始，完全抵消所有可能的间距 */
+    margin-top: 0;
+    top: 0;
+    /* 确保没有额外的间距 */
+    border: 0;
+    outline: 0;
+    
     display: flex;
     flex-direction: column;
+    min-height: 90vh;
     height: 90vh;
-    overflow: hidden;
-    background-color: #f5f7fa;
+    overflow-y: auto;
+    overflow-x: hidden;
+
     font-family: 'Inter', 'Microsoft YaHei', sans-serif;
     transition:
             background-color 0.5s cubic-bezier(0.16, 1, 0.3, 1),
             color 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    
+    /* 背景图设置在容器上，完全贴合页边 */
+    background: url('@/assets/picture/food/feedback.png') center/cover no-repeat;
+    background-attachment: fixed;
+    /* 确保z-index低于菜单 */
+    z-index: 1;
+    
+    /* 移动端：移除突破父容器的技巧，避免左侧空白 */
+    @media (max-width: 768px) {
+        width: 100% !important;
+        max-width: 100% !important;
+        left: 0 !important;
+        right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        z-index: 1 !important;
+        overflow-x: visible !important; /* 确保不裁剪菜单 */
+    }
 }
 /* 增强主题切换过渡效果 */
 .theme-transition {
@@ -16,7 +54,10 @@
 }
 /* 暗色模式样式 */
 .dark-mode {
-    background-color: #1a1c23;
+    /* 暗色模式下仍然显示背景图，但添加深色遮罩 */
+    background: url('@/assets/picture/food/feedback.png') center/cover no-repeat,
+                linear-gradient(rgba(26, 28, 35, 0.7), rgba(26, 28, 35, 0.7));
+    background-attachment: fixed;
     color: #e2e8f0;
 }
 
@@ -129,32 +170,77 @@
     flex: 1;
     display: flex;
     overflow: hidden;
+    gap: 0; /* 左侧板块和聊天板块贴一起，不间隔 */
 }
 
 /* 左侧热门问题 */
 .sidebar {
     width: 320px;
-    background: url('@/assets/picture/food/feedback.png') center/cover no-repeat;
-    background-attachment: fixed;
+    /* 移除背景图，使用半透明背景让容器背景图透过来，不使用模糊 */
+    background: rgba(255, 255, 255, 0.3);
 
     display: flex;
     flex-direction: column;
     transition: background-color 0.3s ease;
-    padding: 24px 16px;
+   /* 减少顶部padding，减少顶部空隙 */
 }
 
 .dark-mode .sidebar {
-    background: #2d3748;
+    background: rgba(45, 55, 72, 0.7);
     border-right-color: #4a5568;
 }
 
+/* 统一板块容器：热门问题 + 历史对话 */
+.sidebar-unified-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px; /* 两个独立板块之间的间距 */
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
+    border-radius: 1.2rem;
+    padding: 12px; /* 减少padding，减少顶部空隙 */
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.dark-mode .sidebar-unified-section {
+    background: linear-gradient(135deg, rgba(45, 55, 72, 0.95) 0%, rgba(74, 85, 104, 0.95) 100%);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.sidebar-unified-section:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+
 .sidebar-section {
-    margin-bottom: 24px;
+    margin-bottom: 0; /* 移除底部间距，由父容器gap控制 */
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
     border-radius: 1rem;
-    padding: 20px;
+    padding: 10px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.1);
     transition: transform 0.3s ease;
+    flex-shrink: 0; /* 防止被压缩 */
+}
+
+/* 统一板块内的第一个section（热门问题） */
+.sidebar-unified-section > .sidebar-section:first-child {
+    flex: 1 1 auto; /* 平均分配空间 */
+    min-height: 0; /* 允许收缩 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* 防止溢出 */
+    /* 设置相同的高度限制：4个问题高度(4*50px) + 上下padding(20px*2) + 标题高度(16px + 8px) + 标题margin-bottom(16px) */
+    max-height: calc(4 * 50px + 40px + 24px + 16px);
+}
+
+/* 统一板块内的历史对话区域 */
+.sidebar-unified-section > .history-conversation {
+    flex: 272px; /* 根据内容自适应，不强制扩展 */
+    min-height: 0; /* 允许收缩 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* 防止溢出 */
+    /* 历史对话根据内容自适应高度，内容多了之后会自动扩展（由conversation-list的overflow-y: auto控制滚动） */
 }
 
 .sidebar-section:hover {
@@ -181,6 +267,32 @@
 
 .hot-questions {
     padding: 0;
+    flex: 1;
+    min-height: 0;
+    /* 4个问题的最大高度：每个问题约50px（padding 10px*2 + margin-bottom 12px + 内容高度约18px） */
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
+}
+
+.hot-questions::-webkit-scrollbar {
+    width: 6px;
+}
+
+.hot-questions::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 3px;
+}
+
+.hot-questions::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.3);
+    border-radius: 3px;
+}
+
+.hot-questions::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.5);
 }
 
 .hot-question-item {
@@ -188,7 +300,7 @@
     align-items: center;
     gap: 8px;
     padding: 10px 16px;
-    margin-bottom: 12px;
+    margin-bottom: 2px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.7);
     border: 1px solid rgba(255, 255, 255, 0.5);
@@ -234,6 +346,10 @@
 .history-conversation .conversation-list {
     overflow-y: auto;
     padding: 0;
+    flex: 0 1 auto; /* 根据内容自适应，不强制扩展 */
+    min-height: 0; /* 允许收缩 */
+    /* 设置最大高度，内容多了之后可以滚动 */
+    max-height: 300px; /* 最大高度限制，超出后滚动 */
 }
 
 .conversation-item {
@@ -266,8 +382,29 @@
     cursor: pointer;
 }
 
+.conversation-item.active {
+    background: rgba(56, 178, 172, 0.2);
+    border-color: rgba(56, 178, 172, 0.5);
+}
+
 .dark-mode .conversation-item:hover {
     background: rgba(74, 85, 104, 1);
+}
+
+.dark-mode .conversation-item.active {
+    background: rgba(56, 178, 172, 0.3);
+    border-color: rgba(56, 178, 172, 0.6);
+}
+
+.empty-history {
+    padding: 20px;
+    text-align: center;
+    color: #718096;
+    font-size: 14px;
+}
+
+.dark-mode .empty-history {
+    color: #a0aec0;
 }
 
 /* 右侧聊天窗口 */
@@ -275,34 +412,32 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: url('@/assets/picture/food/feedback.png') center/cover no-repeat;
-    background-attachment: fixed;
+    /* 移除背景图，使用半透明背景让容器背景图透过来，不使用模糊 */
+    background: rgba(255, 255, 255, 0.2);
     transition: background-color 0.3s ease;
     position: relative;
 }
 
 .dark-mode .chat-main {
-    background: #1a1c23;
+    background: rgba(26, 28, 35, 0.7);
 }
 
 .chat-messages {
     flex: 1;
     overflow-y: auto;
-    padding: 24px;
+    padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 10px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
     border-radius: 1rem;
     box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-    margin: 16px;
+    margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
     transition: transform 0.3s ease;
 
 }
 
-.chat-messages:hover {
-    transform: translateY(-2px);
-}
+
 
 .dark-mode .chat-messages {
     background: linear-gradient(135deg, rgba(45, 55, 72, 0.95) 0%, rgba(74, 85, 104, 0.95) 100%);
@@ -396,8 +531,181 @@
 
 .message-bubble img {
     max-width: 100%;
+    max-height: 280px;
+    object-fit: contain;
     border-radius: 8px;
     margin: 8px 0;
+}
+
+/* 图像生成：提示词 chips */
+.prompt-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.prompt-chip {
+    border: 1px solid rgba(56, 178, 172, 0.25);
+    background: rgba(56, 178, 172, 0.08);
+    color: #1f2937;
+    padding: 8px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+    text-align: left;
+}
+
+.prompt-chip:hover {
+    transform: translateY(-1px);
+    background: rgba(56, 178, 172, 0.12);
+    border-color: rgba(56, 178, 172, 0.35);
+}
+
+.dark-mode .prompt-chip {
+    color: #e2e8f0;
+    border-color: rgba(154, 230, 180, 0.25);
+    background: rgba(154, 230, 180, 0.10);
+}
+
+.dark-mode .prompt-chip:hover {
+    background: rgba(154, 230, 180, 0.14);
+    border-color: rgba(154, 230, 180, 0.35);
+}
+
+/* 图像生成：结果区 */
+.image-result-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.image-result-title {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dark-mode .image-result-title {
+    color: #e2e8f0;
+}
+
+.image-result-sub {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.dark-mode .image-result-sub {
+    color: #a0aec0;
+}
+
+.generated-images {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.generated-img {
+    width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+    border-radius: 10px;
+    cursor: zoom-in;
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.dark-mode .generated-img {
+    background: rgba(45, 55, 72, 0.6);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 视频生成 */
+.generated-video-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.generated-video {
+    width: 100%;
+    max-height: 320px;
+    border-radius: 12px;
+    background: #0b1220;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.video-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.video-download {
+    font-size: 13px;
+    color: #0f766e;
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(56, 178, 172, 0.10);
+    border: 1px solid rgba(56, 178, 172, 0.22);
+}
+
+.video-download:hover {
+    background: rgba(56, 178, 172, 0.14);
+    border-color: rgba(56, 178, 172, 0.32);
+}
+
+.dark-mode .video-download {
+    color: #9ae6b4;
+    background: rgba(154, 230, 180, 0.10);
+    border-color: rgba(154, 230, 180, 0.22);
+}
+
+.dark-mode .video-download:hover {
+    background: rgba(154, 230, 180, 0.14);
+    border-color: rgba(154, 230, 180, 0.32);
+}
+
+/* 全屏图片查看器 */
+.img-viewer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.65);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+}
+
+.img-viewer-img {
+    max-width: min(1100px, 92vw);
+    max-height: 88vh;
+    object-fit: contain;
+    border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+}
+
+.img-viewer-close {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 26px;
+    line-height: 40px;
+    cursor: pointer;
+}
+
+.img-viewer-close:hover {
+    background: rgba(255,255,255,0.18);
 }
 
 /* 加载动画 */
@@ -449,11 +757,11 @@
 
 /* 输入区域 */
 .chat-input {
-    padding: 16px 24px;
+    padding: 6px 24px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
     border-radius: 1rem;
     box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-    margin: 16px;
+    margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
     transition: transform 0.3s ease;
 }
 
@@ -527,6 +835,19 @@
     background-color: #e2e8f0;
 }
 
+/* 模式按钮（文本/图像/视频）激活态 */
+.mode-btn.active {
+    color: #38b2ac;
+    background-color: rgba(56, 178, 172, 0.15);
+    box-shadow: 0 0 0 3px rgba(56, 178, 172, 0.12) inset;
+}
+
+.dark-mode .mode-btn.active {
+    color: #9ae6b4;
+    background-color: rgba(154, 230, 180, 0.12);
+    box-shadow: 0 0 0 3px rgba(154, 230, 180, 0.12) inset;
+}
+
 /* 深度思考按钮特效 */
 .deep-think-btn {
     position: relative;
@@ -580,7 +901,7 @@
     gap: 12px;
     background-color: #f7fafc;
     border-radius: 9999px;
-    padding: 8px 16px;
+    padding: 1px 1px;
     transition: background-color 0.3s ease;
     flex: 1;
 }
@@ -694,11 +1015,13 @@ textarea {
     background: none;
     resize: none;
     font-size: 15px;
+    line-height: 22px;
     padding: 8px 0;
-    min-height: 40px;
-    max-height: 120px;
+    min-height: calc(22px * 1 + 16px); /* 1行 + 上下padding */
+    max-height: calc(22px * 4 + 16px); /* 最多4行 + 上下padding */
     outline: none;
     color: #2d3748;
+    overflow-y: hidden; /* 超过4行时由JS切到auto */
 }
 
 .dark-mode textarea {
@@ -904,6 +1227,8 @@ textarea::placeholder {
     right: 10px;
     display: flex;
     align-items: center;
+    flex-shrink: 0;
+    margin-left: 0.5rem;
 }
 
 .top-badge {
@@ -939,22 +1264,7 @@ textarea::placeholder {
     color: white;
 }
 
-/* 动画效果 */
-.hot-question-item.top-1 {
-    animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-    0% {
-        box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.7);
-    }
-    70% {
-        box-shadow: 0 0 0 10px rgba(255, 77, 79, 0);
-    }
-    100% {
-        box-shadow: 0 0 0 0 rgba(255, 77, 79, 0);
-    }
-}
+/* 移除脉冲动画效果 */
 
 /* 响应式设计 */
 @media (max-width: 1024px) {
@@ -968,9 +1278,12 @@ textarea::placeholder {
     }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
     .health-chat-container {
         height: calc(100vh - 80px);
+        /* 移动端使用scroll而不是fixed，避免性能问题 */
+        background-attachment: scroll;
     }
     
     .chat-content {
@@ -979,9 +1292,9 @@ textarea::placeholder {
     
     .sidebar {
         width: 100%;
-        max-height: 200px;
+        max-height: 280px;
         overflow-y: auto;
-        padding: 16px 12px;
+        padding: 1rem 0.75rem;
         border-bottom: 1px solid rgba(0, 0, 0, 0.1);
         flex-shrink: 0;
     }
@@ -990,8 +1303,16 @@ textarea::placeholder {
         border-bottom-color: rgba(255, 255, 255, 0.1);
     }
     
+    .sidebar-unified-section {
+        padding: 12px;
+        gap: 10px;
+        border-radius: 0.875rem;
+    }
+    
     .sidebar-section {
-        margin-bottom: 12px;
+        margin-bottom: 0;
+        padding: 1rem 0.875rem;
+        border-radius: 0.75rem;
     }
     
     .sidebar-section:last-child {
@@ -999,20 +1320,39 @@ textarea::placeholder {
     }
     
     .section-title {
-        font-size: 14px;
-        margin-bottom: 10px;
+        font-size: 0.875rem;
+        margin-bottom: 0.625rem;
+        padding-bottom: 0.5rem;
+    }
+    
+    /* 移动端隐藏历史对话 */
+    .history-conversation {
+        display: none !important;
     }
     
     .hot-questions {
         display: flex;
-        gap: 8px;
-        overflow-x: auto;
+        flex-direction: column;
+        gap: 0.625rem;
+        overflow-y: auto;
+        overflow-x: hidden;
         -webkit-overflow-scrolling: touch;
-        padding-bottom: 8px;
+        padding-bottom: 0.5rem;
+        margin-top: 0.5rem;
+        padding-right: 0.5rem;
+        max-height: 220px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
     }
     
     .hot-questions::-webkit-scrollbar {
-        height: 4px;
+        width: 4px;
+        display: block;
+    }
+    
+    .hot-questions::-webkit-scrollbar-track {
+        background: transparent;
+        border-radius: 2px;
     }
     
     .hot-questions::-webkit-scrollbar-thumb {
@@ -1020,21 +1360,80 @@ textarea::placeholder {
         border-radius: 2px;
     }
     
+    .hot-questions::-webkit-scrollbar-thumb:hover {
+        background: rgba(16, 185, 129, 0.5);
+    }
+    
     .hot-question-item {
+        flex-shrink: 0 !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        word-wrap: break-word;
+        word-break: break-word;
+        padding: 0.625rem 0.875rem;
+        font-size: 0.8125rem;
+        margin-bottom: 0;
+        border-radius: 8px;
+        overflow: visible !important;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .hot-question-item i {
+        font-size: 0.875rem;
         flex-shrink: 0;
-        min-width: 200px;
-        padding: 10px 12px;
-        font-size: 13px;
+    }
+
+    .hot-question-item span {
+        font-size: 0.8125rem;
+        display: block;
+        white-space: normal !important;
+        word-wrap: break-word;
+        word-break: break-word;
+        max-width: 100% !important;
+        width: 100% !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        flex: 1;
+        line-height: 1.4;
+    }
+
+    .top-badge-container {
+        position: static;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
+    .top-badge {
+        font-size: 0.7rem;
+        padding: 2px 6px;
+        white-space: nowrap;
+    }
+
+    .top-icon {
+        width: 14px;
+        height: 14px;
+        margin-right: 3px;
     }
     
     .conversation-list {
-        max-height: 120px;
+        max-height: 100px;
         overflow-y: auto;
+        padding: 0;
     }
     
     .conversation-item {
-        padding: 8px 10px;
-        font-size: 12px;
+        padding: 0.5rem 0.625rem;
+        font-size: 0.75rem;
+        margin-bottom: 0.375rem;
+        border-radius: 6px;
+    }
+
+    .conversation-item .msg-preview {
+        font-size: 0.75rem;
     }
     
     .chat-main {
@@ -1043,33 +1442,43 @@ textarea::placeholder {
     }
     
     .chat-messages {
-        padding: 12px;
+        padding: 1rem 0.75rem;
+        margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
+        border-radius: 0.75rem;
+        gap: 1rem;
     }
     
     .welcome-message {
-        margin-bottom: 16px;
+        margin-bottom: 1rem;
+        max-width: 90%;
     }
     
     .intro-title {
-        font-size: 16px;
+        font-size: 1rem;
+        margin-bottom: 0.625rem;
     }
     
     .intro-text {
-        font-size: 13px;
+        font-size: 0.8125rem;
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
     }
     
     .feature-list {
-        padding-left: 20px;
+        padding-left: 1.25rem;
+        margin-bottom: 0.75rem;
     }
     
     .feature-item {
-        font-size: 12px;
-        margin-bottom: 6px;
+        font-size: 0.75rem;
+        margin-bottom: 0.4rem;
+        line-height: 1.4;
     }
     
     .message-item {
-        margin-bottom: 16px;
-        gap: 10px;
+        margin-bottom: 1rem;
+        gap: 0.625rem;
+        max-width: 90%;
     }
     
     .avatar {
@@ -1084,32 +1493,49 @@ textarea::placeholder {
     }
     
     .message-bubble {
-        padding: 10px 14px;
-        font-size: 14px;
+        padding: 0.625rem 0.875rem;
+        font-size: 0.875rem;
         max-width: 85%;
+        line-height: 1.5;
+        border-radius: 12px;
     }
     
     .message-meta {
-        font-size: 11px;
-        margin-top: 4px;
+        font-size: 0.7rem;
+        margin-top: 0.25rem;
+        gap: 0.5rem;
+    }
+
+    .sender {
+        font-size: 0.7rem;
+    }
+
+    .timestamp {
+        font-size: 0.7rem;
     }
     
     .chat-input {
-        padding: 12px 16px;
-        margin: 12px;
-        border-radius: 12px;
+        padding: 0.75rem 1rem;
+        margin: 0.75rem;
+        border-radius: 0.75rem;
     }
     
     .input-tools-wrapper {
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 0.5rem;
     }
     
     .user-info-display {
         order: -1;
         width: 100%;
-        margin-bottom: 8px;
+        margin-bottom: 0.5rem;
         margin-right: 0;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .dark-mode .user-info-display {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
     }
     
     .user-info-display .user-avatar {
@@ -1118,112 +1544,242 @@ textarea::placeholder {
     }
     
     .user-info-display .user-name {
-        font-size: 13px;
+        font-size: 0.8125rem;
     }
     
+    .tool-btn {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        border-radius: 8px;
+    }
+
     .input-tools {
-        flex: 1;
-        min-width: 0;
-    }
-    
-    .input-tool-btn {
-        width: 36px;
-        height: 36px;
-        font-size: 16px;
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
     }
     
     .input-wrapper {
         flex: 1;
         min-width: 0;
+        padding: 0.5rem 0.75rem;
     }
     
     .input-wrapper :deep(.el-textarea__inner) {
-        padding: 10px 12px;
-        font-size: 14px;
-        min-height: 44px;
-        max-height: 120px;
+        padding: 0.625rem 0.75rem;
+        font-size: 0.875rem;
+        min-height: 30px;
+        max-height: 100px;
+        line-height: 1.4;
+    }
+
+    .emoji-btn,
+    .voice-btn {
+        font-size: 1rem;
+        padding: 0.4rem;
     }
     
-    .send-button {
-        width: 44px;
-        height: 44px;
-        font-size: 18px;
+    .send-btn {
+        padding: 0.625rem 1.25rem;
+        font-size: 0.875rem;
+        border-radius: 8px;
     }
     
     .recording-indicator {
-        padding: 10px 12px;
-        font-size: 13px;
+        padding: 0.625rem 0.75rem;
+        font-size: 0.8125rem;
+        gap: 0.75rem;
+        border-radius: 6px;
+    }
+
+    .recording-animation {
+        width: 18px;
+        height: 18px;
+    }
+
+    .recording-dot {
+        width: 10px;
+        height: 10px;
     }
     
     .recording-text {
-        font-size: 13px;
+        font-size: 0.8125rem;
+    }
+
+    .cancel-recording-btn {
+        font-size: 0.8125rem;
+        padding: 0.25rem 0.5rem;
     }
 }
 
+/* 响应式设计 - 小屏移动端（480px以下） */
 @media (max-width: 480px) {
     .health-chat-container {
         height: calc(100vh - 60px);
     }
     
     .sidebar {
-        max-height: 160px;
-        padding: 12px 10px;
+        max-height: 220px;
+        padding: 0.75rem 0.625rem;
+    }
+    
+    .sidebar-unified-section {
+        padding: 10px;
+        gap: 8px;
+        border-radius: 0.75rem;
+    }
+    
+    .sidebar-section {
+        padding: 0.875rem 0.75rem;
+        border-radius: 0.625rem;
+        margin-bottom: 0;
     }
     
     .section-title {
-        font-size: 13px;
-        margin-bottom: 8px;
+        font-size: 0.8125rem;
+        margin-bottom: 0.5rem;
+        padding-bottom: 0.4rem;
+    }
+    
+    /* 移动端隐藏历史对话 */
+    .history-conversation {
+        display: none !important;
+    }
+    
+    .hot-questions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 0.4rem;
+        padding-right: 0.375rem;
+        max-height: 160px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
+    }
+    
+    .hot-questions::-webkit-scrollbar {
+        width: 3px;
+    }
+    
+    .hot-questions::-webkit-scrollbar-track {
+        background: transparent;
+        border-radius: 2px;
+    }
+    
+    .hot-questions::-webkit-scrollbar-thumb {
+        background: rgba(16, 185, 129, 0.3);
+        border-radius: 2px;
     }
     
     .hot-question-item {
-        min-width: 160px;
-        padding: 8px 10px;
-        font-size: 12px;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        word-wrap: break-word;
+        word-break: break-word;
+        padding: 0.5rem 0.625rem;
+        font-size: 0.75rem;
+        border-radius: 6px;
+        overflow: visible !important;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
     }
     
     .hot-question-item i {
-        font-size: 12px;
+        font-size: 0.75rem;
+        flex-shrink: 0;
     }
     
+    .hot-question-item span {
+        font-size: 0.75rem;
+        display: block;
+        white-space: normal !important;
+        word-wrap: break-word;
+        word-break: break-word;
+        max-width: 100% !important;
+        width: 100% !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        flex: 1;
+        line-height: 1.4;
+    }
+    
+    .top-badge-container {
+        position: static;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
     .top-badge {
-        font-size: 10px;
-        padding: 2px 6px;
+        font-size: 0.65rem;
+        padding: 1px 5px;
+        white-space: nowrap;
     }
     
     .top-icon {
         width: 12px;
         height: 12px;
+        margin-right: 2px;
+    }
+    
+    .conversation-list {
+        max-height: 80px;
     }
     
     .conversation-item {
-        padding: 6px 8px;
-        font-size: 11px;
+        padding: 0.4rem 0.5rem;
+        font-size: 0.7rem;
+        margin-bottom: 0.3rem;
+        border-radius: 5px;
+    }
+
+    .conversation-item .msg-preview {
+        font-size: 0.7rem;
     }
     
     .chat-messages {
-        padding: 10px;
+        padding: 0.75rem 0.5rem;
+        margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
+        border-radius: 0.625rem;
+        gap: 0.875rem;
     }
     
     .welcome-message {
-        margin-bottom: 12px;
+        margin-bottom: 0.875rem;
+        max-width: 95%;
     }
     
     .intro-title {
-        font-size: 15px;
+        font-size: 0.9375rem;
+        margin-bottom: 0.5rem;
     }
     
     .intro-text {
-        font-size: 12px;
+        font-size: 0.75rem;
+        margin-bottom: 0.625rem;
+        line-height: 1.4;
+    }
+    
+    .feature-list {
+        padding-left: 1rem;
+        margin-bottom: 0.625rem;
     }
     
     .feature-item {
-        font-size: 11px;
-        margin-bottom: 4px;
+        font-size: 0.7rem;
+        margin-bottom: 0.3rem;
+        line-height: 1.3;
     }
     
     .message-item {
-        margin-bottom: 12px;
-        gap: 8px;
+        margin-bottom: 0.875rem;
+        gap: 0.5rem;
+        max-width: 95%;
     }
     
     .avatar {
@@ -1237,19 +1793,36 @@ textarea::placeholder {
     }
     
     .message-bubble {
-        padding: 8px 12px;
-        font-size: 13px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.8125rem;
         max-width: 90%;
+        line-height: 1.4;
+        border-radius: 10px;
     }
     
     .message-meta {
-        font-size: 10px;
+        font-size: 0.65rem;
+        margin-top: 0.2rem;
+        gap: 0.4rem;
+    }
+
+    .sender {
+        font-size: 0.65rem;
+    }
+
+    .timestamp {
+        font-size: 0.65rem;
     }
     
     .chat-input {
-        padding: 10px 12px;
-        margin: 10px;
-        border-radius: 10px;
+        padding: 0.625rem 0.75rem;
+        margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
+        border-radius: 0.625rem;
+    }
+    
+    .user-info-display {
+        margin-bottom: 0.4rem;
+        padding-bottom: 0.4rem;
     }
     
     .user-info-display .user-avatar {
@@ -1258,38 +1831,169 @@ textarea::placeholder {
     }
     
     .user-info-display .user-name {
-        font-size: 12px;
+        font-size: 0.75rem;
     }
     
-    .input-tool-btn {
-        width: 32px;
-        height: 32px;
-        font-size: 14px;
+    .tool-btn {
+        padding: 0.4rem 0.625rem;
+        font-size: 0.8125rem;
+        border-radius: 6px;
+    }
+
+    .input-wrapper {
+        padding: 0.4rem 0.625rem;
     }
     
     .input-wrapper :deep(.el-textarea__inner) {
-        padding: 8px 10px;
-        font-size: 13px;
-        min-height: 40px;
-        max-height: 100px;
+        padding: 0.5rem 0.625rem;
+        font-size: 0.8125rem;
+        min-height: 36px;
+        max-height: 90px;
+        line-height: 1.3;
+    }
+
+    .emoji-btn,
+    .voice-btn {
+        font-size: 0.9rem;
+        padding: 0.3rem;
     }
     
-    .send-button {
-        width: 40px;
-        height: 40px;
-        font-size: 16px;
+    .send-btn {
+        padding: 0.5rem 1rem;
+        font-size: 0.8125rem;
+        border-radius: 6px;
     }
     
     .recording-indicator {
-        padding: 8px 10px;
-        font-size: 12px;
+        padding: 0.5rem 0.625rem;
+        font-size: 0.75rem;
+        gap: 0.625rem;
+        border-radius: 5px;
+    }
+
+    .recording-animation {
+        width: 16px;
+        height: 16px;
+    }
+
+    .recording-dot {
+        width: 8px;
+        height: 8px;
     }
     
     .recording-text {
-        font-size: 12px;
+        font-size: 0.75rem;
     }
     
     .cancel-recording-btn {
-        font-size: 12px;
+        font-size: 0.75rem;
+        padding: 0.2rem 0.4rem;
     }
+}
+
+/* 视频模式：图片上传预览 */
+.video-image-preview {
+    margin-top: 2px;
+    padding: 2px;
+   
+    border-radius: 8px;
+
+}
+
+.dark-mode .video-image-preview {
+    background: var(--bg-secondary-dark, #2a2a2a);
+    border-color: var(--border-color-dark, #404040);
+}
+
+.video-image-preview-item {
+    position: relative;
+    display: inline-block;
+    max-width: 50px;
+}
+
+.video-image-preview-item img {
+    width: 100%;
+    max-width: 50px;
+    height: auto;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.video-image-preview-item img:hover {
+    opacity: 0.9;
+}
+
+.remove-image-btn {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #ef4444;
+    color: white;
+    border: 2px solid white;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.remove-image-btn:hover {
+    background: #dc2626;
+}
+
+.image-info {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-secondary, #666);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dark-mode .image-info {
+    color: var(--text-secondary-dark, #999);
+}
+
+.image-name {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.image-size {
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+/* 工具栏：上传指示器 */
+.tool-btn {
+    position: relative;
+}
+
+.tool-btn .upload-indicator {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #10b981;
+    color: white;
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    border: 2px solid var(--bg-primary, white);
+}
+
+.dark-mode .tool-btn .upload-indicator {
+    border-color: var(--bg-primary-dark, #1a1c23);
 }

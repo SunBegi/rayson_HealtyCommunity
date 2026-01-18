@@ -143,27 +143,138 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    // 发送用户密码被修改通知
-    public void sendAdminUpdateUserPasswordNotification( Long userId) { // 添加 parentId 参数
+    // 发送用户密码被修改通知（管理员重置密码）
+    public void sendAdminUpdateUserPasswordNotification(Long userId, Notification notification) {
         try {
-            Map<String, Object> stateUpdate = new HashMap<>();
-            stateUpdate.put("type", "ResetPassword");
-            stateUpdate.put("userId", userId);
-            stateUpdate.put("eventType", "管理员重置用户密码");
-            stateUpdate.put("timestamp", System.currentTimeMillis());
-
-            String messageJson = objectMapper.writeValueAsString(stateUpdate);
-            // 获取刚刚保存的通知，并发送给文章作者
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new RuntimeException("User not found"));
             String nickname = user.getNickname();
             WebSocketSession session = sessions.get(nickname);
             if (session != null && session.isOpen()) {
-                // 直接使用传入的通知实体（不再查询数据库）
-                sendMessage(session, "notification", messageJson);
+                // 发送完整的通知对象（包含新密码等信息）
+                sendMessage(session, "notification", notification);
+                
+                // 更新通知计数
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+                
+                log.info("管理员重置密码通知已通过WebSocket实时发送给用户: {}", nickname);
+            } else {
+                log.warn("用户 {} 的WebSocket会话不存在或已关闭，通知已保存到数据库", nickname);
             }
         } catch (Exception e) {
-            log.error("Error sending comment notification: {}", e.getMessage(), e);
+            log.error("Error sending admin password reset notification: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 发送人脸识别找回密码通知
+     */
+    public void sendFaceRecoveryPasswordNotification(Long userId, Notification notification) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                sendMessage(session, "notification", notification);
+                
+                // 更新通知计数
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+            }
+        } catch (Exception e) {
+            log.error("Error sending face recovery password notification: {}", e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 发送手机号重置密码通知
+     * @param userId 用户ID
+     * @param notification 通知对象
+     */
+    public void sendPhoneRecoveryPasswordNotification(Long userId, Notification notification) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                sendMessage(session, "notification", notification);
+                
+                // 更新通知计数
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+            }
+        } catch (Exception e) {
+            log.error("Error sending phone recovery password notification: {}", e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 发送邮箱重置密码通知
+     * @param userId 用户ID
+     * @param notification 通知对象
+     */
+    public void sendEmailRecoveryPasswordNotification(Long userId, Notification notification) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                sendMessage(session, "notification", notification);
+                
+                // 更新通知计数
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+            }
+        } catch (Exception e) {
+            log.error("Error sending email recovery password notification: {}", e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 发送邮箱账号创建通知
+     * @param userId 用户ID
+     * @param notification 通知对象
+     */
+    public void sendEmailAccountCreatedNotification(Long userId, Notification notification) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname() != null ? user.getNickname() : user.getPhone();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                sendMessage(session, "notification", notification);
+                
+                // 更新通知计数
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+            }
+        } catch (Exception e) {
+            log.error("Error sending email account created notification: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 发送系统通知给指定用户（通用方法）
+     */
+    public void sendNotificationToUser(Long userId, Notification notification) {
+        try {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            String nickname = user.getNickname() != null ? user.getNickname() : user.getPhone();
+            WebSocketSession session = sessions.get(nickname);
+            if (session != null && session.isOpen()) {
+                sendMessage(session, "notification", notification);
+
+                // Update notification count
+                int unreadCount = notificationService.getUnreadNotificationCount(nickname);
+                sendMessage(session, "notificationCount", unreadCount);
+            }
+        } catch (Exception e) {
+            log.error("Error sending notification to user: userId={}", userId, e);
         }
     }
 
@@ -254,6 +365,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         String payload = message.getPayload();
         log.debug("收到消息：{}", payload);

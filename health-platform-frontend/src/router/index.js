@@ -1,4 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { openLoginDialog } from '@/utils/authDialog';
+import { getMaintenanceMode } from '@/utils/maintenance';
+import request from '@/utils/request.js';
+import wsManager from '@/utils/websocket';
 
 /* 用户端路由 */
 const UserRoutes = [
@@ -14,6 +19,12 @@ const UserRoutes = [
     meta: { title: '健康顾问', transition: 'fade', layout: 'user' },
     component: () => import('@/components/HealthChat.vue')
   },
+  // {
+  //   path: '/audioTest',
+  //   name: 'AudioTestChat',
+  //   meta: { title: '音频测试（实验）', transition: 'fade', layout: 'user' },
+  //   component: () => import('@/components/AudioTestChat.vue')
+  // },
   {
     path: '/community',
     name: 'Community',
@@ -36,7 +47,7 @@ const UserRoutes = [
     path: '/directMessage',
     name: 'DirectMessage',
     component: () => import('@/views/DirectMessage.vue'),
-    meta: { title: '私信', layout: 'user' }
+    meta: { title: '私信', layout: 'user', requiresAuth: true }
   },
   {
     path: '/healthKnowledge',
@@ -57,18 +68,6 @@ const UserRoutes = [
     component: () => import('@/components/MealPlanner.vue')
   },
   {
-    path: '/login',
-    name: 'Login',
-    meta: { title: '用户登录', layout: 'user' },
-    component: () => import('@/views/Login.vue')
-  },
-  {
-    path: '/register',
-    name: 'Register',
-    meta: { title: '用户注册', layout: 'user' },
-    component: () => import('@/views/Register.vue')
-  },
-  {
     path: '/faceRegister',
     name: 'FaceRegister',
     meta: { title: '人脸注册',  layout: 'user' },
@@ -87,35 +86,23 @@ const UserRoutes = [
     meta: { title: '我的健康', layout: 'user' },
     component: () => import('@/components/HealthManagement.vue')
   },
-
-  {
-    path: '/health-debug',
-    name: 'HealthDebug',
-    component: () => import('@/components/HealthDataDebug.vue'),
-    meta: { title: '健康数据调试', layout: 'user' }
-  },
   {
     path: '/article/:id',
     name: 'ArticleDetailPage',
     meta: { title: '文章详情', layout: 'user' },
     component: () => import('@/components/ArticleDetail.vue')
   },
-  {
-    path: '/humanHealthChart',
-    name: 'HumanHealthChart',
-    meta: { title: '健康数据图表', layout: 'user' },
-    component: () => import('@/components/HumanHealthChart.vue')
-  },
+
   {
     path: '/websocket',
     name: 'Websocket',
-    meta: { title: '消息通知', layout: 'user' },
+    meta: { title: '消息通知', layout: 'user', requiresAuth: true },
     component: () => import('@/views/notification.vue')
   },
   {
     path: '/feedback',
     name: 'UserFeedback',
-    meta: { title: '用户反馈', layout: 'user' },
+    meta: { title: '用户反馈', layout: 'user',  },
     component: () => import('@/components/UserFeedback.vue')
   },
   {
@@ -123,6 +110,24 @@ const UserRoutes = [
     name: 'AboutUs',
     meta: { title: '关于我们', layout: 'user' },
     component: () => import('@/components/AboutUs.vue')
+  },
+  {
+    path: '/3d-lab',
+    name: 'ThreeDLab',
+    meta: { title: '3D实验室', layout: 'user' },
+    component: () => import('@/views/ThreeDLab.vue')
+  },
+  {
+    path: '/unauthorized',
+    name: 'Unauthorized',
+    meta: { title: '无权限访问', layout: 'user' },
+    component: () => import('@/views/Unauthorized.vue')
+  },
+  {
+    path: '/maintenance',
+    name: 'Maintenance',
+    meta: { title: '系统维护中', layout: 'empty' },
+    component: () => import('@/views/Maintenance.vue')
   },
 ];
 
@@ -143,7 +148,7 @@ const AdminRoutes = [
       {
         path: 'article-manage',
         name: 'ArticleManage',
-        meta: { title: '评论审核管理', requiresAuth: true },
+        meta: { title: '管理中心', requiresAuth: true },
         component: () => import('@/adminComponents/article/ArticleManageCenter.vue')
       },
       {
@@ -207,10 +212,28 @@ const AdminRoutes = [
         component: () => import('@/adminComponents/ai/HotQuestions.vue')
       },
       {
+        path: 'ai-service-management',
+        name: 'AiServiceManagement',
+        meta: { title: 'AI服务管理', requiresAuth: true },
+        component: () => import('@/adminComponents/ai/AiServiceManagement.vue')
+      },
+      {
+        path: 'face-management',
+        name: 'FaceManagement',
+        meta: { title: '人脸管理', requiresAuth: true },
+        component: () => import('@/adminComponents/ai/FaceDataManagement.vue')
+      },
+      {
         path: 'user-management',
         name: 'UserManagement',
         meta: { title: '用户管理', requiresAuth: true },
         component: () => import('@/adminComponents/user/UserManagement.vue')
+      },
+      {
+        path: 'user-permission-management',
+        name: 'UserPermissionManagement',
+        meta: { title: '用户权限管理', requiresAuth: true },
+        component: () => import('@/adminComponents/user/UserPermissionManagement.vue')
       },
       {
         path: 'user/healthData',
@@ -223,6 +246,12 @@ const AdminRoutes = [
         name: 'AdminUserFeedback',
         meta: { title: '用户反馈管理', requiresAuth: true },
         component: () => import('@/adminComponents/user/AdminUserFeedback.vue')
+      },
+      {
+        path: 'message-management',
+        name: 'MessageManagement',
+        meta: { title: '消息管理', requiresAuth: true },
+        component: () => import('@/adminComponents/message/MessageManagement.vue')
       },
       {
         path: 'health-science',
@@ -240,9 +269,10 @@ const AdminRoutes = [
       {
         path: 'help-center',
         name: 'helpCenter',
-        meta: { title: '数据分析中心', requiresAuth: true },
+        meta: { title: '帮助中心', requiresAuth: true },
         component: () => import('@/adminComponents/helpCenter/HelpCenter.vue')
       },
+     
     ]
   },
   {
@@ -278,9 +308,26 @@ const router = createRouter({
 });
 
 // 路由守卫：严格区分用户端、管理端权限
-router.beforeEach((to, from, next) => {
-  // 1. 区分路由类型（用户端/管理端）
+router.beforeEach(async (to, from, next) => {
+  // 0. 维护模式检查（只针对用户端路由，管理端不受影响）
   const isUserRoute = to.meta.layout === 'user';
+  const isMaintenancePage = to.path === '/maintenance';
+  
+  if (isUserRoute && !isMaintenancePage) {
+    try {
+      const isMaintenance = await getMaintenanceMode();
+      if (isMaintenance) {
+        console.log('[路由守卫] 维护模式已开启，跳转到维护页面');
+        next({ path: '/maintenance', replace: true });
+        return;
+      }
+    } catch (error) {
+      console.warn('[路由守卫] 检查维护模式失败，继续访问:', error);
+      // 如果检查失败，继续正常流程，不阻止访问
+    }
+  }
+
+  // 1. 区分路由类型（用户端/管理端）
   const isAdminRoute = to.meta.layout === 'admin' || to.path.startsWith('/admin');
 
   // 2. 认证状态（用户端用 token，管理端用 adminToken）
@@ -297,12 +344,14 @@ router.beforeEach((to, from, next) => {
   }
 
   // 3. 处理用户端路由（保持原有逻辑）
-  if (isUserRoute) {
+  // 注意：isUserRoute已在维护模式检查中使用，这里重新计算
+  if (to.meta.layout === 'user') {
     const userRequiresAuth = to.matched.some(record => record.meta.requiresAuth);
     const userGuestOnly = to.matched.some(record => record.meta.guestOnly);
 
     if (userRequiresAuth && !userIsAuthenticated) {
-      next({ path: '/login', query: { redirect: to.fullPath } });
+      // 未登录用户访问需要登录的页面，跳转到无权限页面
+      next({ path: '/unauthorized', query: { redirect: to.fullPath } });
       return;
     }
     if (userGuestOnly && userIsAuthenticated) {

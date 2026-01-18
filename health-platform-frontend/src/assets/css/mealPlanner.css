@@ -20,12 +20,37 @@
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .meal-planner-container {
+    position: relative;
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    /* 移动端：移除突破父容器的技巧，避免左侧空白 */
+    /* 从页面最顶部开始，完全抵消所有可能的间距 */
+    margin-top: 0;
+    top: 0;
     min-height: 100vh;
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     padding-bottom: 5px;
+    /* 确保没有额外的间距 */
+    border: 0;
+    outline: 0;
+    /* 确保z-index低于导航栏和菜单，避免覆盖菜单 */
+    z-index: 1;
+    
+    /* PC端：使用突破父容器的技巧 */
+    @media (min-width: 769px) {
+        width: 100vw;
+        max-width: 100vw;
+        left: 50%;
+        right: 50%;
+        margin-left: -50vw;
+        margin-right: -50vw;
+    }
 }
 
 /* 主内容区域的padding */
@@ -33,18 +58,46 @@
     padding: 0 3rem;
     max-width: 1200px;
     margin: 0 auto;
+    
+    /* 移动端：移除左右padding，确保内容贴合边缘 */
+    @media (max-width: 768px) {
+        padding: 0 0.5rem;
+        max-width: 100%;
+        margin: 0;
+        width: 100%;
+    }
 }
 
 /* Header样式 - 与营养分析页面完全一致 */
 .gradient-bg {
   background: linear-gradient(135deg, rgba(189, 85, 85, 0.5) 0%, rgba(83, 189, 96, 0.8) 50%);
   color: white;
+  width: 100%;
+  box-sizing: border-box;
+  
+  /* 移动端：确保宽度100% */
+  @media (max-width: 768px) {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
 }
 
 header {
   padding: 3rem 0;
   margin-bottom: 2rem;
   text-align: center;
+  width: 100%;
+  box-sizing: border-box;
+  
+  /* 移动端：优化header样式 */
+  @media (max-width: 768px) {
+    padding: 1rem 0.5rem !important;
+    margin-bottom: 1rem;
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
 }
 
 .fade-in {
@@ -108,6 +161,17 @@ header {
   max-width: 1200px;
   margin-left: auto;
   margin-right: auto;
+  width: 100%;
+  box-sizing: border-box;
+  
+  /* 移动端：确保宽度100%，无左右空白 */
+  @media (max-width: 768px) {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 0.75rem 0.5rem !important;
+  }
 }
 
 .page-introduction:hover {
@@ -311,6 +375,9 @@ header {
 /* 结果展示样式 */
 .result-section {
     margin-top: 3.5rem;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 1200px;
     background: linear-gradient(135deg, rgba(250, 204, 204, 0.5) 0%, rgba(228, 255, 231, 0.8) 50%);
 }
 .result-title {
@@ -732,133 +799,371 @@ header {
     }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
     .meal-planner-container {
-        margin: 1rem auto;
-        padding: 0 1rem;
+        margin: 0 !important;
+        padding: 0 !important;
+        /* 移动端：确保不覆盖导航栏 */
+        z-index: 1;
+        /* 移动端：移除顶部margin，确保与导航栏无间距 */
+        margin-top: 0 !important;
+        /* 移动端：移除突破父容器的技巧，避免左侧空白 */
+        left: 0 !important;
+        right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
     }
     
     header {
-        padding: 2rem 1rem;
+        padding: 1rem 0.5rem;
+        margin-bottom: 1rem;
+        /* 移动端：确保header不覆盖导航栏 */
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        box-sizing: border-box;
     }
     
     .logo {
-        font-size: 1.8rem;
+        font-size: 1.25rem;
+        margin-bottom: 0.5rem;
     }
     
     .tagline {
-        font-size: 1rem;
-        padding: 0 1rem;
+        font-size: 0.75rem;
+        padding: 0 0.4rem;
+        line-height: 1.4;
     }
     
     .step-content {
-        padding: 0 1rem;
+        padding: 0 0.5rem !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        box-sizing: border-box;
     }
     
     .page-introduction {
-        padding: 16px 12px;
-        margin-bottom: 20px;
+        padding: 0.75rem 0.5rem;
+        margin-bottom: 0.875rem;
+        border-radius: 8px;
     }
     
     .intro-features-title {
-        font-size: 1.4rem;
-        margin-bottom: 16px;
+        font-size: 1rem;
+        margin-bottom: 0.75rem;
     }
     
     .intro-features {
-        gap: 12px;
+        gap: 0.5rem;
+        flex-direction: row;
+        flex-wrap: wrap;
     }
     
     .feature-item {
-        flex: 1 1 100%;
-        max-width: 100%;
-        padding: 14px;
+        flex: 1 1 calc(50% - 0.25rem);
+        max-width: calc(50% - 0.25rem);
+        padding: 0.625rem;
+        border-radius: 6px;
+    }
+
+    .feature-icon {
+        margin-bottom: 0.375rem;
+    }
+    
+    .feature-image {
+        width: 28px;
+        height: 28px;
     }
     
     .feature-title {
-        font-size: 1rem;
+        font-size: 0.75rem;
+        margin-bottom: 0.25rem;
     }
     
     .feature-desc {
-        font-size: 0.85rem;
+        font-size: 0.65rem;
+        line-height: 1.25;
     }
 
-    .form-section,
-    .day-card {
-        padding: 1.25rem;
-        margin-bottom: 1.25rem;
+    .form-section {
+        padding: 1rem 1rem !important; /* 增加移动端padding，确保内容不被裁剪 */
+        margin-bottom: 0.875rem;
+        border-radius: 8px;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important; /* 确保内容不被裁剪 */
+    }
+
+    .form-card {
+        padding: 1rem 0.75rem !important; /* 增加移动端padding */
+        border-radius: 8px;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
     }
     
     .section-header {
-        margin-bottom: 1.25rem;
+        margin-bottom: 0.75rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
     }
 
     .section-title {
-        font-size: 18px;
+        font-size: 0.9375rem;
+        margin-bottom: 0.375rem;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
     
     .section-subtitle {
-        font-size: 0.9rem;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+    
+    .custom-form {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
     }
     
     .custom-form :deep(.el-form-item) {
-        margin-bottom: 18px;
+        margin-bottom: 0.75rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .custom-form :deep(.el-form-item__label) {
+        font-size: 0.75rem;
+        padding-bottom: 0.3rem;
+        width: auto !important; /* 移动端label宽度自适应 */
+        min-width: auto !important;
+    }
+    
+    /* 移动端：label宽度自适应，不固定120px */
+    .custom-form :deep(.el-form-item) {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+    }
+    
+    .custom-form :deep(.el-form-item__label) {
+        width: 100% !important;
+        text-align: left !important;
+        margin-bottom: 0.5rem !important;
+        padding-bottom: 0 !important;
+    }
+    
+    .custom-form :deep(.el-form-item__content) {
+        width: 100% !important;
+        margin-left: 0 !important;
     }
     
     .custom-form :deep(.el-col) {
         width: 100% !important;
-        margin-bottom: 0;
+        margin-bottom: 0.75rem !important; /* 移动端每列之间添加间距 */
+        padding-left: 0 !important;
+        padding-right: 0 !important;
     }
     
     .custom-form :deep(.el-row) {
         margin: 0 !important;
+        width: 100% !important;
     }
 
-    .day-header,
-    .meal-header {
+    .custom-input,
+    .custom-select {
+        height: 36px;
+        font-size: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* 确保输入框和选择框在移动端占满宽度 */
+    .custom-form :deep(.el-input),
+    .custom-form :deep(.el-select),
+    .custom-form :deep(.el-input__wrapper),
+    .custom-form :deep(.el-select__wrapper) {
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .checkbox-group {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
+
+    .checkbox-content {
+        justify-content: center;
+        gap: 0.375rem;
+    }
+
+    .checkbox-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .step-buttons {
+        margin-top: 1rem;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .btn-next,
+    .btn-prev,
+    .btn-generate {
+        width: 100%;
+        padding: 0.625rem 1rem;
+        font-size: 0.75rem;
+        justify-content: center;
+        min-width: auto;
+    }
+
+    .day-card {
+        padding: 0.75rem;
+        margin-bottom: 0.875rem;
+        border-radius: 8px;
+    }
+
+    .day-header {
+        padding: 0.75rem;
         flex-direction: column;
         align-items: flex-start;
-        gap: 0.8rem;
+        gap: 0.5rem;
+    }
+
+    .day-title {
+        font-size: 0.9375rem;
     }
 
     .day-stats {
         justify-content: space-between;
         width: 100%;
         flex-wrap: wrap;
+        gap: 0.375rem;
     }
 
     .stat-item {
-        flex: 1 1 calc(50% - 8px);
-        min-width: 80px;
-        font-size: 0.85rem;
+        flex: 1 1 calc(50% - 0.1875rem);
+        min-width: 70px;
+        padding: 0.5rem 0.375rem;
+        font-size: 0.7rem;
+    }
+
+    .stat-value {
+        font-size: 0.8rem;
+    }
+
+    .stat-label {
+        font-size: 0.65rem;
+    }
+
+    .day-content {
+        padding: 0.75rem;
+    }
+
+    .meal-section {
+        padding: 0.75rem;
+        margin-bottom: 0.75rem;
+        border-radius: 8px;
+    }
+
+    .meal-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-bottom: 0.5rem;
+    }
+
+    .meal-title {
+        font-size: 0.875rem;
+    }
+
+    .meal-icon {
+        width: 18px;
+        height: 18px;
     }
 
     .meal-items {
         grid-template-columns: 1fr;
-        gap: 1rem;
+        gap: 0.625rem;
+    }
+
+    .meal-item {
+        border-radius: 8px;
+    }
+
+    .meal-image-container {
+        height: 120px;
+    }
+
+    .meal-info {
+        padding: 0.625rem;
+    }
+
+    .item-label {
+        font-size: 0.8125rem;
+        margin-bottom: 0.375rem;
+    }
+
+    .diet-labels {
+        gap: 0.3rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .diet-label {
+        font-size: 0.65rem;
+        padding: 0.125rem 0.3rem;
+    }
+
+    .nutrients {
+        margin-top: 0.5rem;
+    }
+
+    .nutrient-bar {
+        height: 4px;
+        margin-bottom: 0.3rem;
+    }
+
+    .nutrient-values {
+        font-size: 0.65rem;
+    }
+
+    .result-section {
+        padding: 0.875rem 0.75rem;
+        margin-bottom: 0.875rem;
+        border-radius: 8px;
     }
 
     .result-title {
-        font-size: 20px;
+        font-size: 1.125rem;
+        margin-bottom: 0.75rem;
     }
 
     .result-title::before,
     .result-title::after {
-        width: 30px;
+        width: 24px;
     }
 
     .result-title::before {
-        left: -40px;
+        left: -32px;
     }
 
     .result-title::after {
-        right: -40px;
+        right: -32px;
     }
     
     .result-actions {
         flex-direction: column;
         align-items: stretch;
-        gap: 0.75rem;
+        gap: 0.5rem;
+        margin-bottom: 0.875rem;
     }
     
     .format-selector {
@@ -868,112 +1173,575 @@ header {
     .download-button {
         width: 100%;
         justify-content: center;
+        padding: 0.625rem 1rem;
+        font-size: 0.75rem;
     }
-}
 
-@media (max-width: 480px) {
-    .meal-planner-container {
-        padding: 0 0.75rem;
+    .result-inner {
+        padding: 0.75rem;
+        border-radius: 8px;
     }
-    
-    header {
+
+    .meals-row {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .meal-column {
+        flex: 1;
+        min-width: 100%;
+        max-width: 100%;
+    }
+
+    .empty-meal-item,
+    .empty-day-meals {
+        padding: 0.75rem;
+        font-size: 0.75rem;
+        border-radius: 6px;
+    }
+
+    .loading-container,
+    .error-container {
         padding: 1.5rem 0.75rem;
     }
-    
-    .logo {
-        font-size: 1.5rem;
-        margin-bottom: 0.75rem;
-    }
-    
-    .tagline {
-        font-size: 0.9rem;
-        padding: 0 0.5rem;
-    }
-    
-    .step-content {
-        padding: 0 0.75rem;
-    }
-    
-    .page-introduction {
-        padding: 12px 10px;
-        margin-bottom: 16px;
-    }
-    
-    .intro-features-title {
-        font-size: 1.2rem;
-        margin-bottom: 12px;
-    }
-    
-    .feature-item {
-        padding: 12px;
-    }
-    
-    .feature-icon {
-        margin-bottom: 8px;
-    }
-    
-    .feature-image {
+
+    .loading-spinner {
         width: 40px;
         height: 40px;
     }
+
+    .error-icon {
+        font-size: 1.5rem;
+    }
+
+    .error-message {
+        font-size: 0.8125rem;
+    }
+
+    .retry-button {
+        padding: 0.625rem 1rem;
+        font-size: 0.75rem;
+    }
+
+    /* 缩小标签页和复选框卡片 */
+    .el-tabs__item {
+        font-size: 0.75rem !important;
+        padding-bottom: 0.5rem !important;
+        margin-right: 1rem !important;
+    }
+
+    .tab-content {
+        padding: 0.75rem 0 !important;
+    }
+
+    .tab-header {
+        margin-bottom: 0.75rem !important;
+    }
+
+    .tab-title {
+        font-size: 0.875rem !important;
+        margin-bottom: 0.375rem !important;
+    }
+
+    .tab-description {
+        font-size: 0.7rem !important;
+    }
+
+    .checkbox-grid {
+        gap: 0.5rem !important;
+    }
+
+    .checkbox-card {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 6px !important;
+    }
+
+    .checkbox-card-label {
+        font-size: 0.7rem !important;
+    }
+
+    /* 缩小餐段卡片 */
+    .card-container {
+        height: auto !important;
+        min-height: 200px !important;
+    }
+
+    .card-image {
+        height: 100px !important;
+    }
+
+    .meal-image {
+        width: 100% !important;
+        height: 100px !important;
+        border-radius: 8px !important;
+    }
+
+    .calorie-badge {
+        font-size: 0.7rem !important;
+        padding: 0.25rem 0.5rem !important;
+    }
+
+    .card-info {
+        padding: 0.625rem !important;
+    }
+
+    .item-label {
+        font-size: 0.8125rem !important;
+        margin-bottom: 0.375rem !important;
+    }
+
+    .nutrient-group {
+        gap: 0.25rem !important;
+    }
+
+    .nutrient-item {
+        font-size: 0.7rem !important;
+    }
+
+    .nutrient-name {
+        font-size: 0.65rem !important;
+    }
+
+    .ingredients-title {
+        font-size: 0.7rem !important;
+        margin-bottom: 0.375rem !important;
+    }
+
+    .ingredient-tag {
+        font-size: 0.65rem !important;
+        padding: 0.125rem 0.375rem !important;
+    }
+
+    /* 进一步缩小小屏移动端 */
+    .meal-section-header {
+        margin-bottom: 0.5rem !important;
+    }
+
+    .meal-title {
+        font-size: 0.8125rem !important;
+    }
+
+    .meal-title img {
+        width: 32px !important;
+        height: 32px !important;
+    }
+
+    .day-badge {
+        font-size: 0.7rem !important;
+        padding: 0.25rem 0.5rem !important;
+    }
+}
+
+/* 小屏移动端（480px以下）进一步优化 */
+@media (max-width: 480px) {
+    /* 进一步缩小所有元素 */
+    .el-tabs__item {
+        font-size: 0.7rem !important;
+        padding-bottom: 0.4rem !important;
+        margin-right: 0.75rem !important;
+    }
+
+    .tab-content {
+        padding: 0.625rem 0 !important;
+    }
+
+    .tab-header {
+        margin-bottom: 0.625rem !important;
+    }
+
+    .tab-title {
+        font-size: 0.8125rem !important;
+        margin-bottom: 0.25rem !important;
+    }
+
+    .tab-description {
+        font-size: 0.65rem !important;
+    }
+
+    .checkbox-grid {
+        gap: 0.375rem !important;
+    }
+
+    .checkbox-card {
+        padding: 0.4rem 0.625rem !important;
+        border-radius: 5px !important;
+    }
+
+    .checkbox-card-label {
+        font-size: 0.65rem !important;
+    }
+
+    .card-container {
+        min-height: 180px !important;
+    }
+
+    .card-image {
+        height: 90px !important;
+    }
+
+    .meal-image {
+        height: 90px !important;
+        border-radius: 6px !important;
+    }
+
+    .calorie-badge {
+        font-size: 0.65rem !important;
+        padding: 0.2rem 0.4rem !important;
+    }
+
+    .card-info {
+        padding: 0.5rem !important;
+    }
+
+    .item-label {
+        font-size: 0.75rem !important;
+        margin-bottom: 0.25rem !important;
+    }
+
+    .nutrient-group {
+        gap: 0.2rem !important;
+    }
+
+    .nutrient-item {
+        font-size: 0.65rem !important;
+    }
+
+    .nutrient-name {
+        font-size: 0.6rem !important;
+    }
+
+    .ingredients-title {
+        font-size: 0.65rem !important;
+        margin-bottom: 0.25rem !important;
+    }
+
+    .ingredient-tag {
+        font-size: 0.6rem !important;
+        padding: 0.1rem 0.3rem !important;
+    }
+
+    .meal-section-header {
+        margin-bottom: 0.375rem !important;
+    }
+
+    .meal-title {
+        font-size: 0.75rem !important;
+    }
+
+    .meal-title img {
+        width: 28px !important;
+        height: 28px !important;
+    }
+
+    .day-badge {
+        font-size: 0.65rem !important;
+        padding: 0.2rem 0.4rem !important;
+    }
+}
+
+/* 响应式设计 - 小屏移动端（480px以下） */
+@media (max-width: 480px) {
+    .meal-planner-container {
+        padding: 0 0.375rem;
+    }
+    
+    header {
+        padding: 0.875rem 0.375rem;
+        margin-bottom: 0.875rem;
+    }
+    
+    .logo {
+        font-size: 1.125rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .tagline {
+        font-size: 0.7rem;
+        padding: 0 0.3rem;
+        line-height: 1.3;
+    }
+    
+    .step-content {
+        padding: 0 0.375rem;
+    }
+    
+    .page-introduction {
+        padding: 0.625rem 0.5rem;
+        margin-bottom: 0.75rem;
+        border-radius: 6px;
+    }
+    
+    .intro-features-title {
+        font-size: 0.9375rem;
+        margin-bottom: 0.625rem;
+    }
+    
+    .intro-features {
+        gap: 0.375rem;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    
+    .feature-item {
+        flex: 1 1 calc(50% - 0.1875rem);
+        max-width: calc(50% - 0.1875rem);
+        padding: 0.5rem;
+        border-radius: 5px;
+    }
+    
+    .feature-icon {
+        margin-bottom: 0.25rem;
+    }
+    
+    .feature-image {
+        width: 24px;
+        height: 24px;
+    }
     
     .feature-title {
-        font-size: 0.95rem;
-        margin-bottom: 6px;
+        font-size: 0.7rem;
+        margin-bottom: 0.2rem;
     }
     
     .feature-desc {
-        font-size: 0.8rem;
+        font-size: 0.6rem;
+        line-height: 1.2;
     }
 
-    .form-section,
-    .day-card {
-        padding: 1rem;
+    .form-section {
+        padding: 1rem 1rem !important; /* 小屏移动端也增加padding */
         margin-bottom: 1rem;
-        border-radius: 12px;
+        border-radius: 10px;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
+    }
+
+    .form-card {
+        padding: 1rem 0.75rem !important; /* 小屏移动端也增加padding */
+        border-radius: 8px;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
     }
     
     .section-header {
-        margin-bottom: 1rem;
+        margin-bottom: 0.875rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
     }
 
     .section-title {
-        font-size: 16px;
+        font-size: 1rem;
+        margin-bottom: 0.4rem;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
     
     .section-subtitle {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
+        line-height: 1.3;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
     
+    .custom-form {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow: visible !important;
+    }
+    
+    .custom-form :deep(.el-form-item) {
+        margin-bottom: 0.875rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
     .custom-form :deep(.el-form-item__label) {
-        font-size: 13px;
-        padding-bottom: 6px;
+        font-size: 0.8125rem;
+        padding-bottom: 0.3rem;
+        width: 100% !important; /* 小屏移动端label占满宽度 */
+        text-align: left !important;
+        margin-bottom: 0.5rem !important;
+    }
+    
+    .custom-form :deep(.el-form-item__content) {
+        width: 100% !important;
+        margin-left: 0 !important;
     }
     
     .custom-form :deep(.el-input__wrapper),
     .custom-form :deep(.el-select__wrapper) {
-        padding: 8px 12px;
+        padding: 0.5rem 0.75rem;
+        height: 38px;
+        width: 100% !important;
+        box-sizing: border-box !important;
     }
     
     .custom-form :deep(.el-input__inner),
     .custom-form :deep(.el-select__placeholder) {
-        font-size: 14px;
+        font-size: 0.8125rem;
+        width: 100% !important;
+    }
+    
+    .custom-form :deep(.el-col) {
+        width: 100% !important;
+        margin-bottom: 0.875rem !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    
+    .custom-form :deep(.el-row) {
+        margin: 0 !important;
+        width: 100% !important;
     }
 
-    .day-header,
-    .meal-header {
+    .custom-input,
+    .custom-select {
+        height: 38px;
+        font-size: 0.8125rem;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    
+    /* 确保输入框和选择框在小屏移动端占满宽度 */
+    .custom-form :deep(.el-input),
+    .custom-form :deep(.el-select),
+    .custom-form :deep(.el-input__wrapper),
+    .custom-form :deep(.el-select__wrapper) {
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .checkbox-group {
         gap: 0.625rem;
+    }
+
+    .checkbox-icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    .step-buttons {
+        margin-top: 1.25rem;
+        gap: 0.625rem;
+    }
+
+    .btn-next,
+    .btn-prev,
+    .btn-generate {
+        padding: 0.625rem 1.25rem;
+        font-size: 0.8125rem;
+    }
+
+    .day-card {
+        padding: 0.875rem;
+        margin-bottom: 1rem;
+        border-radius: 10px;
+    }
+
+    .day-header {
+        padding: 0.875rem;
+        gap: 0.625rem;
+    }
+
+    .day-title {
+        font-size: 1rem;
+    }
+
+    .day-stats {
+        gap: 0.4rem;
     }
 
     .stat-item {
         flex: 1 1 100%;
         min-width: 100%;
-        font-size: 0.8rem;
-        padding: 0.5rem;
+        padding: 0.625rem 0.4rem;
+        font-size: 0.75rem;
+    }
+
+    .stat-value {
+        font-size: 0.85rem;
+    }
+
+    .stat-label {
+        font-size: 0.65rem;
+    }
+
+    .day-content {
+        padding: 0.875rem;
+    }
+
+    .meal-section {
+        padding: 0.875rem;
+        margin-bottom: 0.875rem;
+        border-radius: 8px;
+    }
+
+    .meal-header {
+        gap: 0.625rem;
+        padding-bottom: 0.625rem;
+    }
+
+    .meal-title {
+        font-size: 0.95rem;
+    }
+
+    .meal-icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    .meal-items {
+        gap: 0.75rem;
+    }
+
+    .meal-image-container {
+        height: 140px;
+    }
+
+    .meal-info {
+        padding: 0.75rem;
+    }
+
+    .item-label {
+        font-size: 0.9rem;
+        margin-bottom: 0.4rem;
+    }
+
+    .diet-labels {
+        gap: 0.3rem;
+        margin-bottom: 0.625rem;
+    }
+
+    .diet-label {
+        font-size: 0.65rem;
+        padding: 0.1rem 0.3rem;
+    }
+
+    .nutrients {
+        margin-top: 0.625rem;
+    }
+
+    .nutrient-bar {
+        height: 4px;
+        margin-bottom: 0.3rem;
+    }
+
+    .nutrient-values {
+        font-size: 0.65rem;
+    }
+
+    .result-section {
+        padding: 1rem 0.75rem;
+        margin-bottom: 1rem;
+        border-radius: 10px;
     }
 
     .result-title {
-        font-size: 18px;
+        font-size: 1.15rem;
+        margin-bottom: 0.875rem;
     }
 
     .result-title::before,
@@ -989,16 +1757,49 @@ header {
         right: -30px;
     }
     
-    .meal-item-card {
+    .result-actions {
+        gap: 0.625rem;
+        margin-bottom: 1rem;
+    }
+    
+    .download-button {
+        padding: 0.625rem 1.25rem;
+        font-size: 0.8125rem;
+    }
+
+    .result-inner {
         padding: 0.875rem;
+        border-radius: 8px;
     }
-    
-    .meal-item-title {
-        font-size: 0.95rem;
+
+    .empty-meal-item,
+    .empty-day-meals {
+        padding: 0.875rem;
+        font-size: 0.8125rem;
+        border-radius: 6px;
     }
-    
-    .meal-item-nutrients {
-        font-size: 0.8rem;
+
+    .loading-container,
+    .error-container {
+        padding: 1.5rem 0.75rem;
+    }
+
+    .loading-spinner {
+        width: 40px;
+        height: 40px;
+    }
+
+    .error-icon {
+        font-size: 1.75rem;
+    }
+
+    .error-message {
+        font-size: 0.875rem;
+    }
+
+    .retry-button {
+        padding: 0.625rem 1.25rem;
+        font-size: 0.8125rem;
     }
 }
 /* 下载按钮和格式选择器样式 */
@@ -1754,7 +2555,7 @@ header {
 }
 .card-image {
     height: 140px;
-    z-index: 1000; /* 确保这个值大于其他重叠元素的 z-index */
+    z-index: 1; /* 降低z-index，确保不覆盖导航栏和菜单（导航栏z-index为999999） */
     position: relative; /* 需要设置 position 为 relative、absolute 或 fixed */
 }
 

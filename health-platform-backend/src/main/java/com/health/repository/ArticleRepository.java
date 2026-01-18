@@ -3,10 +3,9 @@ package com.health.repository;
 import com.health.dto.ArticleDTO;
 import com.health.dto.ArticleWithAuthorDTO;
 import com.health.entity.Articles;
+import io.lettuce.core.dynamic.annotation.Param;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
-import org.apache.ibatis.annotations.Delete;
-import org.apache.ibatis.annotations.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -84,20 +83,27 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
 
 
     /******************管理端业务*********************/
-    @Query("SELECT a FROM Articles a " +
+    @Query(
+        value = "SELECT DISTINCT a FROM Articles a " +
             "LEFT JOIN FETCH a.tags " +
             "LEFT JOIN FETCH a.media " +
-            "LEFT JOIN FETCH a.author "
+                "LEFT JOIN FETCH a.author ",
+        countQuery = "SELECT COUNT(DISTINCT a) FROM Articles a"
            )
     Page<Articles> findAdminArticlesFull(Pageable pageable); //获取文章
 
 
-    @Query("SELECT a FROM Articles a " +
+    @Query(
+        value = "SELECT DISTINCT a FROM Articles a " +
             "LEFT JOIN FETCH a.tags " +
             "LEFT JOIN FETCH a.media " +
             "LEFT JOIN FETCH a.author " +
             "WHERE (:startTime IS NULL OR a.createdAt >= :startTime) " +
-            "AND (:endTime IS NULL OR a.createdAt <= :endTime)")
+                "AND (:endTime IS NULL OR a.createdAt <= :endTime)",
+        countQuery = "SELECT COUNT(DISTINCT a) FROM Articles a " +
+                     "WHERE (:startTime IS NULL OR a.createdAt >= :startTime) " +
+                     "AND (:endTime IS NULL OR a.createdAt <= :endTime)"
+    )
     Page<Articles> findAdminArticlesFullByDateRange(
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime,
@@ -107,18 +113,27 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
     Page<Articles> findArticlesTag(Pageable pageable); // 获取文章分类
 
     // 修复：获取所有文章（用于文章管理页面）
-    @Query("SELECT a FROM Articles a " +
+    // 注意：由于存在多对多/一对多关联，这里必须使用 DISTINCT，并为 countQuery 单独指定去重统计，
+    // 否则 total 会因为关联表产生重复记录而大于真实文章数量。
+    @Query(
+        value = "SELECT DISTINCT a FROM Articles a " +
             "LEFT JOIN FETCH a.tags " +
             "LEFT JOIN FETCH a.media " +
-            "LEFT JOIN FETCH a.author ")
+                "LEFT JOIN FETCH a.author ",
+        countQuery = "SELECT COUNT(DISTINCT a) FROM Articles a"
+    )
     Page<Articles> findAllArticlesForManagement(Pageable pageable);
 
     // 新增：根据标签筛选文章
-    @Query("SELECT DISTINCT a FROM Articles a " +
+    // 同样需要 DISTINCT + 专门的 countQuery 来保证 total 真实
+    @Query(
+        value = "SELECT DISTINCT a FROM Articles a " +
             "INNER JOIN FETCH a.tags t " +
             "LEFT JOIN FETCH a.media " +
             "LEFT JOIN FETCH a.author " +
-            "WHERE t.name = :tagName")
+                "WHERE t.name = :tagName",
+        countQuery = "SELECT COUNT(DISTINCT a) FROM Articles a JOIN a.tags t WHERE t.name = :tagName"
+    )
     Page<Articles> findArticlesByTag(@Param("tagName") String tagName, Pageable pageable);
     
     /**

@@ -181,129 +181,165 @@
       </div>
 
       <div class="table-container">
-        <table class="logs-table">
-          <thead>
-            <tr>
-              <th style="width: 50px; min-width: 50px;">
-                <input 
-                  type="checkbox" 
-                  :checked="isAllSelected" 
-                  @change="toggleSelectAll"
-                  class="select-checkbox"
-                />
-              </th>
-              <th style="width: 70px; min-width: 70px;">ID</th>
-              <th style="width: 110px; min-width: 110px;">操作人员</th>
-              <th style="width: 90px; min-width: 90px;">操作类型</th>
-              <th style="width: 110px; min-width: 110px;">目标类型</th>
-              <th style="min-width: 200px;">操作详情</th>
-              <th style="width: 90px; min-width: 90px;">审核结果</th>
-              <th style="width: 150px; min-width: 150px;">操作时间</th>
-              <th style="width: 130px; min-width: 130px;">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="log in systemLogs" :key="log.id" class="log-row">
-              <td class="checkbox-cell">
-                <input 
-                  type="checkbox" 
-                  :value="log.id"
-                  v-model="selectedLogIds"
-                  class="select-checkbox"
-                />
-              </td>
-              <td class="id-cell">
-                <span class="log-id">{{ log.id }}</span>
-              </td>
-              <td class="admin-cell">
-                <div class="admin-info">
-                  <div class="admin-name">{{ log.adminName }}</div>
-                  <div class="admin-id">ID: {{ log.adminId }}</div>
-                </div>
-              </td>
-              <td class="action-type-cell">
-                <span class="action-type-badge" :class="getActionTypeClass(log.actionType)">
-                  <i :class="getActionTypeIcon(log.actionType)"></i>
-                  {{ getActionTypeText(log.actionType) }}
-                </span>
-              </td>
-              <td class="target-type-cell">
-                <span class="target-type-badge" :class="getTargetTypeClass(log.targetType)">
-                  {{ getTargetTypeText(log.targetType) }}
-                </span>
-              </td>
-              <td class="detail-cell">
-                <div class="action-detail">
-                  <div class="detail-text">{{ log.actionDetail }}</div>
-                  <div class="target-id" v-if="log.targetId">目标ID: {{ log.targetId }}</div>
-                </div>
-              </td>
-              <td class="audit-result-cell">
-                <span v-if="log.actionType === 'AUDIT'" class="audit-badge" :class="getAuditResultClass(log)">
-                  {{ getAuditResultText(log) }}
-                </span>
-                <span v-else class="audit-badge none">—</span>
-              </td>
-              <td class="time-cell">
-                <span class="action-time">{{ formatDateTime(log.actionTime) }}</span>
-              </td>
-              <td class="operation-cell">
-                <div class="operation-buttons">
-                  <button class="operation-btn detail" @click="viewLogDetail(log)" title="查看详情">
-                    <i class="fas fa-eye"></i>
-                  </button>
-                  <button class="operation-btn compare" @click="compareData(log)" title="数据对比" v-if="log.beforeData || log.afterData">
-                    <i class="fas fa-exchange-alt"></i>
-                  </button>
-                  <button class="operation-btn delete" @click="deleteLog(log)" title="删除" :disabled="isDeleting">
-                    <i class="fas fa-trash-alt"></i>
-                  </button>
-                </div>
-              </td>
-            </tr>
-            <!-- 无数据时的显示 -->
-            <tr v-if="systemLogs.length === 0" class="no-data-row">
-              <td colspan="9" class="no-data-cell">
-                <div class="no-data-content">
-                  <div class="no-data-icon">
-                    <i class="fas fa-inbox"></i>
-                  </div>
-                  <div class="no-data-text">暂无操作日志数据</div>
-                  <div class="no-data-hint">请尝试调整搜索条件或稍后再试</div>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <transition name="fade" mode="out-in">
+          <div v-if="isLoading" key="loading" class="loading-state">
+            <div class="loading-spinner"></div>
+            <p>正在加载日志数据...</p>
+          </div>
+
+          <div v-else-if="systemLogs.length === 0" key="empty" class="empty-state">
+            <div class="empty-icon">
+              <i class="fas fa-inbox"></i>
+            </div>
+            <h4>暂无操作日志数据</h4>
+            <p>请尝试调整搜索条件或稍后再试</p>
+          </div>
+
+          <div v-else key="content" class="table-content">
+            <table class="logs-table">
+              <thead>
+                <tr>
+                  <th style="width: 50px; min-width: 50px;">
+                    <input 
+                      type="checkbox" 
+                      :checked="isAllSelected" 
+                      @change="toggleSelectAll"
+                      class="select-checkbox"
+                    />
+                  </th>
+                  <th style="width: 70px; min-width: 70px;">ID</th>
+                  <th style="width: 110px; min-width: 110px;">操作人员</th>
+                  <th style="width: 90px; min-width: 90px;">操作类型</th>
+                  <th style="width: 110px; min-width: 110px;">目标类型</th>
+                  <th style="min-width: 200px;">操作详情</th>
+                  <th style="width: 90px; min-width: 90px;">审核结果</th>
+                  <th style="width: 150px; min-width: 150px;">操作时间</th>
+                  <th style="width: 130px; min-width: 130px;">操作</th>
+                </tr>
+              </thead>
+              <transition-group name="table-row" tag="tbody">
+                <tr v-for="(log, index) in systemLogs" :key="log.id" class="log-row"
+                    :style="{ 'animation-delay': `${index * 50}ms` }">
+                  <td class="checkbox-cell">
+                    <input 
+                      type="checkbox" 
+                      :value="log.id"
+                      v-model="selectedLogIds"
+                      class="select-checkbox"
+                    />
+                  </td>
+                  <td class="id-cell">
+                    <span class="log-id">{{ log.id }}</span>
+                  </td>
+                  <td class="admin-cell">
+                    <div class="admin-info">
+                      <div class="admin-name">{{ log.adminName }}</div>
+                      <div class="admin-id">ID: {{ log.adminId }}</div>
+                    </div>
+                  </td>
+                  <td class="action-type-cell">
+                    <span class="action-type-badge" :class="getActionTypeClass(log.actionType)">
+                      <i :class="getActionTypeIcon(log.actionType)"></i>
+                      {{ getActionTypeText(log.actionType) }}
+                    </span>
+                  </td>
+                  <td class="target-type-cell">
+                    <span class="target-type-badge" :class="getTargetTypeClass(log.targetType)">
+                      {{ getTargetTypeText(log.targetType) }}
+                    </span>
+                  </td>
+                  <td class="detail-cell">
+                    <div class="action-detail">
+                      <div class="detail-text">{{ log.actionDetail }}</div>
+                      <div class="target-id" v-if="log.targetId">目标ID: {{ log.targetId }}</div>
+                    </div>
+                  </td>
+                  <td class="audit-result-cell">
+                    <span v-if="log.actionType === 'AUDIT'" class="audit-badge" :class="getAuditResultClass(log)">
+                      {{ getAuditResultText(log) }}
+                    </span>
+                    <span v-else class="audit-badge none">—</span>
+                  </td>
+                  <td class="time-cell">
+                    <span class="action-time">{{ formatDateTime(log.actionTime) }}</span>
+                  </td>
+                  <td class="operation-cell">
+                    <div class="operation-buttons">
+                      <button class="operation-btn detail" @click="viewLogDetail(log)" title="查看详情">
+                        <i class="fas fa-eye"></i>
+                      </button>
+                      <button class="operation-btn compare" @click="compareData(log)" title="数据对比" v-if="log.beforeData || log.afterData">
+                        <i class="fas fa-exchange-alt"></i>
+                      </button>
+                      <button class="operation-btn delete" @click="deleteLog(log)" title="删除" :disabled="isDeleting">
+                        <i class="fas fa-trash-alt"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </transition-group>
+            </table>
+          </div>
+        </transition>
       </div>
 
-      <!-- 分页 -->
-      <div class="pagination-container" v-if="pagination.total > 0">
-        <div class="pagination-info">
-          显示第 {{ (pagination.current - 1) * pagination.pageSize + 1 }} -
-          {{ Math.min(pagination.current * pagination.pageSize, pagination.total) }} 条，
-          共 {{ pagination.total }} 条记录
+      <!-- 分页组件（完全照搬健康科普样式与动效） -->
+      <transition name="slide-up">
+        <div class="pagination-container" v-if="!isLoading && systemLogs.length > 0">
+          <div class="pagination-info">
+            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }} 页
+            <span class="page-size-wrapper">
+              每页
+              <select
+                class="page-size-select"
+                :value="pagination.pageSize"
+                @change="handlePageSizeChange($event)"
+              >
+                <option :value="5">5</option>
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+                <option :value="50">50</option>
+              </select>
+              条
+            </span>
+          </div>
+          <div class="pagination-controls">
+            <button
+              class="page-btn"
+              :disabled="pagination.current <= 1"
+              @click="changePage(pagination.current - 1)"
+            >
+              <i class="fas fa-chevron-left"></i>
+              上一页
+            </button>
+
+            <div class="page-numbers">
+              <transition-group name="page-number" tag="div" class="page-numbers-group">
+                <template v-for="(page, index) in getPageNumbers()" :key="`page-${index}-${page}`">
+                  <button
+                    v-if="page !== '...'"
+                    class="page-number"
+                    :class="{ active: page === pagination.current }"
+                    @click="changePage(page)"
+                  >
+                    {{ page }}
+                  </button>
+                  <span v-else class="page-ellipsis">...</span>
+                </template>
+              </transition-group>
+            </div>
+
+            <button
+              class="page-btn"
+              :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)"
+              @click="changePage(pagination.current + 1)"
+            >
+              下一页
+              <i class="fas fa-chevron-right"></i>
+            </button>
+          </div>
         </div>
-        <div class="pagination-controls">
-          <button
-            class="page-btn"
-            :disabled="pagination.current <= 1"
-            @click="changePage(pagination.current - 1)"
-          >
-            <i class="fas fa-chevron-left"></i>
-            上一页
-          </button>
-          <span class="page-info">{{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }}</span>
-          <button
-            class="page-btn"
-            :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)"
-            @click="changePage(pagination.current + 1)"
-          >
-            下一页
-            <i class="fas fa-chevron-right"></i>
-          </button>
-        </div>
-      </div>
+      </transition>
     </div>
 
     <!-- 日志详情弹窗 -->
@@ -425,6 +461,15 @@
 import adminAxios from '@/utils/adminAxios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
+// 创建高优先级的 ElMessage 包装函数，确保 z-index 最高
+// 使用最大 z-index 值 2147483647，确保在所有弹窗之上
+const showMessage = {
+  success: (message) => ElMessage.success({ message, zIndex: 2147483647 }),
+  error: (message) => ElMessage.error({ message, zIndex: 2147483647 }),
+  warning: (message) => ElMessage.warning({ message, zIndex: 2147483647 }),
+  info: (message) => ElMessage.info({ message, zIndex: 2147483647 })
+}
+
 export default {
   name: 'SystemLogs',
   data() {
@@ -499,6 +544,7 @@ export default {
   methods: {
     // 加载系统日志列表
     async loadSystemLogs() {
+      this.isLoading = true;
       try {
         const params = {
           page: this.pagination.current,
@@ -521,24 +567,22 @@ export default {
 
         const response = await adminAxios.get(url, {params})
 
-        if (response && response.success) {
-          // adminAxios已经处理了response.data，所以直接使用response
-          if (Array.isArray(response.data)) {
-            this.systemLogs = response.data
-            this.pagination.total = response.data.length
-          } else if (response.data && Array.isArray(response.data.list)) {
-            this.systemLogs = response.data.list || []
-            this.pagination.total = response.data.total || 0
-            this.pagination.current = response.data.page || this.pagination.current
-          } else if (response.data && Array.isArray(response.data.content)) {
-            this.systemLogs = response.data.content || []
-            this.pagination.total = response.data.totalElements || 0
-            this.pagination.current = (response.data.number || 0) + 1
+        // 后端返回 Result<PageResult>，adminAxios 拦截器返回 response.data，所以这里拿到的是 Result 对象
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const pageData = response.data // PageResult 对象
+          if (pageData && pageData.list) {
+            this.systemLogs = pageData.list || []
+            this.pagination.total = pageData.total || 0
+            this.pagination.current = pageData.pageNum || 1
+            // 保持当前的pageSize，不从后端更新（因为用户可能已经选择了不同的pageSize）
           } else {
+            // 兼容处理：如果 data 为空，使用默认值
             this.systemLogs = []
             this.pagination.total = 0
+            this.pagination.current = 1
           }
         } else {
+          // 如果响应失败，清空数据
           this.systemLogs = []
           this.pagination.total = 0
         }
@@ -549,6 +593,8 @@ export default {
       } catch (error) {
         console.error('加载系统日志失败:', error)
         this.$message?.error('加载系统日志失败') || alert('加载系统日志失败')
+      } finally {
+        this.isLoading = false;
       }
     },
 
@@ -738,10 +784,65 @@ export default {
       }
     },
 
-    // 分页切换
+    // 分页相关（完全照搬健康科普缓冲效果）
     async changePage(page) {
-      this.pagination.current = page
-      await this.loadSystemLogs()
+      const maxPage = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1);
+      if (page < 1 || page > maxPage || page === this.pagination.current) {
+        return;
+      }
+
+      this.pagination.current = page;
+
+      setTimeout(async () => {
+        await this.loadSystemLogs();
+      }, 150);
+    },
+
+    handlePageSizeChange(event) {
+      const newSize = Number(event.target.value);
+      if (!newSize || newSize === this.pagination.pageSize) return;
+
+      this.pagination.pageSize = newSize;
+      this.pagination.current = 1;
+
+      setTimeout(async () => {
+        await this.loadSystemLogs();
+      }, 150);
+    },
+
+    getPageNumbers() {
+      const current = this.pagination.current;
+      const totalPages = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1);
+      const pages = [];
+
+      if (totalPages <= 5) {
+        for (let i = 1; i <= totalPages; i++) {
+          pages.push(i);
+        }
+      } else {
+        if (current <= 3) {
+          for (let i = 1; i <= 4; i++) {
+            pages.push(i);
+          }
+          pages.push('...');
+          pages.push(totalPages);
+        } else if (current >= totalPages - 2) {
+          pages.push(1);
+          pages.push('...');
+          for (let i = totalPages - 3; i <= totalPages; i++) {
+            pages.push(i);
+          }
+        } else {
+          pages.push(1);
+          pages.push('...');
+          for (let i = current - 1; i <= current + 1; i++) {
+            pages.push(i);
+          }
+          pages.push('...');
+          pages.push(totalPages);
+        }
+      }
+      return pages;
     },
 
     // 导出日志
@@ -886,6 +987,8 @@ export default {
           return '用户健康管理'
         case 'AI_CONFIG':
           return 'AI配置'
+        case 'AI_SERVICE_CONFIG':
+          return 'AI服务配置'
         case 'HOT_QUESTION':
           return '热门问答'
         case 'ARTICLE':
@@ -902,6 +1005,12 @@ export default {
           return '用户反馈'
         case 'ADMIN':
           return '管理员管理'
+        case 'MESSAGE':
+          return '消息'
+        case 'MESSAGE_CONFIG':
+          return '消息配置'
+        case 'NOTIFICATION':
+          return '系统通知'
         default:
           return '未知'
       }
@@ -1013,7 +1122,7 @@ export default {
         const response = await adminAxios.delete(`/api/admin/system-logs/${log.id}`)
         
         if (response && response.success) {
-          ElMessage.success('删除日志成功')
+          showMessage.success('删除日志成功')
           // 从选中列表中移除
           this.selectedLogIds = this.selectedLogIds.filter(id => id !== log.id)
           // 重新加载日志列表
@@ -1022,12 +1131,12 @@ export default {
           await this.loadStatistics()
           await this.loadOperationStats()
         } else {
-          ElMessage.error(response?.message || '删除日志失败')
+          showMessage.error(response?.message || '删除日志失败')
         }
       } catch (error) {
         if (error !== 'cancel') {
           console.error('删除日志失败:', error)
-          ElMessage.error('删除日志失败: ' + (error.response?.data?.message || error.message))
+          showMessage.error('删除日志失败: ' + (error.response?.data?.message || error.message))
         }
       } finally {
         this.isDeleting = false
@@ -1037,7 +1146,7 @@ export default {
     // 批量删除日志
     async batchDeleteLogs() {
       if (this.selectedLogIds.length === 0) {
-        ElMessage.warning('请选择要删除的日志')
+        showMessage.warning('请选择要删除的日志')
         return
       }
 
@@ -1059,7 +1168,7 @@ export default {
         })
         
         if (response && response.success) {
-          ElMessage.success(`成功删除 ${this.selectedLogIds.length} 条日志`)
+          showMessage.success(`成功删除 ${this.selectedLogIds.length} 条日志`)
           // 清空选中列表
           this.selectedLogIds = []
           // 重新加载日志列表
@@ -1068,12 +1177,12 @@ export default {
           await this.loadStatistics()
           await this.loadOperationStats()
         } else {
-          ElMessage.error(response?.message || '批量删除日志失败')
+          showMessage.error(response?.message || '批量删除日志失败')
         }
       } catch (error) {
         if (error !== 'cancel') {
           console.error('批量删除日志失败:', error)
-          ElMessage.error('批量删除日志失败: ' + (error.response?.data?.message || error.message))
+          showMessage.error('批量删除日志失败: ' + (error.response?.data?.message || error.message))
         }
       } finally {
         this.isDeleting = false
@@ -1873,46 +1982,45 @@ export default {
   color: #9ca3af;
 }
 
-/* 分页 */
+/* 分页样式（完全照搬健康科普页面） */
 .pagination-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 2px solid #f1f5f9;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-top: 1px solid #e2e8f0;
 }
 
 .pagination-info {
-  color: #6b7280;
   font-size: 14px;
+  color: #6b7280;
 }
 
 .pagination-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 }
 
 .page-btn {
   padding: 8px 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border: 1px solid #e2e8f0;
+  background: white;
   color: #374151;
-  border: 2px solid #e2e8f0;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-size: 14px;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  background: #16a34a;
   color: white;
   border-color: #16a34a;
-  transform: translateY(-1px);
 }
 
 .page-btn:disabled {
@@ -1920,10 +2028,165 @@ export default {
   cursor: not-allowed;
 }
 
-.page-info {
-  color: #374151;
+.page-numbers {
+  display: flex;
+  gap: 4px;
+}
+
+.page-number {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: white;
+  border-radius: 8px;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
+  color: #374151;
+}
+
+.page-number:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.page-number.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.page-ellipsis {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.page-size-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.page-size-select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.page-size-select:hover {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.page-numbers-group {
+  display: flex;
+  gap: 4px;
+}
+
+/* 过渡动画样式（完全照搬健康科普页面） */
+.fade-enter-active, .fade-leave-active {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.95);
+}
+
+.table-row-enter-active {
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInUp 0.5s ease-out forwards;
+}
+
+.table-row-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  width: 100%;
+}
+
+.table-row-enter-from {
+  opacity: 0;
+  transform: translateY(30px) scale(0.95);
+}
+
+.table-row-leave-to {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95);
+}
+
+.table-row-move {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.slide-up-enter-active, .slide-up-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+.page-number-enter-active, .page-number-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-number-enter-from {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-move {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 弹窗样式 - 参考现有页面，确保最顶层显示 */

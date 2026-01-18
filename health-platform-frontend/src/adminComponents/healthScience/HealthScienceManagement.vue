@@ -139,6 +139,15 @@
               <i class="fas fa-file-alt"></i>
               科普卡片列表
             </h2>
+            <button 
+              v-if="selectedCardIds.length > 0" 
+              @click="openBatchDeleteModal('batch-card')" 
+              class="batch-delete-btn-inline"
+              :disabled="isDeleting"
+            >
+              <i class="fas fa-trash"></i>
+              批量删除 ({{ selectedCardIds.length }})
+            </button>
           </div>
           <div class="filter-controls">
             <button class="add-btn" @click="showCreateCardModal">
@@ -173,6 +182,14 @@
               <table class="content-table">
                 <thead>
                   <tr>
+                    <th style="width: 50px;">
+                      <input 
+                        type="checkbox" 
+                        :checked="allCardsSelected" 
+                        @change="toggleSelectAllCards"
+                        class="select-all-checkbox"
+                      />
+                    </th>
                     <th class="id-col">ID</th>
                     <th class="title-col">标题</th>
                     <th class="category-col">分类</th>
@@ -185,6 +202,14 @@
                   <tr v-for="(card, index) in cards" :key="card.knowledgeCard.id"
                       class="content-row"
                       :style="{ 'animation-delay': `${index * 50}ms` }">
+                    <td style="width: 50px; text-align: center;">
+                      <input 
+                        type="checkbox" 
+                        :value="card.knowledgeCard.id"
+                        v-model="selectedCardIds"
+                        class="row-checkbox"
+                      />
+                    </td>
                     <td class="id-cell">{{ card.knowledgeCard.id }}</td>
                     <td class="title-cell">
                       <div class="title-content">
@@ -215,7 +240,7 @@
                         <button class="action-btn edit" @click="showEditCardModal(card)" title="编辑">
                           <i class="fas fa-edit"></i>
                         </button>
-                        <button class="action-btn delete" @click="deleteCard(card.knowledgeCard.id)" title="删除">
+                        <button class="action-btn delete" @click="openDeleteModal('card', card.knowledgeCard.id, card.knowledgeCard.title)" title="删除">
                           <i class="fas fa-trash"></i>
                         </button>
                       </div>
@@ -231,6 +256,20 @@
             <div class="pagination-container" v-if="!isLoadingCards && cards.length > 0">
               <div class="pagination-info">
                 共 {{ cardPagination.total }} 条记录，第 {{ cardPagination.current }} / {{ cardPagination.pages }} 页
+                <span class="page-size-wrapper">
+                  每页
+                  <select
+                    class="page-size-select"
+                    :value="cardPagination.size"
+                    @change="handleCardPageSizeChange($event)"
+                  >
+                    <option :value="5">5</option>
+                    <option :value="10">10</option>
+                    <option :value="20">20</option>
+                    <option :value="50">50</option>
+                  </select>
+                  条
+                </span>
               </div>
               <div class="pagination-controls">
                 <button
@@ -280,6 +319,15 @@
               <i class="fas fa-video"></i>
               科普视频列表
             </h2>
+            <button 
+              v-if="selectedVideoIds.length > 0" 
+              @click="openBatchDeleteModal('batch-video')" 
+              class="batch-delete-btn-inline"
+              :disabled="isDeleting"
+            >
+              <i class="fas fa-trash"></i>
+              批量删除 ({{ selectedVideoIds.length }})
+            </button>
           </div>
           <div class="filter-controls">
             <button class="add-btn" @click="showCreateVideoModal">
@@ -314,6 +362,14 @@
               <table class="content-table">
                 <thead>
                   <tr>
+                    <th style="width: 50px;">
+                      <input 
+                        type="checkbox" 
+                        :checked="allVideosSelected" 
+                        @change="toggleSelectAllVideos"
+                        class="select-all-checkbox"
+                      />
+                    </th>
                     <th class="id-col">ID</th>
                     <th class="title-col">标题</th>
                     <th class="category-col">分类</th>
@@ -326,6 +382,14 @@
                   <tr v-for="(video, index) in videos" :key="video.id"
                       class="content-row"
                       :style="{ 'animation-delay': `${index * 50}ms` }">
+                    <td style="width: 50px; text-align: center;">
+                      <input 
+                        type="checkbox" 
+                        :value="video.id"
+                        v-model="selectedVideoIds"
+                        class="row-checkbox"
+                      />
+                    </td>
                     <td class="id-cell">{{ video.id }}</td>
                     <td class="title-cell">
                       <div class="title-content">
@@ -359,7 +423,7 @@
                         <button class="action-btn edit" @click="showEditVideoModal(video)" title="编辑">
                           <i class="fas fa-edit"></i>
                         </button>
-                        <button class="action-btn delete" @click="deleteVideo(video.id)" title="删除">
+                        <button class="action-btn delete" @click="openDeleteModal('video', video.id, video.title)" title="删除">
                           <i class="fas fa-trash"></i>
                         </button>
                       </div>
@@ -375,6 +439,20 @@
             <div class="pagination-container" v-if="!isLoadingVideos && videos.length > 0">
               <div class="pagination-info">
                 共 {{ videoPagination.total }} 条记录，第 {{ videoPagination.current }} / {{ videoPagination.pages }} 页
+                <span class="page-size-wrapper">
+                  每页
+                  <select
+                    class="page-size-select"
+                    :value="videoFilters.size"
+                    @change="handleVideoPageSizeChange($event)"
+                  >
+                    <option :value="5">5</option>
+                    <option :value="10">10</option>
+                    <option :value="20">20</option>
+                    <option :value="50">50</option>
+                  </select>
+                  条
+                </span>
               </div>
               <div class="pagination-controls">
                 <button
@@ -424,6 +502,15 @@
               <i class="fas fa-tags"></i>
               分类列表
             </h2>
+            <button 
+              v-if="selectedCategoryIds.length > 0" 
+              @click="openBatchDeleteModal('batch-category')" 
+              class="batch-delete-btn-inline"
+              :disabled="isDeleting"
+            >
+              <i class="fas fa-trash"></i>
+              批量删除 ({{ selectedCategoryIds.length }})
+            </button>
           </div>
           <div class="filter-controls">
             <button class="add-btn" @click="showCreateCategoryModal">
@@ -452,6 +539,14 @@
               <table class="content-table">
                 <thead>
                   <tr>
+                    <th style="width: 50px;">
+                      <input 
+                        type="checkbox" 
+                        :checked="allCategoriesSelected" 
+                        @change="toggleSelectAllCategories"
+                        class="select-all-checkbox"
+                      />
+                    </th>
                     <th class="id-col">ID</th>
                     <th class="name-col">分类名称</th>
                     <th class="cards-col">卡片数量</th>
@@ -463,6 +558,14 @@
                   <tr v-for="(category, index) in categories" :key="category.id"
                       class="content-row"
                       :style="{ 'animation-delay': `${index * 50}ms` }">
+                    <td style="width: 50px; text-align: center;">
+                      <input 
+                        type="checkbox" 
+                        :value="category.id"
+                        v-model="selectedCategoryIds"
+                        class="row-checkbox"
+                      />
+                    </td>
                     <td class="id-cell">{{ category.id }}</td>
                     <td class="name-cell">
                       <div class="name-content">
@@ -488,7 +591,7 @@
                         <button class="action-btn edit" @click="showEditCategoryModal(category)" title="编辑">
                           <i class="fas fa-edit"></i>
                         </button>
-                        <button class="action-btn delete" @click="deleteCategory(category.id)" title="删除">
+                        <button class="action-btn delete" @click="openDeleteModal('category', category.id, category.name)" title="删除">
                           <i class="fas fa-trash"></i>
                         </button>
                       </div>
@@ -505,6 +608,20 @@
                  :key="`pagination-${categoryPagination.total}-${categoryPagination.pages}`">
               <div class="pagination-info">
                 共 {{ categoryPagination.total }} 条记录，第 {{ categoryPagination.current }} / {{ categoryPagination.pages }} 页
+                <span class="page-size-wrapper">
+                  每页
+                  <select
+                    class="page-size-select"
+                    :value="categoryPagination.size"
+                    @change="handleCategoryPageSizeChange($event)"
+                  >
+                    <option :value="5">5</option>
+                    <option :value="10">10</option>
+                    <option :value="20">20</option>
+                    <option :value="50">50</option>
+                  </select>
+                  条
+                </span>
               </div>
               <div class="pagination-controls">
                 <button
@@ -970,6 +1087,45 @@
         </div>
       </div>
     </div>
+
+    <!-- 统一删除确认弹窗 -->
+    <div v-if="showDeleteModal" class="modal-overlay" @click="closeDeleteModal">
+      <div class="delete-modal" @click.stop>
+        <div class="modal-header danger">
+          <h3>
+            <i class="fas fa-exclamation-triangle"></i>
+            {{ deleteModalTitle }}
+          </h3>
+          <button class="close-btn" @click="closeDeleteModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-content">
+          <div class="delete-warning">
+            <p class="warning-text">
+              <i class="fas fa-exclamation-circle"></i>
+              {{ deleteModalContent }}
+            </p>
+            <p class="warning-detail">⚠️ 警告：删除后无法恢复！</p>
+            <div class="selected-records-list" v-if="deleteTargetIds.length > 0 && (deleteModalType.startsWith('batch-'))">
+              <p class="list-title">将要删除的项目：</p>
+              <ul>
+                <li v-for="(item, index) in getSelectedItemsForDisplay()" :key="index">
+                  <span class="record-info">{{ item }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-danger" @click="confirmDelete" :disabled="isDeleting">
+            <i class="fas fa-trash"></i>
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+          <button class="btn btn-secondary" @click="closeDeleteModal" :disabled="isDeleting">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1103,7 +1259,19 @@ export default {
         size: 5,
         total: 0,
         pages: 0
-      }
+      },
+
+      // 批量删除相关
+      selectedCardIds: [],
+      selectedVideoIds: [],
+      selectedCategoryIds: [],
+      showDeleteModal: false,
+      deleteModalType: '', // 'card', 'video', 'category', 'batch-card', 'batch-video', 'batch-category'
+      deleteModalTitle: '',
+      deleteModalContent: '',
+      deleteTargetId: null,
+      deleteTargetIds: [],
+      isDeleting: false
     };
   },
   computed: {
@@ -1133,6 +1301,22 @@ export default {
     isCategoryFormValid() {
       return this.categoryForm.name &&
              this.categoryForm.name.trim() !== '';
+    },
+
+    // 卡片全选
+    allCardsSelected() {
+      return this.cards.length > 0 && this.selectedCardIds.length === this.cards.length
+    },
+
+    // 视频全选
+    allVideosSelected() {
+      return this.videos.length > 0 && this.selectedVideoIds.length === this.videos.length
+    },
+
+    // 分类全选
+    allCategoriesSelected() {
+      return this.categories.length > 0 && this.selectedCategoryIds.length === this.categories.length
+          && this.categories.every(categories => this.selectedCategoryIds.includes(categories.id))
     }
   },
   mounted() {
@@ -1439,6 +1623,10 @@ export default {
             total: data.total,
             pages: data.pages
           };
+          // 清空选中项（过滤掉不存在的ID）
+          this.selectedVideoIds = this.selectedVideoIds.filter(id => 
+            this.videos.some(v => v.id === id)
+          );
         }
       } catch (error) {
         console.error('加载科普视频失败:', error);
@@ -1526,6 +1714,19 @@ export default {
       }, 150);
     },
 
+    handleCardPageSizeChange(event) {
+      const newSize = Number(event.target.value);
+      if (!newSize || newSize === this.cardFilters.size) return;
+
+      this.isLoadingCards = true;
+      this.cardFilters.size = newSize;
+      this.cardFilters.page = 1;
+
+      setTimeout(() => {
+        this.loadCards();
+      }, 150);
+    },
+
     getCardPageNumbers() {
       return this.getPageNumbers(this.cardPagination);
     },
@@ -1541,6 +1742,19 @@ export default {
       this.videoFilters.page = page;
 
       // 短暂延迟让用户看到过渡效果
+      setTimeout(() => {
+        this.loadVideos();
+      }, 150);
+    },
+
+    handleVideoPageSizeChange(event) {
+      const newSize = Number(event.target.value);
+      if (!newSize || newSize === this.videoFilters.size) return;
+
+      this.isLoadingVideos = true;
+      this.videoFilters.size = newSize;
+      this.videoFilters.page = 1;
+
       setTimeout(() => {
         this.loadVideos();
       }, 150);
@@ -1773,22 +1987,252 @@ export default {
       }
     },
 
-    async deleteCard(cardId) {
-      if (!confirm('确定要删除这个科普卡片吗？')) {
-        return;
+    // 打开删除弹窗（单个删除）
+    openDeleteModal(type, id, name) {
+      this.deleteModalType = type;
+      this.deleteTargetId = id;
+      this.deleteTargetIds = [];
+      
+      const typeMap = {
+        'card': { title: '删除科普卡片', content: `确定要删除科普卡片"${name}"吗？` },
+        'video': { title: '删除科普视频', content: `确定要删除科普视频"${name}"吗？` },
+        'category': { title: '删除分类', content: `确定要删除分类"${name}"吗？` }
+      };
+      
+      const config = typeMap[type] || { title: '删除', content: '确定要删除吗？' };
+      this.deleteModalTitle = config.title;
+      this.deleteModalContent = config.content;
+      this.showDeleteModal = true;
+      
+      // 防止背景滚动
+      document.body.style.overflow = 'hidden';
+      // 将弹窗移动到body顶层
+      this.$nextTick(() => {
+        const modal = document.querySelector('.modal-overlay');
+        if (modal && modal.parentNode !== document.body) {
+          document.body.appendChild(modal);
+        }
+      });
+    },
+
+    // 打开批量删除弹窗
+    openBatchDeleteModal(type) {
+      this.deleteModalType = type;
+      this.deleteTargetId = null;
+      
+      let selectedIds = [];
+      let items = [];
+      let title = '';
+      let content = '';
+      
+      if (type === 'batch-card') {
+        selectedIds = this.selectedCardIds;
+        items = this.cards.filter(c => selectedIds.includes(c.knowledgeCard.id));
+        title = '批量删除科普卡片';
+        content = `确定要删除选中的 ${selectedIds.length} 条科普卡片吗？`;
+      } else if (type === 'batch-video') {
+        selectedIds = this.selectedVideoIds;
+        items = this.videos.filter(v => selectedIds.includes(v.id));
+        title = '批量删除科普视频';
+        content = `确定要删除选中的 ${selectedIds.length} 条科普视频吗？`;
+      } else if (type === 'batch-category') {
+        selectedIds = this.selectedCategoryIds;
+        items = this.categories.filter(c => selectedIds.includes(c.id));
+        title = '批量删除分类';
+        content = `确定要删除选中的 ${selectedIds.length} 个分类吗？`;
       }
+      
+      this.deleteTargetIds = selectedIds;
+      this.deleteModalTitle = title;
+      this.deleteModalContent = content;
+      this.showDeleteModal = true;
+      
+      // 防止背景滚动
+      document.body.style.overflow = 'hidden';
+      // 将弹窗移动到body顶层
+      this.$nextTick(() => {
+        const modal = document.querySelector('.modal-overlay');
+        if (modal && modal.parentNode !== document.body) {
+          document.body.appendChild(modal);
+        }
+      });
+    },
+
+    // 关闭删除弹窗
+    closeDeleteModal() {
+      this.showDeleteModal = false;
+      this.deleteModalType = '';
+      this.deleteTargetId = null;
+      this.deleteTargetIds = [];
+      this.deleteModalTitle = '';
+      this.deleteModalContent = '';
+      document.body.style.overflow = '';
+    },
+
+    // 获取选中项用于显示
+    getSelectedItemsForDisplay() {
+      if (this.deleteModalType === 'batch-card') {
+        return this.cards
+          .filter(c => this.deleteTargetIds.includes(c.knowledgeCard.id))
+          .map(c => `ID: ${c.knowledgeCard.id} | ${c.knowledgeCard.title}`);
+      } else if (this.deleteModalType === 'batch-video') {
+        return this.videos
+          .filter(v => this.deleteTargetIds.includes(v.id))
+          .map(v => `ID: ${v.id} | ${v.title}`);
+      } else if (this.deleteModalType === 'batch-category') {
+        return this.categories
+          .filter(c => this.deleteTargetIds.includes(c.id))
+          .map(c => `ID: ${c.id} | ${c.name}`);
+      }
+      return [];
+    },
+
+    // 确认删除
+    async confirmDelete() {
+      if (this.isDeleting) return;
+      
+      this.isDeleting = true;
+      
       try {
-        const response = await adminHealthScienceAPI.deleteHealthScienceCard(cardId);
-        if (response.success) {
-          alert('删除成功');
-          this.loadCards();
+        if (this.deleteModalType.startsWith('batch-')) {
+          // 批量删除
+          await this.handleBatchDelete();
+        } else {
+          // 单个删除
+          await this.handleSingleDelete();
+        }
+      } finally {
+        this.isDeleting = false;
+      }
+    },
+
+    // 处理单个删除
+    async handleSingleDelete() {
+      try {
+        let response;
+        if (this.deleteModalType === 'card') {
+          response = await adminHealthScienceAPI.deleteHealthScienceCard(this.deleteTargetId);
+        } else if (this.deleteModalType === 'video') {
+          response = await adminHealthScienceAPI.deleteHealthScienceVideo(this.deleteTargetId);
+        } else if (this.deleteModalType === 'category') {
+          const category = this.categories.find(c => c.id === this.deleteTargetId);
+          const hasContent = category && ((category.cardCount || 0) > 0 || (category.videoCount || 0) > 0);
+          response = await adminCategoriesAPI.deleteCategory(this.deleteTargetId, hasContent);
+        }
+        
+        if (response && response.success) {
+          this.$message?.success('删除成功') || alert('删除成功');
+          this.closeDeleteModal();
+          
+          // 刷新数据
+          if (this.deleteModalType === 'card') {
+            this.loadCards();
+          } else if (this.deleteModalType === 'video') {
+            this.loadVideos();
+          } else if (this.deleteModalType === 'category') {
+            this.loadCategoriesWithStats(this.categoryPagination.current, this.categoryPagination.size);
+          }
           this.loadStatistics();
         } else {
-          alert(response.message || '删除失败');
+          this.$message?.error(response?.message || '删除失败') || alert(response?.message || '删除失败');
         }
       } catch (error) {
-        console.error('删除卡片失败:', error);
-        alert('删除失败，请重试');
+        console.error('删除失败:', error);
+        this.$message?.error('删除失败，请重试') || alert('删除失败，请重试');
+      }
+    },
+
+    // 处理批量删除
+    async handleBatchDelete() {
+      try {
+        const deletePromises = [];
+        
+        if (this.deleteModalType === 'batch-card') {
+          for (const cardId of this.deleteTargetIds) {
+            deletePromises.push(adminHealthScienceAPI.deleteHealthScienceCard(cardId));
+          }
+        } else if (this.deleteModalType === 'batch-video') {
+          for (const videoId of this.deleteTargetIds) {
+            deletePromises.push(adminHealthScienceAPI.deleteHealthScienceVideo(videoId));
+          }
+        } else if (this.deleteModalType === 'batch-category') {
+          for (const categoryId of this.deleteTargetIds) {
+            const category = this.categories.find(c => c.id === categoryId);
+            const hasContent = category && ((category.cardCount || 0) > 0 || (category.videoCount || 0) > 0);
+            deletePromises.push(adminCategoriesAPI.deleteCategory(categoryId, hasContent));
+          }
+        }
+        
+        const results = await Promise.allSettled(deletePromises);
+        const successCount = results.filter(r => r.status === 'fulfilled' && r.value?.success).length;
+        const failCount = results.length - successCount;
+        
+        if (successCount > 0) {
+          this.$message?.success(`成功删除 ${successCount} 项${failCount > 0 ? `，${failCount} 项删除失败` : ''}`) || 
+            alert(`成功删除 ${successCount} 项${failCount > 0 ? `，${failCount} 项删除失败` : ''}`);
+          
+          // 清空选中
+          if (this.deleteModalType === 'batch-card') {
+            this.selectedCardIds = [];
+          } else if (this.deleteModalType === 'batch-video') {
+            this.selectedVideoIds = [];
+          } else if (this.deleteModalType === 'batch-category') {
+            this.selectedCategoryIds = [];
+          }
+          
+          this.closeDeleteModal();
+          
+          // 刷新数据
+          if (this.deleteModalType === 'batch-card') {
+            this.loadCards();
+          } else if (this.deleteModalType === 'batch-video') {
+            this.loadVideos();
+          } else if (this.deleteModalType === 'batch-category') {
+            this.loadCategoriesWithStats(this.categoryPagination.current, this.categoryPagination.size);
+          }
+          this.loadStatistics();
+        } else {
+          this.$message?.error('批量删除失败，请重试') || alert('批量删除失败，请重试');
+        }
+      } catch (error) {
+        console.error('批量删除失败:', error);
+        this.$message?.error('批量删除失败，请重试') || alert('批量删除失败，请重试');
+      }
+    },
+
+
+    // 全选/取消全选卡片
+    toggleSelectAllCards() {
+      if (this.allCardsSelected) {
+        this.selectedCardIds = [];
+      } else {
+        this.selectedCardIds = this.cards.map(c => c.knowledgeCard.id);
+      }
+    },
+
+    // 全选/取消全选视频
+    toggleSelectAllVideos() {
+      if (this.allVideosSelected) {
+        this.selectedVideoIds = [];
+      } else {
+        this.selectedVideoIds = this.videos.map(v => v.id);
+      }
+    },
+
+    // 全选/取消全选分类
+    toggleSelectAllCategories() {
+      if (this.allCategoriesSelected) {
+        this.selectedCategoryIds = [];
+      } else {
+        this.selectedCategoryIds = this.categories.map(c => c.id);
+      }
+    },
+
+    async deleteCard(cardId) {
+      // 已改为使用统一弹窗，保留此方法以兼容
+      const card = this.cards.find(c => c.knowledgeCard.id === cardId);
+      if (card) {
+        this.openDeleteModal('card', cardId, card.knowledgeCard.title);
       }
     },
 
@@ -1970,21 +2414,10 @@ export default {
     },
 
     async deleteVideo(videoId) {
-      if (!confirm('确定要删除这个科普视频吗？')) {
-        return;
-      }
-      try {
-        const response = await adminHealthScienceAPI.deleteHealthScienceVideo(videoId);
-        if (response.success) {
-          alert('删除成功');
-          this.loadVideos();
-          this.loadStatistics();
-        } else {
-          alert(response.message || '删除失败');
-        }
-      } catch (error) {
-        console.error('删除视频失败:', error);
-        alert('删除失败，请重试');
+      // 已改为使用统一弹窗，保留此方法以兼容
+      const video = this.videos.find(v => v.id === videoId);
+      if (video) {
+        this.openDeleteModal('video', videoId, video.title);
       }
     },
 
@@ -2211,6 +2644,18 @@ export default {
       return this.getPageNumbers(this.categoryPagination);
     },
 
+    handleCategoryPageSizeChange(event) {
+      const newSize = Number(event.target.value);
+      if (!newSize || newSize === this.categoryPagination.size) return;
+
+      this.isLoadingCategories = true;
+      this.categoryPagination.size = newSize;
+
+      setTimeout(() => {
+        this.loadCategoriesWithStats(1, this.categoryPagination.size);
+      }, 150);
+    },
+
     showEditCategoryModal(category) {
       this.isEditingCategory = true;
       this.editingCategoryId = category.id;
@@ -2280,32 +2725,30 @@ export default {
     },
 
     async deleteCategory(categoryId) {
+      // 已改为使用统一弹窗，保留此方法以兼容
       const category = this.categories.find(c => c.id === categoryId);
-      if (!category) return;
-
-      const hasContent = (category.cardCount || 0) > 0 || (category.videoCount || 0) > 0;
-      let confirmMessage = `确定要删除分类"${category.name}"吗？`;
-      
-      if (hasContent) {
-        confirmMessage += `\n\n该分类下还有 ${category.cardCount || 0} 个卡片和 ${category.videoCount || 0} 个视频。\n删除后这些内容将无法恢复！`;
-      }
-
-      if (!confirm(confirmMessage)) {
-        return;
-      }
-
-      try {
-        const response = await adminCategoriesAPI.deleteCategory(categoryId, hasContent);
-        if (response.success) {
-          this.$message?.success('分类删除成功') || alert('分类删除成功');
-          this.loadCategoriesWithStats(this.categoryPagination.current, this.categoryPagination.size);
-          this.loadStatistics();
-        } else {
-          this.$message?.error(response.message || '删除失败') || alert(response.message || '删除失败');
+      if (category) {
+        const hasContent = (category.cardCount || 0) > 0 || (category.videoCount || 0) > 0;
+        let content = `确定要删除分类"${category.name}"吗？`;
+        if (hasContent) {
+          content += `\n\n该分类下还有 ${category.cardCount || 0} 个卡片和 ${category.videoCount || 0} 个视频。\n删除后这些内容将无法恢复！`;
         }
-      } catch (error) {
-        console.error('删除分类失败:', error);
-        this.$message?.error('删除失败，请重试') || alert('删除失败，请重试');
+        this.deleteModalType = 'category';
+        this.deleteTargetId = categoryId;
+        this.deleteTargetIds = [];
+        this.deleteModalTitle = '删除分类';
+        this.deleteModalContent = content;
+        this.showDeleteModal = true;
+        
+        // 防止背景滚动
+        document.body.style.overflow = 'hidden';
+        // 将弹窗移动到body顶层
+        this.$nextTick(() => {
+          const modal = document.querySelector('.modal-overlay');
+          if (modal && modal.parentNode !== document.body) {
+            document.body.appendChild(modal);
+          }
+        });
       }
     }
   }
@@ -2638,6 +3081,47 @@ export default {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+}
+
+.batch-delete-btn-inline {
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.batch-delete-btn-inline:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.batch-delete-btn-inline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.select-all-checkbox,
+.row-checkbox {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #16a34a;
 }
 
 .section-title i {
@@ -3087,6 +3571,32 @@ export default {
   gap: 4px;
 }
 
+.page-size-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.page-size-select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.page-size-select:hover {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
 .page-number {
   width: 36px;
   height: 36px;
@@ -3295,6 +3805,249 @@ export default {
   border: 1px solid #e5e7eb;
 }
 
+.delete-modal {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 520px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+  animation: modal-appear 0.3s ease;
+  position: relative !important;
+  z-index: 1000000 !important;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.delete-modal {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 520px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+  animation: modal-appear 0.3s ease;
+  position: relative !important;
+  z-index: 1000000 !important;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-header {
+  padding: 24px 28px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  position: relative;
+}
+
+.modal-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
+  border-radius: 20px 20px 0 0;
+}
+
+.modal-header.danger {
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f7 100%);
+  border-bottom: 1px solid #fca5a5;
+}
+
+.modal-header.danger::before {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
+}
+
+.modal-header.danger h3 {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.delete-warning {
+  padding: 0;
+}
+
+.warning-text {
+  font-size: 16px;
+  color: #1f2937;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.warning-text i {
+  color: #ef4444;
+  font-size: 20px;
+}
+
+.warning-text strong {
+  color: #ef4444;
+  font-size: 18px;
+}
+
+.warning-detail {
+  color: #dc2626;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-radius: 8px;
+  border-left: 4px solid #ef4444;
+}
+
+.selected-records-list {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.list-title {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.selected-records-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.selected-records-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.selected-records-list li:last-child {
+  border-bottom: none;
+}
+
+.record-info {
+  display: block;
+}
+
+.modal-footer {
+  padding: 16px 24px 24px 24px;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn {
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 100px;
+  justify-content: center;
+}
+
+.btn.btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border-color: #ef4444;
+}
+
+.btn.btn-danger:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
+}
+
+.btn.btn-secondary {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  color: #374151;
+  border-color: #d1d5db;
+}
+
+.btn.btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.close-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: #f3f4f6;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  color: #6b7280;
+}
+
+.close-btn:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
 .view-modal {
   width: 600px;
 }
@@ -3305,40 +4058,68 @@ export default {
 }
 
 .modal-header {
-  padding: 16px 20px;
+  padding: 24px 28px;
   border-bottom: 1px solid #e5e7eb;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  position: relative;
+}
+
+.modal-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
+  border-radius: 20px 20px 0 0;
+}
+
+.modal-header.danger {
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f7 100%);
+  border-bottom: 1px solid #fca5a5;
+}
+
+.modal-header.danger::before {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
+}
+
+.modal-header.danger h3 {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #374151;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .close-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: none;
-  background: #e5e7eb;
-  border-radius: 6px;
+  background: #f3f4f6;
+  border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #6b7280;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .close-btn:hover {
-  background: #f3f4f6;
+  background: #e5e7eb;
   color: #374151;
 }
 
@@ -3349,17 +4130,94 @@ export default {
   flex: 1;
 }
 
-.modal-footer {
-  padding: 16px 20px;
-  border-top: 1px solid #e5e7eb;
+.modal-content {
+  padding: 24px 28px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.delete-warning {
+  padding: 0;
+}
+
+.warning-text {
+  font-size: 16px;
+  color: #1f2937;
+  margin-bottom: 16px;
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+}
+
+.warning-text i {
+  color: #ef4444;
+  font-size: 20px;
+}
+
+.warning-text strong {
+  color: #ef4444;
+  font-size: 18px;
+}
+
+.warning-detail {
+  color: #dc2626;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-radius: 8px;
+  border-left: 4px solid #ef4444;
+}
+
+.selected-records-list {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.list-title {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.selected-records-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.selected-records-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.selected-records-list li:last-child {
+  border-bottom: none;
+}
+
+.record-info {
+  display: block;
+}
+
+.modal-footer {
+  padding: 16px 24px 24px 24px;
+  display: flex;
+  gap: 16px;
   justify-content: flex-end;
-  background: #f9fafb;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-top: 1px solid #e2e8f0;
 }
 
 .btn {
-  padding: 8px 16px;
+  padding: 12px 20px;
   border: none;
   border-radius: 6px;
   font-size: 14px;

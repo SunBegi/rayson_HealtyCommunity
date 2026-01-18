@@ -9,8 +9,12 @@
             系统设置
           </h1>
           <p class="page-subtitle">System Settings</p>
+          <div class="development-notice">
+            <i class="fas fa-info-circle"></i>
+            <span>功能正在开发中，部分功能暂未实现。</span>
+          </div>
         </div>
-        <div class="header-actions">
+        <div class="header-actions sticky-actions">
           <button class="save-all-btn" @click="saveAllSettings" :disabled="!hasChanges">
             <i class="fas fa-save"></i>
             保存所有设置
@@ -33,7 +37,7 @@
         <div class="card-body">
           <div class="setting-item">
             <div class="setting-label">
-              <label>系统名称</label>
+              <label>系统名称（中文）</label>
               <span class="setting-desc">显示在页面标题和登录页面的系统名称</span>
             </div>
             <div class="setting-control">
@@ -43,21 +47,63 @@
           
           <div class="setting-item">
             <div class="setting-label">
-              <label>系统描述</label>
-              <span class="setting-desc">系统的简短描述信息</span>
+              <label>系统名称（英文）</label>
+              <span class="setting-desc">系统英文名称，显示在Header中</span>
             </div>
             <div class="setting-control">
-              <textarea v-model="settings.basic.systemDesc" class="form-control" rows="3" placeholder="一个专注于健康管理的社区平台"></textarea>
+              <input v-model="settings.basic.systemNameEn" type="text" class="form-control" placeholder="Smart Health Community">
+            </div>
+          </div>
+          
+          <div class="setting-item" v-if="isSuperAdmin">
+            <div class="setting-label">
+              <label>权限码设置</label>
+              <span class="setting-desc">系统权限码，用于验证敏感操作（仅超级管理员可见）</span>
+            </div>
+            <div class="setting-control">
+              <input v-model="settings.basic.permissionCode" type="password" class="form-control" placeholder="0420">
             </div>
           </div>
           
           <div class="setting-item">
             <div class="setting-label">
-              <label>系统Logo URL</label>
-              <span class="setting-desc">系统Logo图片地址</span>
+              <label>系统Logo</label>
+              <span class="setting-desc">上传系统Logo图片，将替换当前使用的Logo</span>
             </div>
             <div class="setting-control">
-              <input v-model="settings.basic.logoUrl" type="url" class="form-control" placeholder="https://example.com/logo.png">
+              <div class="logo-upload-container">
+                <div v-if="settings.basic.logoUrl || logoPreview" class="logo-preview">
+                  <img :src="logoPreview || settings.basic.logoUrl" alt="系统Logo" @error="handleLogoError">
+                  <button type="button" class="remove-logo-btn" @click="removeLogo" v-if="settings.basic.logoUrl || logoPreview">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+                <div v-else class="logo-placeholder">
+                  <img :src="defaultLogo" alt="默认Logo" @error="handleLogoError">
+                 
+                </div>
+                <div class="upload-actions">
+                  <label for="logo-upload" class="upload-btn">
+                    <i class="fas fa-upload"></i>
+                    {{ settings.basic.logoUrl || logoPreview ? '更换Logo' : '上传Logo' }}
+                  </label>
+                  <input 
+                    id="logo-upload" 
+                    type="file" 
+                    accept="image/*" 
+                    @change="handleLogoSelect" 
+                    style="display: none"
+                  >
+                  <button type="button" class="reset-logo-btn" @click="resetLogo" v-if="settings.basic.logoUrl || logoPreview">
+                    <i class="fas fa-undo"></i>
+                    恢复默认
+                  </button>
+                </div>
+                <div v-if="logoUploading" class="upload-progress">
+                  <i class="fas fa-spinner fa-spin"></i>
+                  正在上传...
+                </div>
+              </div>
             </div>
           </div>
           
@@ -132,6 +178,35 @@
                 </label>
                 <span class="switch-text">{{ settings.security.forceHttps ? '已开启' : '已关闭' }}</span>
               </div>
+            </div>
+          </div>
+          
+          <div class="setting-item">
+            <div class="setting-label">
+              <label>真实短信验证码登录</label>
+              <span class="setting-desc">开启后使用真实短信发送验证码，关闭后使用系统生成验证码（前端显示1分钟）</span>
+            </div>
+            <div class="setting-control">
+              <div class="switch-container">
+                <input type="checkbox" v-model="settings.security.realSmsEnabled" class="switch-input" id="real-sms">
+                <label for="real-sms" class="switch-label">
+                  <span class="switch-slider"></span>
+                </label>
+                <span class="switch-text">{{ settings.security.realSmsEnabled ? '已开启' : '已关闭' }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="setting-item">
+            <div class="setting-label">
+              <label>IP地址获取规则说明</label>
+              <span class="setting-desc">系统如何获取和显示用户的IP地址信息</span>
+            </div>
+            <div class="setting-control">
+              <button class="info-btn" @click="showIpAddressInfo">
+                <i class="fas fa-info-circle"></i>
+                查看IP地址获取规则
+              </button>
             </div>
           </div>
         </div>
@@ -390,21 +465,150 @@
         </div>
       </div>
     </div>
+
+    <!-- IP地址获取规则说明弹窗 -->
+    <div v-if="showIpAddressModal" class="modal-overlay" @click="closeIpAddressModal">
+      <div class="modal-content ip-address-modal" @click.stop>
+        <div class="modal-header">
+          <h3>
+            <i class="fas fa-info-circle"></i>
+            IP地址获取规则说明
+          </h3>
+          <button class="close-btn" @click="closeIpAddressModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="ip-address-info-content">
+            <div class="info-section">
+              <h4><i class="fas fa-clock"></i> 获取时机</h4>
+              <p>用户登录时自动获取IP地址</p>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-globe"></i> 获取方式</h4>
+              <p>通过多个IP定位API自动获取城市名称（如：广州、珠海、南宁、上海等）</p>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-sort-amount-down"></i> API优先级</h4>
+              <ol class="priority-list">
+                <li><strong>ip-api.com</strong> - 中文城市（首选）</li>
+                <li><strong>ipapi.co</strong> - 自动转换为中文（备用）</li>
+                <li><strong>location.js</strong> - 备用方案</li>
+              </ol>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-database"></i> 缓存机制</h4>
+              <p>IP地址会在sessionStorage中缓存24小时，避免重复请求，提升用户体验</p>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-map-marker-alt"></i> 显示位置</h4>
+              <p>个人中心和作者资料页面会显示用户的IP属地信息</p>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-question-circle"></i> 默认值</h4>
+              <p>如果无法获取IP地址或定位失败，则显示"未知"</p>
+            </div>
+            
+            <div class="info-section">
+              <h4><i class="fas fa-sync-alt"></i> 更新规则</h4>
+              <p>每次用户登录都会重新获取并更新IP地址，确保信息的准确性</p>
+            </div>
+            
+            <div class="info-note">
+              <i class="fas fa-lightbulb"></i>
+              <div class="note-content">
+                <strong>重要提示：</strong>
+                <p>系统获取的是城市名称（如"广州"、"珠海"），而不是IP地址本身。如果检测到旧的IP地址格式缓存，系统会自动清除并重新获取城市名称。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="closeIpAddressModal">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 权限验证弹窗 -->
+    <Teleport to="body">
+      <div v-if="showPermissionDialog" class="permission-dialog-overlay" @click.self="showPermissionDialog = false">
+        <div class="permission-dialog">
+          <div class="dialog-header">
+            <h3><i class="fas fa-lock"></i> 权限验证</h3>
+            <button class="close-btn" @click="showPermissionDialog = false">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="dialog-content">
+            <p class="dialog-description">保存系统配置需要输入权限码</p>
+            <input
+              v-model="permissionCode"
+              type="password"
+              placeholder="请输入权限码"
+              class="permission-input"
+              @keyup.enter="verifyPermission"
+              autofocus
+            />
+            <p v-if="permissionError" class="error-message">{{ permissionError }}</p>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn btn-secondary" @click="showPermissionDialog = false">取消</button>
+            <button class="btn btn-primary" @click="verifyPermission">确认</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script>
 
 import adminAxios from "@/utils/adminAxios.js";
+import logoImg from '@/assets/picture/logo/logo.png';
+import { ElMessage } from 'element-plus';
+
+// 创建高优先级的 ElMessage 包装函数，确保 z-index 最高
+// 使用最大 z-index 值 2147483647，确保在所有弹窗之上
+const showMessage = {
+  success: (message) => ElMessage.success({ message, zIndex: 2147483647 }),
+  error: (message) => ElMessage.error({ message, zIndex: 2147483647 }),
+  warning: (message) => ElMessage.warning({ message, zIndex: 2147483647 }),
+  info: (message) => ElMessage.info({ message, zIndex: 2147483647 })
+};
+
 export default {
   name: 'SystemSettings',
   data() {
     return {
+      // 默认Logo
+      defaultLogo: logoImg,
+      
+      // Logo相关
+      logoPreview: null,
+      selectedLogoFile: null,
+      logoUploading: false,
+      
+      // IP地址说明弹窗
+      showIpAddressModal: false,
+      
+      // 权限相关
+      hasPermission: false,
+      showPermissionDialog: false,
+      permissionCode: '',
+      permissionError: '',
+      DEFAULT_PERMISSION_CODE: '0420',
+      
       // 设置数据
       settings: {
         basic: {
           systemName: '智慧健康社区',
-          systemDesc: '一个专注于健康管理的社区平台',
+          systemNameEn: 'Smart Health Community',
+          permissionCode: '0420',
           logoUrl: '',
           maintenanceMode: false
         },
@@ -412,7 +616,8 @@ export default {
           minPasswordLength: 8,
           maxLoginAttempts: 5,
           lockoutDuration: 30,
-          forceHttps: false
+          forceHttps: false,
+          realSmsEnabled: true // 默认启用真实短信
         },
         content: {
           articleReview: false,
@@ -447,6 +652,20 @@ export default {
     // 是否有未保存的更改
     hasChanges() {
       return JSON.stringify(this.settings) !== JSON.stringify(this.originalSettings)
+    },
+    
+    // 是否为超级管理员（管理员ID为1的就是超级管理员）
+    isSuperAdmin() {
+      const adminInfo = sessionStorage.getItem('adminInfo')
+      if (adminInfo) {
+        try {
+          const info = JSON.parse(adminInfo)
+          return info.id === 1
+        } catch (e) {
+          return false
+        }
+      }
+      return false
     }
   },
   
@@ -458,50 +677,280 @@ export default {
     // 加载设置
     async loadSettings() {
       try {
-        // 这里应该从后端加载设置
-        // const response = await adminAxios.get('/api/admin/settings')
-        // if (response.data && response.data.success) {
-        //   this.settings = response.data.data
-        // }
+        // 加载系统配置
+        await this.loadSystemConfigs()
 
         // 保存原始设置
         this.originalSettings = JSON.parse(JSON.stringify(this.settings))
       } catch (error) {
         console.error('加载设置失败:', error)
-        this.$message?.error('加载设置失败') || alert('加载设置失败')
+        showMessage.error('加载设置失败') || alert('加载设置失败')
       }
+    },
+
+    // 加载系统配置
+    async loadSystemConfigs() {
+      try {
+        const response = await adminAxios.get('/api/admin/system-config/all')
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const configs = response.data || {}
+          
+          // 加载系统名称
+          if (configs['system.name'] !== undefined) {
+            this.settings.basic.systemName = configs['system.name']
+          }
+          
+          // 加载系统英文名称
+          if (configs['system.name.en'] !== undefined) {
+            this.settings.basic.systemNameEn = configs['system.name.en']
+          }
+          
+          // 加载权限码（仅超级管理员）
+          if (this.isSuperAdmin && configs['system.permission.code'] !== undefined) {
+            this.settings.basic.permissionCode = configs['system.permission.code']
+          }
+          
+          // 加载系统Logo
+          if (configs['system.logo'] !== undefined && configs['system.logo']) {
+            this.settings.basic.logoUrl = configs['system.logo']
+          }
+          
+          // 加载维护模式
+          if (configs['system.maintenance'] !== undefined) {
+            this.settings.basic.maintenanceMode = configs['system.maintenance'] === 'true' || configs['system.maintenance'] === '1'
+          }
+          
+          // 加载真实短信验证码登录配置
+          if (configs['sms.real.enabled'] !== undefined) {
+            this.settings.security.realSmsEnabled = configs['sms.real.enabled'] === 'true' || configs['sms.real.enabled'] === '1'
+          }
+        }
+      } catch (error) {
+        console.error('加载系统配置失败:', error)
+        // 如果配置不存在，使用默认值
+      }
+    },
+
+    // 处理Logo选择
+    handleLogoSelect(event) {
+      const file = event.target.files?.[0]
+      if (!file) return
+      
+      // 验证文件类型
+      if (!file.type.startsWith('image/')) {
+        showMessage.error('请选择图片文件') || alert('请选择图片文件')
+        return
+      }
+      
+      // 验证文件大小（5MB）
+      if (file.size > 5 * 1024 * 1024) {
+        showMessage.error('图片大小不能超过5MB') || alert('图片大小不能超过5MB')
+        return
+      }
+      
+      this.selectedLogoFile = file
+      
+      // 预览
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        this.logoPreview = e.target.result
+      }
+      reader.readAsDataURL(file)
+    },
+    
+    // 上传Logo
+    async uploadLogo() {
+      if (!this.selectedLogoFile) {
+        return Promise.resolve(null)
+      }
+      
+      try {
+        this.logoUploading = true
+        const formData = new FormData()
+        formData.append('file', this.selectedLogoFile)
+        formData.append('type', 'image') // 上传接口需要type参数
+        
+        const response = await adminAxios.post('/api/admin/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+        
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          // 处理不同的响应格式
+          const logoUrl = response.url || response.data?.url || (response.data && typeof response.data === 'string' ? response.data : '') || ''
+          if (logoUrl && typeof logoUrl === 'string') {
+            this.settings.basic.logoUrl = logoUrl
+            this.logoPreview = null
+            this.selectedLogoFile = null
+            return logoUrl
+          } else {
+            throw new Error('上传响应格式错误：未找到文件URL')
+          }
+        } else {
+          throw new Error(response?.message || '上传失败')
+        }
+      } catch (error) {
+        console.error('上传Logo失败:', error)
+        showMessage.error('上传Logo失败：' + (error.response?.data?.message || error.message)) || alert('上传Logo失败')
+        throw error
+      } finally {
+        this.logoUploading = false
+      }
+    },
+    
+    // 移除Logo
+    removeLogo() {
+      this.settings.basic.logoUrl = ''
+      this.logoPreview = null
+      this.selectedLogoFile = null
+    },
+    
+    // 恢复默认Logo
+    resetLogo() {
+      this.settings.basic.logoUrl = ''
+      this.logoPreview = null
+      this.selectedLogoFile = null
+    },
+    
+    // Logo加载错误处理
+    handleLogoError(event) {
+      event.target.src = this.defaultLogo
+    },
+    
+    // 显示IP地址说明弹窗
+    showIpAddressInfo() {
+      this.showIpAddressModal = true
+      document.body.style.overflow = 'hidden'
+      
+      // 将弹窗移动到body顶层
+      this.$nextTick(() => {
+        const modal = document.querySelector('.ip-address-modal')?.closest('.modal-overlay')
+        if (modal && modal.parentNode !== document.body) {
+          document.body.appendChild(modal)
+        }
+      })
+    },
+    
+    // 关闭IP地址说明弹窗
+    closeIpAddressModal() {
+      this.showIpAddressModal = false
+      document.body.style.overflow = ''
+    },
+    
+    // 请求权限
+    requestPermission() {
+      this.permissionCode = ''
+      this.permissionError = ''
+      this.showPermissionDialog = true
+    },
+    
+    // 验证权限
+    verifyPermission() {
+      // 从配置中获取权限码，如果没有则使用默认值
+      const currentPermissionCode = this.settings.basic.permissionCode || this.DEFAULT_PERMISSION_CODE
+      
+      if (this.permissionCode === currentPermissionCode) {
+        this.hasPermission = true
+        this.showPermissionDialog = false
+        showMessage.success('权限验证成功') || alert('权限验证成功')
+      } else {
+        this.permissionError = '权限码错误，请重新输入'
+        this.permissionCode = ''
+      }
+    },
+    
+    // 检查是否需要权限验证
+    checkPermission() {
+      // 超级管理员不需要验证
+      if (this.isSuperAdmin) {
+        return true
+      }
+      
+      // 如果已经有权限，直接返回
+      if (this.hasPermission) {
+        return true
+      }
+      
+      // 需要验证权限
+      this.requestPermission()
+      return false
     },
 
     // 保存所有设置
     async saveAllSettings() {
+      // 检查权限（超级管理员除外）
+      if (!this.isSuperAdmin && !this.checkPermission()) {
+        return
+      }
+      
       try {
-        // const response = await adminAxios.post('/api/admin/settings', this.settings)
-        // if (response.data && response.data.success) {
-        //   this.$message?.success('设置保存成功') || alert('设置保存成功')
-        //   this.originalSettings = JSON.parse(JSON.stringify(this.settings))
-        // }
+        // 如果有选中的Logo文件，先上传
+        if (this.selectedLogoFile) {
+          await this.uploadLogo()
+        }
+        
+        // 保存系统名称
+        await adminAxios.put('/api/admin/system-config/system.name', {
+          configValue: this.settings.basic.systemName || '智慧健康社区',
+          description: '系统名称（中文），显示在页面标题和登录页面'
+        })
+        
+        // 保存系统英文名称
+        await adminAxios.put('/api/admin/system-config/system.name.en', {
+          configValue: this.settings.basic.systemNameEn || 'Smart Health Community',
+          description: '系统名称（英文），显示在Header中'
+        })
+        
+        // 保存权限码（仅超级管理员）
+        if (this.isSuperAdmin) {
+          await adminAxios.put('/api/admin/system-config/system.permission.code', {
+            configValue: this.settings.basic.permissionCode || this.DEFAULT_PERMISSION_CODE,
+            description: '系统权限码，用于验证敏感操作（仅超级管理员可见）'
+          })
+        }
+        
+        // 保存系统Logo
+        await adminAxios.put('/api/admin/system-config/system.logo', {
+          configValue: this.settings.basic.logoUrl || '',
+          description: '系统Logo图片路径，为空则使用默认Logo'
+        })
+        
+        // 保存维护模式
+        await adminAxios.put('/api/admin/system-config/system.maintenance', {
+          configValue: this.settings.basic.maintenanceMode ? 'true' : 'false',
+          description: '维护模式，开启后普通用户无法访问系统，只有管理员可以登录'
+        })
+        
+        // 保存真实短信验证码登录配置
+        await adminAxios.put('/api/admin/system-config/sms.real.enabled', {
+          configValue: this.settings.security.realSmsEnabled ? 'true' : 'false',
+          description: '是否启用真实短信验证码登录功能。开启后使用真实短信发送验证码，关闭后使用系统生成验证码（前端显示1分钟）'
+        })
 
-        // 临时模拟保存成功
-        this.$message?.success('设置保存成功') || alert('设置保存成功')
+        showMessage.success('设置保存成功') || alert('设置保存成功')
         this.originalSettings = JSON.parse(JSON.stringify(this.settings))
+        // 保存后清除权限状态（下次保存需要重新验证）
+        if (!this.isSuperAdmin) {
+          this.hasPermission = false
+        }
       } catch (error) {
         console.error('保存设置失败:', error)
-        this.$message?.error('保存设置失败：' + error.message) || alert('保存设置失败：' + error.message)
+        const errorMessage = error.response?.data?.message || error.message || '保存设置失败'
+        showMessage.error('保存设置失败：' + errorMessage) || alert('保存设置失败：' + errorMessage)
       }
     },
 
     // 系统健康检查
     async checkSystemHealth() {
       try {
-        this.$message?.info('正在进行系统健康检查...') || alert('正在进行系统健康检查...')
+        showMessage.info('正在进行系统健康检查...') || alert('正在进行系统健康检查...')
 
         // 模拟检查过程
         setTimeout(() => {
-          this.$message?.success('系统健康检查完成，所有服务运行正常') || alert('系统健康检查完成，所有服务运行正常')
+          showMessage.success('系统健康检查完成，所有服务运行正常') || alert('系统健康检查完成，所有服务运行正常')
         }, 2000)
       } catch (error) {
         console.error('系统健康检查失败:', error)
-        this.$message?.error('系统健康检查失败') || alert('系统健康检查失败')
+        showMessage.error('系统健康检查失败') || alert('系统健康检查失败')
       }
     },
 
@@ -511,22 +960,22 @@ export default {
       if (!confirmed) return
 
       try {
-        this.$message?.info('正在清理系统缓存...') || alert('正在清理系统缓存...')
+        showMessage.info('正在清理系统缓存...') || alert('正在清理系统缓存...')
 
         // 模拟清理过程
         setTimeout(() => {
-          this.$message?.success('系统缓存清理完成') || alert('系统缓存清理完成')
+          showMessage.success('系统缓存清理完成') || alert('系统缓存清理完成')
         }, 1500)
       } catch (error) {
         console.error('清理缓存失败:', error)
-        this.$message?.error('清理缓存失败') || alert('清理缓存失败')
+        showMessage.error('清理缓存失败') || alert('清理缓存失败')
       }
     },
 
     // 导出系统日志
     async exportSystemLogs() {
       try {
-        this.$message?.info('正在准备系统日志...') || alert('正在准备系统日志...')
+        showMessage.info('正在准备系统日志...') || alert('正在准备系统日志...')
 
         // 模拟导出过程
         setTimeout(() => {
@@ -536,11 +985,11 @@ export default {
           link.download = `system-logs-${new Date().toISOString().split('T')[0]}.txt`
           link.click()
 
-          this.$message?.success('系统日志导出完成') || alert('系统日志导出完成')
+          showMessage.success('系统日志导出完成') || alert('系统日志导出完成')
         }, 1000)
       } catch (error) {
         console.error('导出日志失败:', error)
-        this.$message?.error('导出日志失败') || alert('导出日志失败')
+        showMessage.error('导出日志失败') || alert('导出日志失败')
       }
     }
   }
@@ -591,6 +1040,26 @@ export default {
   font-style: italic;
 }
 
+.development-notice {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 2px solid #fbbf24;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #92400e;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.2);
+}
+
+.development-notice i {
+  font-size: 16px;
+  color: #f59e0b;
+}
+
 .save-all-btn {
   padding: 12px 24px;
   background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
@@ -615,6 +1084,7 @@ export default {
   cursor: not-allowed;
   transform: none;
 }
+
 
 /* 设置网格 */
 .settings-grid {
@@ -949,5 +1419,563 @@ export default {
     align-items: flex-start;
     gap: 8px;
   }
+}
+
+/* Logo上传相关样式 */
+.logo-upload-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.logo-preview, .logo-placeholder {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border: 2px dashed #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.logo-preview img, .logo-placeholder img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.remove-logo-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.9);
+  color: white;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: all 0.3s ease;
+}
+
+.remove-logo-btn:hover {
+  background: rgba(220, 38, 38, 1);
+  transform: scale(1.1);
+}
+
+.placeholder-text {
+  font-size: 12px;
+  color: #6b7280;
+  text-align: center;
+  padding: 8px;
+}
+
+.upload-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.upload-btn, .reset-logo-btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+}
+
+.upload-btn {
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  color: white;
+}
+
+.upload-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+}
+
+.reset-logo-btn {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+}
+
+.reset-logo-btn:hover {
+  background: #e5e7eb;
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #16a34a;
+  font-size: 14px;
+}
+
+.upload-progress i {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* IP地址说明按钮 */
+.info-btn {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.info-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+}
+
+.info-btn i {
+  font-size: 16px;
+}
+
+/* IP地址说明弹窗样式 - 参考SystemLogs.vue */
+.modal-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 9999999 !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: auto;
+  padding: 20px;
+  isolation: isolate;
+  contain: layout style paint;
+}
+
+.ip-address-modal {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 700px;
+  width: 90%;
+  max-height: 85vh;
+  overflow: hidden;
+  animation: modal-appear 0.3s ease;
+  position: relative !important;
+  z-index: 10000000 !important;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  contain: layout style paint;
+  transform: translateZ(0);
+}
+
+.modal-header {
+  padding: 28px 28px 0 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-bottom: 1px solid #e2e8f0;
+  position: relative;
+}
+
+.modal-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #6366f1 0%, #4f46e5 50%, #3b82f6 100%);
+  border-radius: 20px 20px 0 0;
+}
+
+.modal-header h3 {
+  font-size: 22px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #1f2937 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-header h3 i {
+  color: #3b82f6;
+  -webkit-text-fill-color: #3b82f6;
+}
+
+.close-btn {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.close-btn:hover {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: #ef4444;
+  color: white;
+  transform: scale(1.1) rotate(90deg);
+}
+
+.modal-body {
+  padding: 28px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 20px 28px 28px 28px;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-top: 1px solid #e2e8f0;
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* IP地址说明内容样式 */
+.ip-address-info-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.info-section {
+  padding: 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  transition: all 0.3s ease;
+}
+
+.info-section:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+  transform: translateY(-2px);
+}
+
+.info-section h4 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.info-section h4 i {
+  color: #3b82f6;
+  font-size: 20px;
+}
+
+.info-section p {
+  color: #374151;
+  line-height: 1.8;
+  font-size: 15px;
+  margin: 0;
+}
+
+.priority-list {
+  margin: 12px 0 0 0;
+  padding-left: 24px;
+  color: #374151;
+  line-height: 2;
+}
+
+.priority-list li {
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.priority-list li strong {
+  color: #1e40af;
+  font-weight: 700;
+}
+
+.info-note {
+  margin-top: 8px;
+  padding: 20px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-left: 4px solid #f59e0b;
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
+}
+
+.info-note i {
+  color: #f59e0b;
+  font-size: 24px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.note-content {
+  flex: 1;
+}
+
+.note-content strong {
+  display: block;
+  color: #92400e;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.note-content p {
+  color: #92400e;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0;
+}
+
+/* 按钮样式 */
+.btn {
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 100px;
+  justify-content: center;
+}
+
+.btn.btn-secondary {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  color: #374151;
+  border-color: #d1d5db;
+}
+
+.btn.btn-secondary:hover {
+  background: linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%);
+  transform: translateY(-2px) scale(1.02);
+}
+
+/* 全局样式确保弹窗在最顶层 */
+body .modal-overlay {
+  z-index: 9999999 !important;
+}
+
+body .ip-address-modal {
+  z-index: 10000000 !important;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .ip-address-modal {
+    width: 95%;
+    max-height: 90vh;
+  }
+
+  .modal-header {
+    padding: 20px 20px 0 20px;
+  }
+
+  .modal-body {
+    padding: 20px;
+  }
+
+  .modal-footer {
+    padding: 16px 20px 20px 20px;
+  }
+
+  .info-section {
+    padding: 16px;
+  }
+}
+
+/* 权限验证弹窗样式 */
+.permission-dialog-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 9999999 !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.permission-dialog {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 500px;
+  width: 90%;
+  overflow: hidden;
+  animation: modal-appear 0.3s ease;
+  position: relative !important;
+  z-index: 10000000 !important;
+}
+
+.permission-dialog .dialog-header {
+  padding: 28px 28px 0 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-bottom: 1px solid #e2e8f0;
+  position: relative;
+}
+
+.permission-dialog .dialog-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #6366f1 0%, #4f46e5 50%, #3b82f6 100%);
+  border-radius: 20px 20px 0 0;
+}
+
+.permission-dialog .dialog-header h3 {
+  font-size: 22px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #1f2937 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.permission-dialog .dialog-header h3 i {
+  color: #3b82f6;
+  -webkit-text-fill-color: #3b82f6;
+}
+
+.permission-dialog .close-btn {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.permission-dialog .close-btn:hover {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: #ef4444;
+  color: white;
+  transform: scale(1.1) rotate(90deg);
+}
+
+.permission-dialog .dialog-content {
+  padding: 28px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.permission-dialog .dialog-description {
+  color: #374151;
+  font-size: 16px;
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+.permission-dialog .permission-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 16px;
+  margin-bottom: 12px;
+  box-sizing: border-box;
+}
+
+.permission-dialog .permission-input:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
+}
+
+.permission-dialog .error-message {
+  color: #ef4444;
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.permission-dialog .dialog-actions {
+  padding: 20px 28px 28px 28px;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-top: 1px solid #e2e8f0;
 }
 </style>

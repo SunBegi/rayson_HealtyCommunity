@@ -139,6 +139,15 @@
             <i class="fas fa-search"></i>
             {{ searchStatusText }}
           </div>
+          <button 
+            class="batch-delete-btn" 
+            :disabled="!selectedUserIds.length"
+            @click="openBatchDeleteModal"
+            title="批量删除选中的用户"
+          >
+            <i class="fas fa-trash"></i>
+            批量删除
+          </button>
         </div>
         <div class="table-info">
           <span>共 {{ pagination.total }} 条记录</span>
@@ -147,14 +156,15 @@
       </div>
 
       <div class="table-container">
+        <transition name="fade" mode="out-in">
         <!-- 加载状态 -->
-        <div v-if="isRefreshing" class="loading-state">
+          <div v-if="isRefreshing" key="loading" class="loading-state">
           <div class="loading-spinner"></div>
           <p>正在加载用户数据...</p>
         </div>
         
         <!-- 空状态 -->
-        <div v-else-if="users.length === 0" class="empty-state">
+          <div v-else-if="users.length === 0" key="empty" class="empty-state">
           <div class="empty-icon">
             <i class="fas fa-users"></i>
           </div>
@@ -176,25 +186,42 @@
         </div>
         
         <!-- 用户表格 -->
-        <table v-else class="users-table">
+          <div v-else key="content" class="users-table-wrapper">
+            <table class="users-table">
           <thead>
             <tr>
-              <th style="width: 80px;">头像</th>
-              <th style="width: 70px;">ID</th>
-              <th style="width: 120px;">昵称</th>
-              <th style="width: 140px;">手机号</th>
-<!--              <th style="width: 80px;">性别</th>
-              <th style="width: 80px;">年龄</th>
-              <th style="width: 100px;">BMI状态</th>-->
-              <th style="width: 80px;">文章数</th>
-              <th style="width: 80px;">粉丝数</th>
-              <th style="width: 80px;">关注数</th>
-              <th style="width: 120px;">注册时间</th>
-              <th style="width: 160px;">操作</th>
+              <th style="width: 20px;" class="select-col">
+                <input
+                  type="checkbox"
+                  :checked="isAllSelected"
+                  @change="toggleSelectAll($event)"
+                  title="全选/取消全选"
+                >
+              </th>
+              <th style="width: 30px;">头像</th>
+              <th style="width: 20px;">ID</th>
+              <th style="width: 80px;">昵称</th>
+              <th style="width: 80px;">手机号</th>
+              <th style="width: 125px;">邮箱</th>
+              <th style="width: 60px;">文章数</th>
+              <th style="width: 60px;">粉丝数</th>
+              <th style="width: 60px;">关注数</th>
+              <th style="width: 90px;">注册时间</th>
+              <th style="width: 120px;">操作</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="user in users" :key="user.id" class="user-row">
+              <transition-group name="table-row" tag="tbody">
+                <tr v-for="(user, index) in users" :key="user.id" class="user-row"
+                    :style="{ 'animation-delay': `${index * 50}ms` }">
+              <td class="select-cell">
+                <input
+                  type="checkbox"
+                  :value="user.id"
+                  :checked="selectedUserIds.includes(user.id)"
+                  @change="toggleSelectUser(user.id, $event)"
+                  title="选择此用户"
+                >
+              </td>
               <td class="avatar-cell">
                 <div class="user-avatar">
                   <img :src="user.avatar || defaultAvatar" :alt="user.nickname" />
@@ -209,20 +236,9 @@
               <td class="phone-cell">
                 <span class="phone-number">{{ maskPhone(user.phone) }}</span>
               </td>
-<!--              <td class="gender-cell">
-                <span class="gender-badge" :class="getGenderClass(user.gender)">
-                  <i :class="getGenderIcon(user.gender)"></i>
-                  {{ getGenderText(user.gender) }}
-                </span>
-              </td>-->
-<!--              <td class="age-cell">
-                <span class="age-text">{{ user.age || '-' }}</span>
-              </td>-->
-<!--              <td class="bmi-cell">
-                <span class="bmi-badge" :class="getBmiClass(user.bmiStatus)">
-                  {{ getBmiText(user.bmiStatus) }}
-                </span>
-              </td>-->
+              <td class="email-cell">
+                <span class="email-text">{{ user.email || '-' }}</span>
+              </td>
               <td class="article-cell">
                 <span class="count-badge">{{ user.articleCount || 0 }}</span>
               </td>
@@ -252,16 +268,31 @@
                 </div>
               </td>
             </tr>
-          </tbody>
+              </transition-group>
         </table>
+          </div>
+        </transition>
       </div>
 
-      <!-- 分页 -->
-      <div class="pagination-container">
+      <!-- 分页组件（完全照搬健康科普样式与动效） -->
+      <transition name="slide-up">
+        <div class="pagination-container" v-if="!isRefreshing && users.length > 0">
         <div class="pagination-info">
-          显示第 {{ (pagination.current - 1) * pagination.pageSize + 1 }} - 
-          {{ Math.min(pagination.current * pagination.pageSize, pagination.total) }} 条，
-          共 {{ pagination.total }} 条记录
+            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }} 页
+            <span class="page-size-wrapper">
+              每页
+              <select
+                class="page-size-select"
+                :value="pagination.pageSize"
+                @change="handlePageSizeChange($event)"
+              >
+                <option :value="5">5</option>
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+                <option :value="50">50</option>
+              </select>
+              条
+            </span>
         </div>
         <div class="pagination-controls">
           <button 
@@ -272,7 +303,23 @@
             <i class="fas fa-chevron-left"></i>
             上一页
           </button>
-          <span class="page-info">{{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }}</span>
+
+            <div class="page-numbers">
+              <transition-group name="page-number" tag="div" class="page-numbers-group">
+                <template v-for="(page, index) in getPageNumbers()" :key="`page-${index}-${page}`">
+                  <button
+                    v-if="page !== '...'"
+                    class="page-number"
+                    :class="{ active: page === pagination.current }"
+                    @click="changePage(page)"
+                  >
+                    {{ page }}
+                  </button>
+                  <span v-else class="page-ellipsis">...</span>
+                </template>
+              </transition-group>
+            </div>
+
           <button 
             class="page-btn" 
             :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)" 
@@ -283,6 +330,7 @@
           </button>
         </div>
       </div>
+      </transition>
     </div>
 
     <!-- 用户详情弹窗 -->
@@ -317,6 +365,10 @@
                   <span>{{ selectedUser?.phone }}</span>
                 </div>
                 <div class="detail-item">
+                  <label>邮箱</label>
+                  <span>{{ selectedUser?.email || '未设置' }}</span>
+                </div>
+                <div class="detail-item">
                   <label>性别</label>
                   <span>{{ getGenderText(selectedUser?.gender) }}</span>
                 </div>
@@ -335,6 +387,10 @@
                 <div class="detail-item">
                   <label>BMI</label>
                   <span>{{ selectedUser?.bmi || '未计算' }}</span>
+                </div>
+                <div class="detail-item">
+                  <label>IP属地</label>
+                  <span>{{ selectedUser?.ipAddress || '未知' }}</span>
                 </div>
               </div>
             </div>
@@ -391,6 +447,10 @@
               <input v-model="userForm.nickname" type="text" class="form-control" placeholder="请输入用户昵称" required>
             </div>
             <div class="form-group">
+              <label>邮箱 <span v-if="isEditing" class="required">*</span></label>
+              <input v-model="userForm.email" type="email" class="form-control" :placeholder="isEditing ? '请输入邮箱' : '请输入邮箱（可选）'" :required="isEditing">
+            </div>
+            <div class="form-group">
               <label>手机号 <span class="required">*</span></label>
               <input
                 v-model="userForm.phone"
@@ -407,22 +467,22 @@
               <label>密码 <span class="required">*</span></label>
               <input v-model="userForm.password" type="password" class="form-control" placeholder="请输入密码" required>
             </div>
-            <div class="form-group">
-              <label>头像URL</label>
-              <input v-model="userForm.avatar" type="url" class="form-control" placeholder="请输入头像URL（可选）">
-            </div>
-            <div class="form-group">
-              <label>上传头像（图片）</label>
+            <!-- 编辑模式：显示上传头像功能 -->
+            <div class="form-group" v-if="isEditing">
+              <label>修改头像</label>
               <div style="display: flex; gap: 12px; align-items: center;">
+                <div v-if="userForm.avatar" style="display:flex; align-items:center; gap:10px;">
+                  <img :src="userForm.avatar" alt="当前头像" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0;"/>
+                  <span style="color:#6b7280; font-size:12px;">当前头像</span>
+                </div>
                 <input ref="avatarFileInput" type="file" accept="image/*" @change="handleAvatarSelect" style="display: none;">
-                <button type="button" class="btn btn-secondary" @click="$refs.avatarFileInput.click()">选择图片</button>
-                <button type="button" class="btn btn-primary" @click="uploadAvatar" :disabled="!isEditing || !selectedAvatarFile">上传并更新</button>
+                <button type="button" class="btn btn-secondary" @click="$refs.avatarFileInput.click()">选择新图片</button>
+                <button type="button" class="btn btn-primary" @click="uploadAvatar" :disabled="!selectedAvatarFile">上传并更新</button>
               </div>
               <div v-if="avatarPreview" style="margin-top: 10px; display:flex; align-items:center; gap:10px;">
                 <img :src="avatarPreview" alt="预览" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0;"/>
-                <span style="color:#6b7280; font-size:12px;">预览</span>
+                <span style="color:#6b7280; font-size:12px;">新头像预览</span>
               </div>
-              <p v-if="!isEditing" style="margin-top:8px; color:#6b7280; font-size:12px;">提示：需要先创建用户后，方可通过文件上传方式更新头像</p>
             </div>
           </form>
         </div>
@@ -432,6 +492,45 @@
             {{ isEditing ? '保存修改' : '添加用户' }}
           </button>
           <button class="btn btn-secondary" @click="closeEditModal">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 批量删除确认弹窗 -->
+    <div v-if="showBatchDeleteModal" class="modal-overlay" @click="closeBatchDeleteModal">
+      <div class="modal-content delete-modal" @click.stop>
+        <div class="modal-header danger">
+          <h3>
+            <i class="fas fa-exclamation-triangle"></i>
+            批量删除用户
+          </h3>
+          <button class="close-btn" @click="closeBatchDeleteModal">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="delete-warning">
+            <p class="warning-text">
+              <i class="fas fa-exclamation-circle"></i>
+              确定要删除选中的 <strong>{{ selectedUserIds.length }}</strong> 个用户吗？
+            </p>
+            <p class="warning-detail">⚠️ 警告：删除后用户的所有数据将被清除，此操作不可恢复！</p>
+            <div class="selected-users-list" v-if="selectedUsers.length > 0">
+              <p class="list-title">将要删除的用户：</p>
+              <ul>
+                <li v-for="user in selectedUsers" :key="user.id">
+                  <span class="user-info">ID: {{ user.id }} | {{ user.nickname }} | {{ user.phone }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-danger" @click="batchDeleteUsers" :disabled="isDeleting">
+            <i class="fas fa-trash"></i>
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+          <button class="btn btn-secondary" @click="closeBatchDeleteModal" :disabled="isDeleting">取消</button>
         </div>
       </div>
     </div>
@@ -465,7 +564,7 @@ export default {
       // 分页信息
       pagination: {
         current: 1,
-        pageSize: 20,
+        pageSize: 5,
         total: 0
       },
       
@@ -487,6 +586,11 @@ export default {
       // 编辑状态
       isEditing: false,
       selectedUser: null,
+      
+      // 批量删除相关
+      selectedUserIds: [],
+      showBatchDeleteModal: false,
+      isDeleting: false,
       
       // 页面状态
       isRefreshing: false,
@@ -512,6 +616,17 @@ export default {
     // 是否有搜索关键词
     hasSearchKeyword() {
       return this.searchForm.keyword && this.searchForm.keyword.trim()
+    },
+
+    // 全选状态
+    isAllSelected() {
+      return this.users.length > 0 && 
+             this.users.every(user => this.selectedUserIds.includes(user.id))
+    },
+
+    // 选中的用户列表
+    selectedUsers() {
+      return this.users.filter(user => this.selectedUserIds.includes(user.id))
     }
   },
   
@@ -521,6 +636,41 @@ export default {
   },
   
   methods: {
+    // 通用分页页码生成（与健康科普保持一致）
+    getPageNumbers() {
+      const current = this.pagination.current
+      const totalPages = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1)
+      const pages = []
+
+      if (totalPages <= 5) {
+        for (let i = 1; i <= totalPages; i++) {
+          pages.push(i)
+        }
+      } else {
+        if (current <= 3) {
+          for (let i = 1; i <= 4; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(totalPages)
+        } else if (current >= totalPages - 2) {
+          pages.push(1)
+          pages.push('...')
+          for (let i = totalPages - 3; i <= totalPages; i++) {
+            pages.push(i)
+          }
+        } else {
+          pages.push(1)
+          pages.push('...')
+          for (let i = current - 1; i <= current + 1; i++) {
+            pages.push(i)
+          }
+          pages.push('...')
+          pages.push(totalPages)
+        }
+      }
+      return pages
+    },
     // 加载用户列表
     async loadUsers() {
       let response; // 声明response变量在try块外部，确保catch块可以访问
@@ -668,10 +818,34 @@ export default {
       }
     },
 
-    // 分页切换
+    // 分页相关（统一缓冲效果）
     async changePage(page) {
+      const maxPage = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1)
+      if (page < 1 || page > maxPage || page === this.pagination.current) {
+        return
+      }
+
+      this.isRefreshing = true
       this.pagination.current = page
+
+      setTimeout(async () => {
       await this.loadUsers()
+        this.isRefreshing = false
+      }, 150)
+    },
+
+    handlePageSizeChange(event) {
+      const newSize = Number(event.target.value)
+      if (!newSize || newSize === this.pagination.pageSize) return
+
+      this.isRefreshing = true
+      this.pagination.pageSize = newSize
+      this.pagination.current = 1
+
+      setTimeout(async () => {
+        await this.loadUsers()
+        this.isRefreshing = false
+      }, 150)
     },
 
     // 排序字段变化处理
@@ -712,9 +886,13 @@ export default {
         id: user.id,
         nickname: user.nickname,
         phone: user.phone,
+        email: user.email,
         password: '',
         avatar: user.avatar || ''
       }
+      // 清除之前的头像选择状态
+      this.selectedAvatarFile = null
+      this.avatarPreview = ''
       this.showEditModal = true
       document.body.style.overflow = 'hidden'
 
@@ -734,9 +912,13 @@ export default {
         id: null,
         nickname: '',
         phone: '',
+        email: '',
         password: '',
         avatar: ''
       }
+      // 清除头像相关状态
+      this.selectedAvatarFile = null
+      this.avatarPreview = ''
       this.showEditModal = true
       document.body.style.overflow = 'hidden'
 
@@ -753,13 +935,13 @@ export default {
     async saveUser() {
       try {
         if (this.isEditing) {
-          // 更新用户
+          // 更新用户（昵称、邮箱，头像通过单独接口上传）
           const params = new URLSearchParams({
             nickname: this.userForm.nickname,
             phone: this.userForm.phone
           })
-          if (this.userForm.avatar) {
-            params.append('avatar', this.userForm.avatar)
+          if (this.userForm.email) {
+            params.append('email', this.userForm.email)
           }
 
           const response = await adminAxios.put(`/api/admin/users/${this.userForm.id}?${params.toString()}`)
@@ -769,14 +951,14 @@ export default {
             await this.loadUsers()
           }
         } else {
-          // 添加用户
+          // 添加用户（新用户使用默认头像）
           const params = new URLSearchParams({
             nickname: this.userForm.nickname,
             phone: this.userForm.phone,
             password: this.userForm.password
           })
-          if (this.userForm.avatar) {
-            params.append('avatar', this.userForm.avatar)
+          if (this.userForm.email) {
+            params.append('email', this.userForm.email)
           }
 
           const response = await adminAxios.post(`/api/admin/users?${params.toString()}`)
@@ -864,8 +1046,9 @@ export default {
 
         const response = await adminAxios.put(`/api/admin/users/${user.id}/reset-password`)
         if (response && response.success) {
+          const newPassword = response.data?.newPassword || response.data?.data?.newPassword || '未知'
           ElMessage.success({
-            message: `用户"${user.nickname}"密码重置成功，新密码：${response.data.newPassword}`,
+            message: `用户"${user.nickname}"密码重置成功，新密码：${newPassword}`,
             duration: 5000,
             showClose: true
           })
@@ -899,6 +1082,8 @@ export default {
         const response = await adminAxios.delete(`/api/admin/users/${user.id}`)
         if (response && response.success) {
           ElMessage.success(`用户"${user.nickname}"删除成功`)
+          // 从选中列表中移除
+          this.selectedUserIds = this.selectedUserIds.filter(id => id !== user.id)
           await this.loadUsers()
           await this.loadStatistics()
         }
@@ -913,6 +1098,102 @@ export default {
       }
     },
 
+    // 切换选择单个用户
+    toggleSelectUser(userId, event) {
+      if (event.target.checked) {
+        if (!this.selectedUserIds.includes(userId)) {
+          this.selectedUserIds.push(userId)
+        }
+      } else {
+        this.selectedUserIds = this.selectedUserIds.filter(id => id !== userId)
+      }
+    },
+
+    // 全选/取消全选
+    toggleSelectAll(event) {
+      if (event.target.checked) {
+        // 全选
+        this.selectedUserIds = this.users.map(user => user.id)
+      } else {
+        // 取消全选
+        this.selectedUserIds = []
+      }
+    },
+
+    // 打开批量删除确认弹窗
+    openBatchDeleteModal() {
+      if (this.selectedUserIds.length === 0) {
+        ElMessage.warning('请先选择要删除的用户')
+        return
+      }
+      // 防止背景滚动
+
+
+      this.showBatchDeleteModal = true
+      document.body.style.overflow = 'hidden'
+      // 将弹窗移动到body顶层
+      this.$nextTick(() => {
+        const modal = document.querySelector('.modal-overlay')
+        if (modal && modal.parentNode !== document.body) {
+          document.body.appendChild(modal)
+        }
+      })
+    },
+
+    // 关闭批量删除弹窗
+    closeBatchDeleteModal() {
+      this.showBatchDeleteModal = false
+      document.body.style.overflow = ''
+    },
+
+    // 批量删除用户
+    async batchDeleteUsers() {
+      if (this.isDeleting) return
+
+      if (this.selectedUserIds.length === 0) {
+        ElMessage.warning('没有可删除的用户')
+        this.closeBatchDeleteModal()
+        return
+      }
+
+      this.isDeleting = true
+      document.body.style.overflow = 'hidden'
+
+      // 将弹窗移动到body顶层
+      this.$nextTick(() => {
+        const modal = document.querySelector('.modal-overlay')
+        if (modal && modal.parentNode !== document.body) {
+          document.body.appendChild(modal)
+        }
+      })
+      try {
+        const response = await adminAxios.delete('/api/admin/users/batch', {
+          data: this.selectedUserIds
+        })
+
+        if (response && (response.success || response.code === '200' || response.code === 200)) {
+          const message = response.message || `已成功删除 ${this.selectedUserIds.length} 个用户`
+          ElMessage.success(message)
+          
+          // 清空选中列表
+          this.selectedUserIds = []
+          // 刷新列表和统计
+          await this.loadUsers()
+          await this.loadStatistics()
+          this.closeBatchDeleteModal()
+        } else {
+          const errorMessage = response?.message || '批量删除失败'
+          ElMessage.error(errorMessage)
+        }
+      } catch (error) {
+        console.error('批量删除用户失败:', error)
+        const errorMessage = error.response?.data?.message || error.message || '批量删除失败'
+        ElMessage.error('批量删除失败：' + errorMessage)
+      } finally {
+        this.isDeleting = false
+      }
+    },
+
     // 关闭详情弹窗
     closeDetailModal() {
       this.showDetailModal = false
@@ -923,6 +1204,9 @@ export default {
     closeEditModal() {
       this.showEditModal = false
       document.body.style.overflow = ''
+      // 清除头像相关状态
+      this.selectedAvatarFile = null
+      this.avatarPreview = ''
     },
 
     // 手机号脱敏
@@ -1403,7 +1687,34 @@ export default {
 .table-header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+}
+
+.batch-delete-btn {
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.batch-delete-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+}
+
+.batch-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .table-header h3 {
@@ -1454,13 +1765,15 @@ export default {
 }
 
 .users-table th {
-  padding: 16px 12px;
+  padding: 10px 8px;
   text-align: left;
   font-weight: 600;
   color: #374151;
-  font-size: 14px;
+  font-size: 13px;
   border-bottom: 2px solid #e2e8f0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .users-table tbody tr {
@@ -1468,19 +1781,38 @@ export default {
   border-bottom: 1px solid #f3f4f6;
 }
 
+.select-col {
+  text-align: center;
+}
+
+.select-cell {
+  text-align: center;
+  padding: 16px 12px;
+}
+
+.select-cell input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #ef4444;
+}
+
 .users-table tbody tr:hover {
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 }
 
 .users-table td {
-  padding: 12px;
+  padding: 10px 8px;
   vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 表格单元格样式 */
 .user-avatar {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   overflow: hidden;
   border: 2px solid #e2e8f0;
@@ -1496,19 +1828,31 @@ export default {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-weight: 600;
   color: #6366f1;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .user-name {
   font-weight: 600;
   color: #1f2937;
-  font-size: 14px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .phone-number {
   font-family: 'Courier New', monospace;
   color: #6b7280;
   font-size: 13px;
+}
+
+.email-text {
+  color: #6b7280;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .gender-badge {
@@ -1643,41 +1987,41 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 20px 24px;
   margin-top: 24px;
-  padding-top: 20px;
-  border-top: 2px solid #f1f5f9;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-top: 1px solid #e2e8f0;
 }
 
 .pagination-info {
-  color: #6b7280;
   font-size: 14px;
+  color: #6b7280;
 }
 
 .pagination-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 }
 
 .page-btn {
   padding: 8px 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  border: 1px solid #e2e8f0;
+  background: white;
   color: #374151;
-  border: 2px solid #e2e8f0;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-size: 14px;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  background: #16a34a;
   color: white;
   border-color: #16a34a;
-  transform: translateY(-1px);
 }
 
 .page-btn:disabled {
@@ -1685,10 +2029,170 @@ export default {
   cursor: not-allowed;
 }
 
-.page-info {
-  color: #374151;
+.page-numbers {
+  display: flex;
+  gap: 4px;
+}
+
+.page-number {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e5e7eb;
+  background: white;
+  border-radius: 8px;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
+  color: #374151;
+}
+
+.page-number:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.page-number.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.page-ellipsis {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.page-size-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.page-size-select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: white;
+  color: #374151;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.page-size-select:hover {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.page-numbers-group {
+  display: flex;
+  gap: 4px;
+}
+
+/* 过渡动画样式（完全照搬健康科普页面） */
+/* 淡入淡出过渡 */
+.fade-enter-active, .fade-leave-active {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.95);
+}
+
+/* 表格行过渡动画 */
+.table-row-enter-active {
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: slideInUp 0.5s ease-out forwards;
+}
+
+.table-row-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  width: 100%;
+}
+
+.table-row-enter-from {
+  opacity: 0;
+  transform: translateY(30px) scale(0.95);
+}
+
+.table-row-leave-to {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95);
+}
+
+.table-row-move {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 表格行渐入动画 */
+@keyframes slideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 滑入过渡 */
+.slide-up-enter-active, .slide-up-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+/* 分页按钮过渡 */
+.page-number-enter-active, .page-number-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-number-enter-from {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.page-number-move {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 弹窗样式 - 参考审核历史页面，确保最顶层显示 */
@@ -1755,6 +2259,108 @@ export default {
   height: 4px;
   background: linear-gradient(90deg, #16a34a 0%, #22c55e 50%, #4ade80 100%);
   border-radius: 20px 20px 0 0;
+}
+
+.modal-header.danger {
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f7 100%);
+  border-bottom: 1px solid #fca5a5;
+}
+
+.modal-header.danger::before {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%);
+}
+
+.modal-header.danger h3 {
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.delete-modal {
+  max-width: 520px;
+}
+
+.delete-warning {
+  padding: 20px;
+}
+
+.warning-text {
+  font-size: 16px;
+  color: #1f2937;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.warning-text i {
+  color: #ef4444;
+  font-size: 20px;
+}
+
+.warning-text strong {
+  color: #ef4444;
+  font-size: 18px;
+}
+
+.warning-detail {
+  color: #dc2626;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  border-radius: 8px;
+  border-left: 4px solid #ef4444;
+}
+
+.selected-users-list {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.list-title {
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.selected-users-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.selected-users-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.selected-users-list li:last-child {
+  border-bottom: none;
+}
+
+.user-info {
+  display: block;
+}
+
+.btn.btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border-color: #ef4444;
+}
+
+.btn.btn-danger:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4);
 }
 
 .modal-header h3 {

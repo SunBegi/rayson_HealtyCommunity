@@ -18,7 +18,9 @@ public class ArticleCommentMessage  {
     private String content;
     private Long parentId;
     private String operationId;
+    private String location; // 评论发布时的地理位置
     private Long timestamp;
+    
     public ArticleCommentMessage(Long articleId, Long userId, String content, Long parentId, String operationId) {
         this.articleId = articleId;
         this.userId = userId;
@@ -27,6 +29,14 @@ public class ArticleCommentMessage  {
         this.operationId = operationId;
         this.timestamp = System.currentTimeMillis();
     }
-
-
+    
+    public ArticleCommentMessage(Long articleId, Long userId, String content, Long parentId, String operationId, String location) {
+        this.articleId = articleId;
+        this.userId = userId;
+        this.content = content;
+        this.parentId = parentId;
+        this.operationId = operationId;
+        this.location = location;
+        this.timestamp = System.currentTimeMillis();
+    }
 }

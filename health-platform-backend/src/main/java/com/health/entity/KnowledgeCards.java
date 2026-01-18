@@ -36,9 +36,6 @@ public class KnowledgeCards {
 
     private String image;
 
-    @OneToMany(mappedBy = "sourceCard", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference // 添加JsonManagedReference注解
-    private List<CardRelatedReco> recommendedCards = new ArrayList<>();
 
 
 }

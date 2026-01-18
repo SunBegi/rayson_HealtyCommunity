@@ -102,7 +102,7 @@
             </div>
           </div>
 
-          <!-- 营养分析 -->
+          <!-- 健康数据管理 -->
           <div class="home-feature-card" v-show="showFeatures" data-index="6">
             <div class="home-card-inner">
               <div class="home-feature-icon">
@@ -111,7 +111,7 @@
               </div>
               <h3 class="home-feature-title">健康数据管理</h3>
               <p class="home-feature-description">全方位记录和管理您的健康数据</p>
-              <button class="home-btn-feature" @click="goFoodAnalyzer">
+              <button class="home-btn-feature" @click="ToHealthManagement" >
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -183,7 +183,7 @@
           <div class="home-footer-links">
             <div class="home-footer-col">
               <h4 class="home-footer-title">
-                <span class="home-footer-title-icon">📋</span>
+                <span class="home-footer-title-icon"><svg t="1768383720364" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="13277" width="28" height="28"><path d="M925.15 132.6l-345.87 780a25.9 25.9 0 0 1-23.69 15.4c-1.25 0-2.34-0.16-3.58-0.16a25.8 25.8 0 0 1-22.13-22.13l-50.51-361L119 494.06a25.8 25.8 0 0 1-22.13-22.13A26.26 26.26 0 0 1 112 444.5L890.85 98.16a26.1 26.1 0 0 1 34.29 34.45z" fill="#0099DD" p-id="13278"></path></svg></span>
                 快速导航
               </h4>
               <ul>
@@ -196,7 +196,7 @@
 
             <div class="home-footer-col">
               <h4 class="home-footer-title">
-                <span class="home-footer-title-icon">💡</span>
+                <span class="home-footer-title-icon"><svg t="1768383785078" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="16111" width="28" height="28"><path d="M0 0m327.68 0l0 0q327.68 0 327.68 327.68l0 0q0 327.68-327.68 327.68l0 0q-327.68 0-327.68-327.68l0 0q0-327.68 327.68-327.68Z" fill="#01e652" p-id="16112"></path><path d="M122.88 573.44C122.88 324.608 324.608 122.88 573.44 122.88s450.56 201.728 450.56 450.56-201.728 450.56-450.56 450.56S122.88 822.272 122.88 573.44z" fill="#0461ee" fill-opacity=".25" p-id="16113"></path><path d="M677.31456 721.63328c-87.20384 71.2704-60.8256-53.82144-56.81152-71.31136 3.97312-17.53088 60.70272-125.1328 19.16928-143.19616-41.65632-18.14528-169.82016 71.31136-169.82016 71.31136s-21.0944 14.37696-19.16928 18.14528c13.9264 23.1424 75.32544-18.14528 75.32544-18.14528s21.0944-16.22016 19.16928 0a1307.8528 1307.8528 0 0 0-37.6832 214.46656c9.25696 47.55456 88.55552 27.56608 150.65088-35.6352 62.09536-63.0784 19.16928-35.6352 19.16928-35.6352zM626.688 452.68992a67.21536 67.21536 0 0 0 58.90048-28.2624c12.86144-18.71872 14.336-42.47552 3.60448-62.464a66.3552 66.3552 0 0 0-55.37792-34.2016 67.21536 67.21536 0 0 0-58.85952 28.2624 59.76064 59.76064 0 0 0-3.60448 62.50496c10.69056 19.90656 31.82592 32.9728 55.37792 34.16064z" fill="#FFFFFF" p-id="16114"></path></svg></span>
                 关于我们
               </h4>
               <ul>
@@ -209,7 +209,7 @@
 
             <div class="home-footer-col">
               <h4 class="home-footer-title">
-                <span class="home-footer-title-icon">❓</span>
+                <span class="home-footer-title-icon"><svg t="1768383922975" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="21625" width="28" height="28"><path d="M853.64224 76.7488H155.25888c-49.03424 0-88.75008 40.14592-88.75008 89.18528l-0.41472 766.18752c-0.00512 13.45024 16.256 20.18816 25.76384 10.68032l148.16256-148.16256a15.09376 15.09376 0 0 1 10.6752-4.41856h602.94656c57.34912 0 104.26368-46.9248 104.26368-104.2688V181.02784c0-57.35424-46.91456-104.27904-104.26368-104.27904z m-299.33056 544.1792a15.09376 15.09376 0 0 1-15.08864 15.08864H472.73472a15.09376 15.09376 0 0 1-15.09376-15.08864v-60.5696a15.09376 15.09376 0 0 1 15.09376-15.08864h66.4832a15.09376 15.09376 0 0 1 15.08864 15.08864v60.5696h0.00512z m39.45984-199.94112c-35.16928 24.76032-51.65056 48.84992-49.39776 72.30464 0.05632 0.4608 0.08704 0.9216 0.08704 1.3824a15.08864 15.08864 0 0 1-15.09376 15.08864h-48.73216a15.08352 15.08352 0 0 1-15.08864-15.08864v-6.60992c-1.32608-40.61184 15.6672-72.77056 50.92352-96.41984 0.24064-0.16384 0.49152-0.33792 0.72704-0.51712 32.6144-24.86784 48.2816-48.45056 46.99136-70.74816-2.62144-27.33056-18.0992-42.40896-46.4384-45.29152a16.45568 16.45568 0 0 0-1.81248-0.08192c-31.42144 0.3584-52.42368 19.4816-62.98112 57.3696a15.13472 15.13472 0 0 1-17.4592 10.85952L374.1696 331.23328a15.11424 15.11424 0 0 1-11.70944-18.61632c20.54144-80.15872 76.60032-118.99392 168.17152-116.5312 81.30048 5.25312 126.0032 41.89696 134.08256 109.88544 0.0512 0.38912 0.08192 0.78848 0.10752 1.1776 2.3808 44.47744-21.2992 82.41152-71.05024 113.83808z" fill="#31bb6d" p-id="21626"></path></svg></span>
                 帮助中心
               </h4>
               <ul>
@@ -222,41 +222,39 @@
 
             <div class="home-footer-col">
               <h4 class="home-footer-title">
-                <span class="home-footer-title-icon">📞</span>
+                <span class="home-footer-title-icon"><svg t="1768383965382" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="25348" width="28" height="28"><path d="M512 0C230.4 0 0 230.4 0 512c0 102.4 30.72 194.56 81.92 276.48 0 0 76.8 102.4 40.96 168.96C97.28 998.4 25.6 1024 25.6 1024H512c281.6 0 512-230.4 512-512S793.6 0 512 0z m266.24 824.32c-51.2 51.2-230.4 5.12-404.48-174.08-179.2-179.2-225.28-358.4-174.08-404.48 40.96-40.96 92.16-112.64 163.84-20.48 76.8 92.16 40.96 117.76-5.12 163.84-30.72 30.72 35.84 107.52 102.4 174.08 66.56 66.56 143.36 128 174.08 97.28 40.96-40.96 66.56-81.92 163.84-5.12 92.16 76.8 25.6 128-20.48 168.96z" fill="#17e225" p-id="25349"></path></svg></span>
                 联系我们
               </h4>
               <div class="home-footer-contact-info">
                 <div class="home-contact-item">
                   <i class="el-icon-message"></i>
-                  <span>邮箱：healthycommunity@163.com</span>
+                  <span>邮箱：rayson_sun@foxmail.com</span>
                 </div>
                 <div class="home-contact-item">
                   <i class="el-icon-location"></i>
                   <span>地址：广东省广州市天河区天河路123号健康大厦18层</span>
                 </div>
+                <div class="home-contact-item">
+                  <i class="el-icon-location"></i>
+                  <span>工信备案号查询链接：<a
+                      href="https://beian.miit.gov.cn"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="home-icp-link"
+                  >
+                https://beian.miit.gov.cn
+              </a></span>
+
+                </div>
+
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 底部版权 -->
-        <div class="home-footer-bottom">
-          <div class="home-footer-bottom-content">
-            <p class="home-copyright">© 2025 健康生活智慧社区 版权所有 | 专注于您的健康生活</p>
-            <div class="home-footer-nav">
-              <router-link to="/about">关于我们</router-link>
-              <span class="home-footer-divider">|</span>
-              <a href="javascript:void(0)" @click.prevent="ElMessage.info('隐私政策功能即将上线')">隐私政策</a>
-              <span class="home-footer-divider">|</span>
-              <a href="javascript:void(0)" @click.prevent="ElMessage.info('用户协议功能即将上线')">用户协议</a>
-            </div>
-          </div>
-        </div>
       </div>
     </footer>
 
-    <!-- 登录注册对话框 -->
-    <LoginRegisterDialog v-model:visible="showLoginDialog" :initial-tab="'login'" />
   </div>
 </template>
 
@@ -266,7 +264,8 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { debounce } from 'lodash-es';
 import Header from "@/components/Header.vue";
-import LoginRegisterDialog from "@/components/LoginRegisterDialog.vue";
+import FooterBottom from "@/components/FooterBottom.vue";
+import { openLoginDialog } from '@/utils/authDialog';
 
 // 获取路由实例
 const router = useRouter();
@@ -276,7 +275,6 @@ const featuresSection = ref(null);
 
 // 显示状态
 const showFeatures = ref(false);
-const showLoginDialog = ref(false);
 
 // 导航方法
 const goToHealthKnowledge = () => router.push('/healthKnowledge');
@@ -298,18 +296,47 @@ const goToLogin = () => {
     router.push('/healthKnowledge');
   } else {
     // 用户未登录，打开登录注册对话框
-    showLoginDialog.value = true;
+    openLoginDialog({ tab: 'login' });
   }
 };
-
 // 滚动到功能区
 const scrollToFeatures = () => {
   featuresSection.value.scrollIntoView({ behavior: 'smooth' });
 };
 
+const ToHealthManagement = () =>{
+  const isAuthenticated = !!sessionStorage.getItem('token');
+  if (!isAuthenticated) {
+    ElMessage.warning('请先登录后再使用此功能');
+
+  }else {
+    router.push('/health-management');
+  }
+
+}
+// 控制Header显示状态
+const controlHeaderVisibility = (scrollY) => {
+  const header = document.querySelector('.app-header');
+  if (header) {
+    // 当滚动超过100px时显示Header，否则完全隐藏
+    if (scrollY > 100) {
+      header.classList.remove('home-header-hidden');
+      header.style.display = '';
+      header.style.visibility = '';
+    } else {
+      header.classList.add('home-header-hidden');
+      header.style.display = 'none';
+      header.style.visibility = 'hidden';
+    }
+  }
+};
+
 // 监听滚动事件
 const handleScroll = debounce(() => {
   const scrollY = window.scrollY;
+
+  // 控制Header显示
+  controlHeaderVisibility(scrollY);
 
   // 英雄区文字动画
   if (heroText.value && scrollY < 300) {
@@ -347,6 +374,30 @@ onMounted(() => {
     createParticles(particleContainer.value, 100);
   }
 
+  // 初始完全隐藏Header，确保不占位
+  const header = document.querySelector('.app-header');
+  if (header) {
+    header.classList.add('home-header-hidden');
+    header.style.display = 'none';
+    header.style.visibility = 'hidden';
+    header.style.position = 'absolute';
+    header.style.top = '-9999px'; // 移出视口
+    header.style.height = '0';
+    header.style.overflow = 'hidden';
+  }
+
+  // 确保main-content没有padding-top和margin
+  const mainContent = document.querySelector('.main-content');
+  if (mainContent && mainContent.classList.contains('home-page')) {
+    mainContent.style.paddingTop = '0';
+    mainContent.style.marginTop = '0';
+    mainContent.style.padding = '0';
+  }
+
+  // 确保body和html没有额外的margin/padding影响
+  document.body.style.marginTop = '0';
+  document.documentElement.style.marginTop = '0';
+
   // 初始触发一次滚动事件
   handleScroll();
 });
@@ -357,6 +408,26 @@ onUnmounted(() => {
   // 清除粒子动画
   const particles = document.querySelectorAll('.particle');
   particles.forEach(particle => particle.remove());
+
+  // 恢复Header显示
+  const header = document.querySelector('.app-header');
+  if (header) {
+    header.classList.remove('home-header-hidden');
+    header.style.display = '';
+    header.style.visibility = '';
+    header.style.position = '';
+    header.style.top = '';
+    header.style.height = '';
+    header.style.overflow = '';
+  }
+
+  // 恢复main-content样式
+  const mainContent = document.querySelector('.main-content');
+  if (mainContent) {
+    mainContent.style.paddingTop = '';
+    mainContent.style.marginTop = '';
+    mainContent.style.padding = '';
+  }
 });
 
 // 使用JavaScript动态创建粒子并设置随机属性
@@ -409,10 +480,25 @@ const createParticles = (container, count) => {
 </script>
 
 <style lang="css" scoped>
-/* 基础容器 */
+/* 基础容器 - 填满左右上边框 */
 .home-container {
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  width: 100vw;
+  max-width: 100vw;
+  margin: 0;
+  padding: 0;
+  /* 突破父容器限制，从页面最顶部和左右边缘开始 */
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  /* 从页面最顶部开始，完全抵消所有可能的间距 */
+  margin-top: 0;
+  top: 0;
+  /* 确保没有额外的间距 */
+  border: 0;
+  outline: 0;
 }
 
 /* 动态粒子背景 */
@@ -444,7 +530,7 @@ const createParticles = (container, count) => {
   }
 }
 
-/* 英雄区域样式 */
+/* 英雄区域样式 - 紧贴最外层容器 */
 .home-hero-section {
   position: relative;
   height: 100vh;
@@ -452,7 +538,12 @@ const createParticles = (container, count) => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  z-index: 20; /* 避免被头部遮挡 */
+  z-index: 101; /* 高于导航栏，覆盖导航栏 */
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  /* 紧贴最外层容器，完全填满，从容器最顶部开始 */
+  top: 0;
 }
 
 .home-hero-bg {
@@ -460,25 +551,69 @@ const createParticles = (container, count) => {
   top: 0;
   left: 0;
   width: 100%;
-  height: 100%;
-  z-index: -1;
+  height: 100vh;
+  z-index: 1; /* 背景层级 */
+  overflow: hidden;
+  /* 紧贴容器，填满左右上边框 */
+  margin: 0;
+  padding: 0;
 }
 
 .home-bg-image {
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  min-width: 100%;
+  max-width: 100%;
   object-fit: cover;
+  object-position: center;
   filter: brightness(0.5) contrast(1.2);
   animation: bgZoom 20s infinite alternate ease-in-out;
+  /* 紧贴容器，填满整个容器，包括左右上边框，从最顶部开始 */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0;
+  /* 边缘虚化效果 - 左右上三边虚化 */
+  mask-image: 
+    radial-gradient(ellipse 120% 120% at 50% 50%, 
+      rgba(0,0,0,1) 0%, 
+      rgba(0,0,0,1) 75%, 
+      rgba(0,0,0,0.95) 80%,
+      rgba(0,0,0,0.85) 85%,
+      rgba(0,0,0,0.7) 90%,
+      rgba(0,0,0,0.5) 95%,
+      rgba(0,0,0,0.3) 100%
+    );
+
 }
 
 .home-bg-overlay {
   position: absolute;
   top: 0;
   left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
   height: 100%;
-
+  /* 边缘虚化遮罩 - 左右上三边虚化效果 */
+  background: 
+    radial-gradient(ellipse 130% 130% at 50% 50%, 
+      rgba(0,0,0,0) 0%, 
+      rgba(0,0,0,0) 70%, 
+      rgba(0,0,0,0.05) 75%,
+      rgba(0,0,0,0.1) 80%,
+      rgba(0,0,0,0.15) 85%,
+      rgba(0,0,0,0.2) 90%,
+      rgba(0,0,0,0.25) 95%,
+      rgba(0,0,0,0.3) 100%
+    );
+  z-index: 1;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
 }
 
 .home-bg-shapes {
@@ -516,7 +651,7 @@ const createParticles = (container, count) => {
 
 .home-hero-content {
   position: relative;
-  z-index: 2;
+  z-index: 102; /* 确保内容在背景之上 */
   text-align: center;
   max-width: 800px;
   padding: 0 20px;
@@ -609,7 +744,7 @@ const createParticles = (container, count) => {
   font-size: 2rem;
   animation: bounce 2s infinite;
   cursor: pointer;
-  z-index: 2;
+  z-index: 102; /* 确保在背景之上 */
 }
 
 @keyframes bgZoom {
@@ -999,52 +1134,8 @@ const createParticles = (container, count) => {
   transform: scale(1.2);
 }
 
-/* 底部版权 */
-.home-footer-bottom {
-  border-top: 2px solid rgba(16, 185, 129, 0.2);
-  padding-top: 2rem;
-  margin-top: 2rem;
-}
 
-.home-footer-bottom-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-.home-copyright {
-  color: #64748b;
-  font-size: 0.9rem;
-  margin: 0;
-}
-
-.home-footer-nav {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.home-footer-nav a {
-  color: #64748b;
-  text-decoration: none;
-  transition: all 0.3s ease;
-  font-size: 0.9rem;
-}
-
-.home-footer-nav a:hover {
-  color: #10b981;
-  transform: translateY(-2px);
-}
-
-.home-footer-divider {
-  color: rgba(100, 116, 139, 0.5);
-  font-size: 0.9rem;
-}
-
-/* 响应式设计 */
+/* 响应式设计 - 平板 */
 @media (max-width: 1024px) {
   .home-hero-title {
     font-size: clamp(2rem, 6vw, 4rem);
@@ -1055,184 +1146,306 @@ const createParticles = (container, count) => {
   }
 
   .home-features-grid {
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+  }
+
+  .home-card-inner {
+    padding: 2.5rem 2rem;
+  }
+
+  .home-footer-links {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
   }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
   .home-container {
     min-height: auto;
+    overflow-x: hidden;
   }
 
+  /* 英雄区域移动端优化 - 完全填满屏幕 */
   .home-hero-section {
-    min-height: 70vh;
-    padding: 2rem 0;
+    min-height: 100vh;
+    height: 100vh;
+    padding: 1rem 0;
+  }
+
+  .home-hero-bg {
+    height: 100vh;
+  }
+
+  .home-bg-image {
+    height: 100vh;
   }
 
   .home-hero-content {
     padding: 0 16px;
+    width: 100%;
   }
 
   .home-hero-title {
-    font-size: 2.2rem;
-    margin-bottom: 1.5rem;
+    font-size: 2rem;
+    margin-bottom: 0.75rem;
     line-height: 1.3;
+    font-weight: 700;
+  }
+
+  .home-accent-text {
+    font-size: 1.1rem;
+    display: block;
+    margin-top: 0.4rem;
+    font-weight: 500;
   }
 
   .home-hero-subtitle {
-    font-size: 1.1rem;
-    margin-bottom: 2rem;
+    font-size: 0.9rem;
+    margin-bottom: 1.5rem;
     line-height: 1.6;
+  }
+
+  .home-subtitle-en {
+    font-size: 0.8rem !important;
+    margin-top: 0.4rem;
+    line-height: 1.5;
   }
 
   .home-hero-cta {
     flex-direction: column;
     gap: 12px;
     align-items: center;
+    width: 100%;
+    max-width: 280px;
+    margin: 0 auto;
   }
 
   .home-btn-primary,
   .home-btn-secondary {
     width: 100%;
-    max-width: 280px;
-    padding: 14px 28px;
-    font-size: 16px;
+    max-width: 100%;
+    padding: 12px 28px;
+    font-size: 15px;
+    border-radius: 30px;
+    font-weight: 500;
   }
 
   .home-scroll-indicator {
-    bottom: 30px;
+    bottom: 20px;
     font-size: 1.5rem;
   }
 
+  /* 功能区域移动端优化 */
   .home-features-section {
-    padding: 3rem 0;
+    padding: 1.5rem 0;
   }
 
   .home-section-wrapper {
-    padding: 0 16px;
+    padding: 0 12px;
   }
 
-  .section-header {
-    margin-bottom: 2.5rem;
+  .home-section-header {
+    margin-bottom: 1.25rem;
   }
 
-  .section-title {
-    font-size: 2rem;
-    margin-bottom: 0.75rem;
+  .home-section-title {
+    font-size: 1.5rem;
+    margin-bottom: 0.4rem;
   }
 
-  .section-subtitle {
-    font-size: 1rem;
+  .home-section-subtitle {
+    font-size: 0.85rem;
+    padding: 0 8px;
   }
 
   .home-features-grid {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.625rem;
     padding: 0;
   }
 
   .home-feature-card {
     margin: 0;
+    border-radius: 0.625rem;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
   }
 
   .home-card-inner {
-    padding: 2rem 1.5rem;
+    padding: 0.875rem 0.625rem;
   }
 
   .home-feature-icon {
-    width: 70px;
-    height: 70px;
-    margin-bottom: 1.5rem;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 0.5rem;
   }
 
-  .home-feature-icon img {
-    width: 50px !important;
+  .home-feature-icon img,
+  .home-feature-icon svg {
+    width: 28px !important;
     height: auto !important;
   }
 
   .home-feature-title {
-    font-size: 1.3rem;
-    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.375rem;
+    font-weight: 600;
+    line-height: 1.3;
   }
 
   .home-feature-description {
-    font-size: 0.95rem;
-    margin-bottom: 1.5rem;
-    line-height: 1.6;
+    font-size: 0.7rem;
+    margin-bottom: 0.625rem;
+    line-height: 1.4;
+    color: #666;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .home-btn-feature {
-    padding: 10px 20px;
-    font-size: 15px;
+    padding: 6px 12px;
+    font-size: 11px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
   }
 
+  /* 页脚移动端优化 */
   .home-footer {
-    margin-top: 3rem;
+    margin-top: 2rem;
+    border-top: 1px solid rgba(16, 185, 129, 0.2);
+    box-shadow: 0 -2px 10px rgba(16, 185, 129, 0.1);
+  }
+
+  .home-footer-wave {
+    height: 40px;
   }
 
   .home-footer-container {
-    padding: 3rem 1.5rem 1.5rem;
+    padding: 1.5rem 1rem 1rem;
   }
 
   .home-footer-content {
     grid-template-columns: 1fr;
-    gap: 2.5rem;
+    gap: 1.5rem;
   }
 
   .home-footer-brand {
     text-align: center;
     align-items: center;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.15);
+    margin-bottom: 0.5rem;
   }
 
   .home-footer-logo-wrapper {
-    width: 70px;
-    height: 70px;
-    margin: 0 auto;
+    width: 50px;
+    height: 50px;
+    margin: 0 auto 0.75rem;
+    border-radius: 12px;
+    padding: 8px;
   }
 
   .home-footer-brand-title {
-    font-size: 1.5rem;
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .footer-title-en {
+    font-size: 0.7rem;
+    display: block;
+    margin-top: 0.25rem;
   }
 
   .home-footer-slogan {
-    font-size: 0.9rem;
+    font-size: 0.75rem;
+    text-align: center;
+    line-height: 1.5;
+    color: #666;
+  }
+
+  .footer-slogan-en {
+    font-size: 0.65rem;
+    display: block;
+    margin-top: 0.25rem;
+    opacity: 0.8;
   }
 
   .home-footer-links {
-    grid-template-columns: 1fr;
-    gap: 2rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+
+  .home-footer-col {
+    text-align: left;
+    padding: 0.75rem 0.5rem;
+    background: rgba(255, 255, 255, 0.5);
+    border-radius: 8px;
   }
 
   .home-footer-title {
-    font-size: 1rem;
-    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.625rem;
+    justify-content: flex-start;
+    font-weight: 600;
+    color: #333;
+  }
+
+  .home-footer-title-icon {
+    font-size: 0.9rem;
+    margin-right: 0.375rem;
+  }
+
+  .home-footer-links ul {
+    align-items: flex-start;
+    gap: 0.5rem;
+    flex-direction: column;
   }
 
   .home-footer-links a {
-    font-size: 0.9rem;
-    padding: 6px 0;
+    font-size: 0.75rem;
+    padding: 4px 0;
+    color: #666;
+    transition: color 0.2s ease;
+  }
+
+  .home-footer-links a:hover {
+    color: #4CAF50;
   }
 
   .home-contact-item {
-    font-size: 0.85rem;
-    padding: 10px 12px;
+    font-size: 0.7rem;
+    padding: 6px 8px;
+    justify-content: flex-start;
+    color: #666;
   }
 
-  .home-footer-bottom-content {
-    flex-direction: column;
-    gap: 1rem;
-    text-align: center;
+  .home-contact-item i {
+    font-size: 14px;
+    margin-right: 0.5rem;
   }
 
-  .home-copyright {
-    font-size: 0.85rem;
-  }
 }
 
+/* 响应式设计 - 小屏移动端（480px以下） */
 @media (max-width: 480px) {
   .home-hero-section {
-    min-height: 60vh;
-    padding: 1.5rem 0;
+    min-height: 100vh;
+    height: 100vh;
+    padding: 0.75rem 0;
+  }
+
+  .home-hero-bg {
+    height: 100vh;
+  }
+
+  .home-bg-image {
+    height: 100vh;
   }
   
   .home-hero-content {
@@ -1240,135 +1453,186 @@ const createParticles = (container, count) => {
   }
   
   .home-hero-title {
-    font-size: 1.8rem;
-    line-height: 1.2;
-    margin-bottom: 1rem;
+    font-size: 1.75rem;
+    line-height: 1.3;
+    margin-bottom: 0.6rem;
+    font-weight: 700;
+  }
+
+  .home-accent-text {
+    font-size: 1rem;
+    font-weight: 500;
   }
 
   .home-hero-subtitle {
-    font-size: 0.95rem;
-    margin-top: 0.75rem;
-    margin-bottom: 1.5rem;
+    font-size: 0.85rem;
+    margin-top: 0.4rem;
+    margin-bottom: 1.25rem;
     line-height: 1.5;
+  }
+
+  .home-subtitle-en {
+    font-size: 0.75rem !important;
+    line-height: 1.4;
   }
   
   .home-hero-cta {
-    flex-direction: column;
     gap: 10px;
-    margin-top: 1.5rem;
+    margin-top: 1rem;
+    max-width: 260px;
   }
   
   .home-btn-primary,
   .home-btn-secondary {
-    width: 100%;
-    padding: 12px 20px;
-    font-size: 15px;
+    padding: 11px 24px;
+    font-size: 14px;
+    font-weight: 500;
   }
 
   .home-scroll-indicator {
-    bottom: 20px;
-    font-size: 1.3rem;
+    bottom: 15px;
+    font-size: 1.2rem;
   }
 
   .home-features-section {
-    padding: 2.5rem 0;
+    padding: 1.25rem 0;
   }
   
   .home-section-wrapper {
-    padding: 0 12px;
+    padding: 0 10px;
   }
   
-  .section-header {
-    margin-bottom: 2rem;
+  .home-section-header {
+    margin-bottom: 1rem;
   }
   
-  .section-title {
-    font-size: 1.6rem;
-    margin-bottom: 0.5rem;
+  .home-section-title {
+    font-size: 1.3rem;
+    margin-bottom: 0.4rem;
   }
   
-  .section-subtitle {
-    font-size: 0.9rem;
+  .home-section-subtitle {
+    font-size: 0.8rem;
+    padding: 0 6px;
   }
   
   .home-features-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 0.5rem;
   }
   
   .home-card-inner {
-    padding: 1.5rem 1.25rem;
+    padding: 0.75rem 0.5rem;
   }
 
   .home-feature-icon {
-    width: 60px;
-    height: 60px;
-    margin-bottom: 1.25rem;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 0.4rem;
   }
 
-  .home-feature-icon img {
-    width: 45px !important;
+  .home-feature-icon img,
+  .home-feature-icon svg {
+    width: 24px !important;
   }
   
   .home-feature-title {
-    font-size: 1.15rem;
-    margin-bottom: 0.625rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.3rem;
+    font-weight: 600;
+    line-height: 1.3;
   }
   
   .home-feature-description {
-    font-size: 0.875rem;
-    margin-bottom: 1.25rem;
-    line-height: 1.6;
+    font-size: 0.65rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.3;
+    color: #666;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .home-btn-feature {
-    padding: 8px 16px;
-    font-size: 14px;
+    padding: 5px 10px;
+    font-size: 10px;
+    width: 100%;
+    max-width: 100%;
   }
   
   .home-footer-container {
-    padding: 2rem 1rem 1rem;
+    padding: 1.25rem 0.875rem 0.875rem;
   }
 
   .home-footer-content {
-    gap: 2rem;
+    gap: 1.25rem;
+  }
+
+  .home-footer-brand {
+    padding-bottom: 0.875rem;
+    margin-bottom: 0.5rem;
   }
 
   .home-footer-logo-wrapper {
-    width: 60px;
-    height: 60px;
+    width: 45px;
+    height: 45px;
+    margin-bottom: 0.625rem;
+    padding: 6px;
   }
 
   .home-footer-brand-title {
-    font-size: 1.3rem;
+    font-size: 1rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .footer-title-en {
+    font-size: 0.65rem;
+    margin-top: 0.2rem;
   }
 
   .home-footer-slogan {
-    font-size: 0.85rem;
+    font-size: 0.7rem;
+  }
+
+  .footer-slogan-en {
+    font-size: 0.6rem;
+    margin-top: 0.2rem;
   }
   
   .home-footer-links {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
+    gap: 0.875rem;
+  }
+
+  .home-footer-col {
+    padding: 0.625rem 0.4rem;
   }
 
   .home-footer-title {
-    font-size: 0.95rem;
-    margin-bottom: 0.875rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .home-footer-title-icon {
+    font-size: 0.85rem;
+    margin-right: 0.3rem;
   }
 
   .home-footer-links a {
-    font-size: 0.85rem;
+    font-size: 0.7rem;
+    padding: 3px 0;
   }
 
   .home-contact-item {
-    font-size: 0.8rem;
-    padding: 8px 10px;
+    font-size: 0.65rem;
+    padding: 5px 6px;
   }
 
-  .home-copyright {
-    font-size: 0.8rem;
+  .home-contact-item i {
+    font-size: 12px;
+    margin-right: 0.4rem;
   }
+
 }
 .section-header .home-section-title {
   font-size: 2.5rem;

@@ -72,7 +72,7 @@
 
       <!-- 密码登录表单 -->
       <div v-show="loginMethod === 'password'" class="password-login">
-        <el-form :model="form" class="login-form">
+        <el-form :model="form" class="login-form" @submit.prevent="handleLogin">
           <el-form-item>
             <div class="tech-input-group">
               <div class="input-border"></div>
@@ -83,7 +83,6 @@
                   class="tech-input"
                   @focus="handleInputFocus('username')"
                   @blur="handleInputBlur('username')"
-                  @keyup.enter="handleLogin"
               />
               <div class="input-glow"></div>
             </div>
@@ -100,14 +99,13 @@
                   class="tech-input"
                   @focus="handleInputFocus('password')"
                   @blur="handleInputBlur('password')"
-                  @keyup.enter="handleLogin"
               />
               <div class="input-glow"></div>
             </div>
           </el-form-item>
 
           <el-form-item>
-            <button class="tech-login-btn" @click="handleLogin" :disabled="isLoading">
+            <button class="tech-login-btn" type="submit" :disabled="isLoading">
               <div class="btn-bg"></div>
               <div class="btn-content">
                 <i v-if="!isLoading" class="fas fa-sign-in-alt"></i>
@@ -116,6 +114,7 @@
               </div>
               <div class="btn-glow"></div>
             </button>
+
           </el-form-item>
           <div class="forgot-password-link-wrapper">
             <el-link @click="showForgotPasswordDialog" class="forgot-password-link">
@@ -315,6 +314,28 @@ import gsap from 'gsap';
 import axios from "@/utils/axios.js";
 import {adminApi} from "@/utils/adminAxios.js";
 
+// 增加登录计数函数
+const incrementLoginCount = (adminId) => {
+  try {
+    // 获取当前日期（用于判断今日登录）
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD格式
+    
+    // 获取总登录次数
+    const totalLoginKey = `admin_login_count_${adminId}`;
+    const totalLoginCount = parseInt(localStorage.getItem(totalLoginKey) || '0', 10);
+    localStorage.setItem(totalLoginKey, (totalLoginCount + 1).toString());
+    
+    // 获取今日登录次数
+    const todayLoginKey = `admin_today_login_${adminId}_${today}`;
+    const todayLoginCount = parseInt(localStorage.getItem(todayLoginKey) || '0', 10);
+    localStorage.setItem(todayLoginKey, (todayLoginCount + 1).toString());
+    
+    console.log(`登录计数已更新 - 总登录: ${totalLoginCount + 1}, 今日登录: ${todayLoginCount + 1}`);
+  } catch (error) {
+    console.error('更新登录计数失败:', error);
+  }
+};
+
 
 const router = useRouter();
 
@@ -436,6 +457,7 @@ const handleInputBlur = (field) => {
 
 // 密码登录
 const handleLogin = async () => {
+  if (isLoading.value) return;
   if (!form.value.username || !form.value.password) {
     ElMessage.warning('请输入账号和密码');
     return;
@@ -464,6 +486,13 @@ const handleLogin = async () => {
       sessionStorage.setItem('adminToken', res.data.token);
       sessionStorage.setItem('adminInfo', JSON.stringify(res.data.admin));
 
+      // 记录登录时间（用于计算在线时长）
+      sessionStorage.setItem('adminLoginTime', new Date().toISOString());
+
+      // 增加登录计数
+      const adminId = res.data.admin?.id || res.data.admin?.phone || 'default';
+      incrementLoginCount(adminId);
+
       console.log("token:", res.data.token)
       console.log("adminInfo:", res.data.admin)
       console.log("token:", res.token)
@@ -475,7 +504,7 @@ const handleLogin = async () => {
       ElMessage.error(res.message || '登录失败');
     }
   } catch (error) {
-    console.error('管理员登录错误:', error);
+ /*   console.error('管理员登录错误:', error);*/
     if (error.response) {
       // 服务器返回了错误响应
       const errorData = error.response.data;
@@ -566,6 +595,13 @@ const startFaceLogin = async () => {
       const responseData = response.data.data || response.data;
       sessionStorage.setItem('adminToken', responseData.token);
       sessionStorage.setItem('adminInfo', JSON.stringify(responseData.admin || responseData));
+
+      // 记录登录时间（用于计算在线时长）
+      sessionStorage.setItem('adminLoginTime', new Date().toISOString());
+
+      // 增加登录计数
+      const adminId = responseData.admin?.id || responseData.admin?.phone || 'default';
+      incrementLoginCount(adminId);
 
       ElMessage.success('人脸识别登录成功');
 
@@ -855,8 +891,8 @@ onUnmounted(() => {
 
 .login-card {
   width: 400px;
-  min-height: 520px;
-  max-height: 600px;
+  min-height: 420px;
+  max-height: 550px;
   background: linear-gradient(135deg,
     rgba(255, 255, 255, 0.95),
     rgba(240, 248, 255, 0.95));
@@ -880,33 +916,33 @@ onUnmounted(() => {
 /* 超炫科技头部设计 */
 .login-header {
   text-align: center;
-  margin-bottom: 25px;
+  margin-bottom: 15px;
 }
 
 .tech-logo {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .logo-ring {
   position: relative;
   width: 70px;
   height: 70px;
-  margin-bottom: 15px;
+  margin-bottom: 5px;
 }
 
 .inner-ring {
   width: 100%;
   height: 100%;
-  border: 3px solid #00ffff;
+  border: 3px solid #16a34a;
   border-radius: 50%;
   position: relative;
   animation: ring-spin 4s linear infinite;
   box-shadow:
-    0 0 20px #00ffff,
-    inset 0 0 20px rgba(0, 255, 255, 0.2);
+      0 0 20px rgba(22, 163, 74, 0.3),
+      inset 0 0 20px rgba(22, 163, 74, 0.1);
 }
 
 .inner-ring::before {
@@ -917,10 +953,10 @@ onUnmounted(() => {
   transform: translate(-50%, -50%);
   width: 70%;
   height: 70%;
-  border: 2px solid #00ff88;
+  border: 2px solid #22c55e;
   border-radius: 50%;
   animation: ring-spin 3s linear infinite reverse;
-  box-shadow: 0 0 15px #00ff88;
+  box-shadow: 0 0 15px rgba(34, 197, 94, 0.3);
 }
 
 .inner-ring::after {
@@ -931,7 +967,7 @@ onUnmounted(() => {
   transform: translate(-50%, -50%);
   width: 40%;
   height: 40%;
-  background: radial-gradient(circle, #00ffff, transparent);
+  background: radial-gradient(circle, #16a34a, transparent);
   border-radius: 50%;
   animation: core-pulse 2s ease-in-out infinite;
 }
@@ -942,7 +978,7 @@ onUnmounted(() => {
   left: -10px;
   width: calc(100% + 20px);
   height: calc(100% + 20px);
-  border: 1px solid rgba(0, 255, 255, 0.3);
+  border: 1px solid rgba(22, 163, 74, 0.3);
   border-radius: 50%;
   animation: pulse-wave 2s ease-in-out infinite;
 }
@@ -1014,7 +1050,7 @@ onUnmounted(() => {
 
 /* 超炫登录方式选择 */
 .login-methods {
-  margin-bottom: 25px;
+  margin-bottom: 15px;
 }
 
 .method-tabs {

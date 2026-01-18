@@ -7,8 +7,11 @@ import com.health.exception.BusinessException;
 import com.health.repository.Admin.AdminRepository;
 import com.health.repository.UserRepository;
 import jakarta.validation.Valid;
+import com.health.common.PageResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -196,6 +199,20 @@ public class AdminService {
     }
 
     /**
+     * 分页查询所有管理员
+     */
+    public PageResult<Admin> findAll(Pageable pageable) {
+        Page<Admin> page = adminRepository.findAll(pageable);
+        return new PageResult<>(
+            page.getContent(),
+            page.getTotalElements(),
+            page.getNumber() + 1,
+            page.getSize(),
+            page.getTotalPages()
+        );
+    }
+
+    /**
      * 更新人脸注册状态
      */
     @Transactional
@@ -215,5 +232,23 @@ public class AdminService {
                 .orElseThrow(() -> new BusinessException("管理员不存在"));
         admin.setPassword(passwordEncoder.encode(newPassword));
         return adminRepository.save(admin);
+    }
+
+    /**
+     * 批量删除管理员
+     */
+    @Transactional
+    public void deleteAdmins(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("请选择要删除的管理员");
+        }
+
+        // 禁止删除超级管理员
+        if (ids.contains(1L)) {
+            throw new BusinessException("无法删除超级管理员（ID=1）");
+        }
+
+        // 批量删除
+        adminRepository.deleteAllById(ids);
     }
 }

@@ -175,19 +175,36 @@ import principal1 from '@/assets/picture/principal/priincipal1.png';
 import principal2 from '@/assets/picture/principal/priincipal2.png';
 import principal3 from '@/assets/picture/principal/priincipal 3.png';
 import principal4 from '@/assets/picture/principal/priincipal4.png';
+import FooterBottom from "@/components/FooterBottom.vue";
 
 const bgImageUrl = ref(feedbackBackground);
 </script>
 
 <style scoped>
 .about-us-container {
+  position: relative;
+  overflow-x: hidden;
+  width: 100vw;
+  max-width: 100vw;
+  margin: 0;
+  padding: 0;
+  /* 突破父容器限制，从页面最顶部和左右边缘开始 */
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  /* 从页面最顶部开始，完全抵消所有可能的间距 */
+  margin-top: 0;
+  top: 0;
   min-height: 100vh;
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
-  padding: 24px 32px;
-  max-width: 1400px;
-  margin: 0 auto;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  /* 确保没有额外的间距 */
+  border: 0;
+  outline: 0;
 }
 
 /* 页面标题区 */
@@ -542,13 +559,15 @@ const bgImageUrl = ref(feedbackBackground);
 /* 响应式设计 */
 @media (max-width: 768px) {
   .about-us-container {
-    padding: 16px 12px;
+    padding: 16px 0;
     min-height: auto;
   }
 
   .page-header {
     padding: 20px 16px;
     margin-bottom: 24px;
+    margin-left: 16px;
+    margin-right: 16px;
   }
 
   .page-title {

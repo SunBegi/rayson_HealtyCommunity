@@ -172,13 +172,14 @@ public class ArticleMessageConsumer {
             Long userId = commentMessage.getUserId();
             String content = commentMessage.getContent();
             Long parentId = commentMessage.getParentId();
+            String location = commentMessage.getLocation(); // 获取位置信息
             if (content == null || content.trim().isEmpty()) {
                 log.error("评论内容不能为空，消息: {}", commentMessage);
                 channel.basicNack(message.getMessageProperties().getDeliveryTag(), false, false); // 拒绝消息且不再重新入队
                 return;
             }
-            // 保存评论
-            articleService.saveComment(articleId, userId, content, parentId);
+            // 保存评论（包含位置信息，永久存储）
+            articleService.saveComment(articleId, userId, content, parentId, location);
 
             // 创建评论事件
             ArticleCommentEvent commentEvent = new ArticleCommentEvent(articleId, userId, content, parentId);

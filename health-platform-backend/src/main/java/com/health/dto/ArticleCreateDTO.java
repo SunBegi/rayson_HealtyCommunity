@@ -22,7 +22,8 @@ public class ArticleCreateDTO {
     @Size(max = 100, message = "标题最长100字符")
     private String title;
 
-    @NotBlank(message = "内容不能为空")
+    // 内容改为可选，不再强制要求
+    @Size(max = 5000, message = "内容最长5000字符")
     private String content;
 
 

@@ -1,5 +1,6 @@
 package com.health.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.health.entity.DirectMessage;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,6 +20,7 @@ public class DirectMessageDTO {
     private DirectMessage.ContentType contentType;
     private String content;
     private Boolean isRead;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Shanghai")
     private LocalDateTime createdAt;
     private String clientMsgId;
     

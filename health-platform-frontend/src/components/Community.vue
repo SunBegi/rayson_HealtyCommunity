@@ -1,11 +1,33 @@
 <template>
 
 
-  <div class="Article-main-content"> <!-- 必须包含 .Article-main-content -->
+  <div class="Article-main-content" :class="{ 'author-page-layout': isAuthorPage }"> <!-- 必须包含 .Article-main-content -->
   <!-- 左侧侧边栏 -->
   <aside class="left-sidebar">
-    <section class="sidebar-block">
-      <h3 class="sidebar-title"><el-icon><Expand /></el-icon> &nbsp;健康分类</h3>
+    <!-- 作者主页：显示优质博主 -->
+    <section v-if="isAuthorPage" class="sidebar-block desktop-only blogger-block">
+      <h3 class="sidebar-title"><el-icon><svg t="1764694981409" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="3869" width="200" height="200"><path d="M0 0m512 0l0 0q512 0 512 512l0 0q0 512-512 512l0 0q-512 0-512-512l0 0q0-512 512-512Z" fill="#3afa46" p-id="3870" data-spm-anchor-id="a313x.search_index.0.i2.420d3a81j4XbAh" class="selected"></path><path d="M220.5696 312.9344H479.232v21.8112c-15.5648 2.0992-26.4192 5.4272-32.3072 10.1888-6.0416 4.6592-9.0624 12.032-9.0624 22.0672 0 14.2848 9.984 44.544 30.0544 90.8288 20.0704 46.2336 48.1792 104.1408 84.48 173.7216 37.9392-84.1216 64-144.7936 78.0288-181.9648 14.0288-37.3248 20.992-62.8736 20.992-76.8 0-11.6224-3.584-20.48-10.752-26.2144-7.168-5.888-19.1488-9.728-35.9424-11.52v-22.1184h199.5776v22.1184c-19.5584 1.4848-35.84 7.5776-48.9984 18.2272-13.056 10.8032-28.16 32.4608-45.056 65.28a4548.8128 4548.8128 0 0 0-75.9296 158.208 6932.5824 6932.5824 0 0 0-85.3504 194.4576c-13.568 24.832-56.5248 25.6512-68.4032 0-15.6672-32.1536-37.1712-76.3904-64.3584-132.9664-97.28-202.0864-161.3824-303.2064-192.0512-303.2064h-3.5328v-22.1184z" fill="#FFFFFF" p-id="3871" data-spm-anchor-id="a313x.search_index.0.i1.420d3a81j4XbAh" class=""></path></svg></el-icon> &nbsp;优质博主</h3>
+      <ul class="blogger-list">
+        <li v-for="(blogger, index) in topBloggers" :key="blogger.id" 
+            class="blogger-item"
+            @click="goToAuthorProfile(blogger.id)">
+          <img :src="blogger.avatar ? getFileUrl(blogger.avatar) : defaultAvatar" 
+               class="blogger-avatar" 
+               :alt="blogger.nickname">
+          <div class="blogger-info">
+            <el-tooltip 
+              :content="blogger.nickname" 
+              placement="top"
+              :disabled="!isNicknameTruncated(blogger.nickname)">
+              <div class="blogger-name">{{ blogger.nickname }}</div>
+            </el-tooltip>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <!-- 非作者主页：显示健康分类 -->
+    <section v-else class="sidebar-block desktop-only category-block">
+      <h3 class="sidebar-title"><el-icon><Expand /></el-icon> &nbsp;文章分类</h3>
       <ul class="category-list">
         <li v-for="category in categories" :key="category.id"
             class="category-item"
@@ -15,11 +37,47 @@
         </li>
       </ul>
     </section>
-    <section class="sidebar-block">
-      <h3 class="sidebar-title"><el-icon><Memo /></el-icon> &nbsp; 热门文章</h3>
+    
+    <section class="sidebar-block health-tips-block">
+      <h3 class="sidebar-title"> <el-icon><Opportunity /></el-icon> &nbsp; 健康小贴士</h3>
+      <div class="health-tips">
+        <p v-for="tip in healthTips" :key="tip">{{ tip }}</p>
+      </div>
+    </section>
+  </aside>
+
+  <!-- 中间主内容 -->
+  <div class="content-primary">
+    <!-- 移动端：折叠按钮和内容（放在文章内容上方） -->
+    <div class="mobile-toggle-buttons">
+      <button class="mobile-toggle-btn" @click="showCategoryMobile = !showCategoryMobile">
+        <el-icon><Expand /></el-icon>
+        <span>健康分类</span>
+        <el-icon class="toggle-icon" :class="{ 'rotated': showCategoryMobile }"><ArrowDown /></el-icon>
+      </button>
+      <button class="mobile-toggle-btn" @click="showHotArticlesMobile = !showHotArticlesMobile">
+        <el-icon><Memo /></el-icon>
+        <span>热门文章</span>
+        <el-icon class="toggle-icon" :class="{ 'rotated': showHotArticlesMobile }"><ArrowDown /></el-icon>
+      </button>
+    </div>
+    <!-- 移动端：健康分类内容 -->
+    <section class="mobile-content-block" :class="{ 'mobile-collapsed': !showCategoryMobile }">
+      <ul class="category-list">
+        <li v-for="category in categories" :key="category.id"
+            class="category-item"
+            :class="{ active: activeCategory === category.id }"
+            @click="switchCategory(category.id)">
+          <span>{{ category.name }}</span>
+        </li>
+      </ul>
+    </section>
+    <!-- 移动端：热门文章内容 -->
+    <section class="mobile-content-block hot-articles-block" :class="{ 'mobile-collapsed': !showHotArticlesMobile }">
       <ul class="hot-articles">
-        <li v-for="article in hotArticles" :key="article.id" class="article-item" @click="goToArticleDetail(article.id)">
-          <img :src="hot">
+        <li v-for="(article, index) in hotArticles" :key="article.id" class="article-item" @click="goToArticleDetail(article.id)">
+          <div v-if="index < 3" class="rank-badge rank-top">TOP{{ index + 1 }}</div>
+          <div v-else class="rank-badge rank-normal">{{ index + 1 }}</div>
           <div class="article-info">
             <span class="article-title">{{ article.title }}</span>
             <div class="article-stats">
@@ -30,16 +88,6 @@
         </li>
       </ul>
     </section>
-    <section class="sidebar-block">
-      <h3 class="sidebar-title"> <el-icon><Opportunity /></el-icon> &nbsp; 健康小贴士</h3>
-      <div class="health-tips">
-        <p v-for="tip in healthTips" :key="tip">{{ tip }}</p>
-      </div>
-    </section>
-  </aside>
-
-  <!-- 中间主内容 -->
-  <div class="content-primary">
     <!-- 初始加载状态 -->
     <div v-if="isLoading && articles.length === 0" class="loading">
       <el-skeleton :rows="3" animated />
@@ -71,29 +119,31 @@
   </div>
 
   <!-- 右侧边栏 -->
-  <aside class="content-sidebar">
-    <!-- 热门话题 -->
-    <section class="sidebar-block hot-topics">
-      <h3 class="sidebar-title">
-        <img :src="hot_total"> 今日热门话题&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-        <a onclick=""><el-icon><Refresh /></el-icon>刷新</a>
-      </h3>
-      <ul class="topic-list">
+  <aside class="content-sidebar" v-if="!isAuthorPage">
+    <!-- 右侧热门文章（仅社区文章列表页展示） -->
+    <section v-if="!isAuthorPage && !isArticleDetailPage" class="sidebar-block hot-articles-block">
+      <h3 class="sidebar-title"><el-icon><Memo /></el-icon> &nbsp; 热门文章</h3>
+      <ul class="hot-articles">
         <li
-            v-for="(topic, index) in hotTopics"
-            :key="topic.id"
-            class="topic-item"
-            :class="{ 'top3': index < 3 }"
+          v-for="(article, index) in hotArticles"
+          :key="article.id"
+          class="article-item"
+          @click="goToArticleDetail(article.id)"
         >
-          <span class="rank">{{ index + 1 }}.</span>
-          {{ topic.title }}
-          <span class="hot-tag" v-if="index < 3">HOT</span>
+          <div v-if="index < 3" class="rank-badge rank-top">TOP{{ index + 1 }}</div>
+          <div v-else class="rank-badge rank-normal">{{ index + 1 }}</div>
+          <div class="article-info">
+            <span class="article-title">{{ article.title }}</span>
+            <div class="article-stats">
+              <span class="like-count"><svg t="1765782197425" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1611" width="16" height="16"><path d="M512 901.746939c-13.583673 0-26.122449-4.179592-37.093878-13.061225-8.881633-7.314286-225.697959-175.020408-312.424489-311.379592C133.746939 532.37551 94.040816 471.24898 94.040816 384.522449c0-144.718367 108.146939-262.269388 240.326531-262.269388 67.395918 0 131.657143 30.82449 177.632653 84.636735 45.453061-54.334694 109.191837-84.636735 177.110204-84.636735 132.702041 0 240.326531 117.55102 240.326531 262.269388 0 85.159184-37.093878 143.673469-67.395919 191.216327l-1.044898 1.567346c-86.726531 136.359184-303.542857 304.587755-312.424489 311.379592-10.44898 8.359184-22.987755 13.061224-36.571429 13.061225z" fill="#E5404F" p-id="1612"></path></svg> {{ article.likeCount || 0 }}</span>
+              <span class="comment-count">💬 {{ article.commentCount || 0 }}</span>
+            </div>
+          </div>
         </li>
-
       </ul>
     </section>
     <!-- 健康数据统计 -->
-    <section class="sidebar-block health-stats">
+<!--    <section class="sidebar-block health-stats">
       <h3 class="sidebar-title">
         <el-icon><DataAnalysis /></el-icon> 健康数据
       </h3>
@@ -111,26 +161,100 @@
           <div class="stat-label">今日阅读</div>
         </div>
       </div>
-    </section>
+    </section>-->
   </aside>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watchEffect, nextTick, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, onMounted, watchEffect, nextTick, onUnmounted, onActivated, computed } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 
 import hot from '@/assets/hot.png';
-import hot_total from '@/assets/hot_total.png';
 import expert from '@/assets/expert.png';
 import { getArticles } from '@/api/article';
 import { ElMessage } from "element-plus";
 import { emitter } from "@/utils/eventBus.js";
-import { DataAnalysis, DocumentRemove } from '@element-plus/icons-vue';
+import { DataAnalysis, DocumentRemove, ArrowDown, UserFilled } from '@element-plus/icons-vue';
+import axios from '@/utils/axios.js';
+import { getFileUrl } from '@/utils/filePath.js';
+// import defaultAvatar from '@/assets/default-avatar.jpg';
+const defaultAvatar = '/logo.png';
+
+// 移动端折叠状态
+const showCategoryMobile = ref(false);
+const showHotArticlesMobile = ref(false);
 
 
 
 const router = useRouter();
+const route = useRoute();
+
+// 判断是否为作者主页
+const isAuthorPage = computed(() => {
+  return route.name === 'Author' || route.path.startsWith('/community/author/');
+});
+
+// 判断是否为文章详情页
+const isArticleDetailPage = computed(() => {
+  return route.name === 'ArticleDetail' || route.path.startsWith('/community/article/');
+});
+
+// 优质博主数据
+const topBloggers = ref([]);
+
+// 判断昵称是否被截断（用于tooltip显示）
+const isNicknameTruncated = (nickname) => {
+  if (!nickname) return false;
+  // 假设显示区域最多显示6个字符，超过则显示tooltip
+  return nickname.length > 6;
+};
+
+// 获取优质博主
+const fetchTopBloggers = async () => {
+  try {
+    const response = await axios.get('/api/user/top-bloggers');
+    // axios拦截器已经返回了response.data，所以直接检查response
+    // 后端返回格式：{success: true, code: "200", message: "...", data: [...]}
+    if (response && (response.code === '200' || response.success === true)) {
+      topBloggers.value = (response.data || []).slice(0, 6);
+    } else {
+      console.warn('获取优质博主响应格式异常:', response);
+      topBloggers.value = [];
+    }
+  } catch (error) {
+    // 静默失败，不显示错误提示（因为这不是关键功能）
+    // 只在开发环境打印日志
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('获取优质博主失败（已静默处理）:', error);
+    }
+    topBloggers.value = [];
+  }
+};
+
+// 跳转到作者主页
+const goToAuthorProfile = (authorId) => {
+  // 如果已经在作者主页，直接跳转（会触发watch重新加载数据）
+  if (isAuthorPage.value && route.params.id === String(authorId)) {
+    // 已经在同一个作者主页，不需要跳转
+    return;
+  }
+  
+  // 保存当前滚动位置（使用特定的 key 标识从社区页进入作者页）
+  const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+  console.log('跳转到作者主页前保存滚动位置:', currentScrollPosition);
+  console.log('当前页面高度:', document.documentElement.scrollHeight);
+  console.log('当前窗口高度:', window.innerHeight);
+  sessionStorage.setItem('communityScrollPositionFromAuthor', currentScrollPosition.toString());
+  console.log('已保存到 sessionStorage，键: communityScrollPositionFromAuthor，值:', currentScrollPosition);
+  
+  // 记录来源页面，用于返回时导航
+  router.push({
+    path: `/community/author/${authorId}`,
+    query: { from: 'community' }
+  });
+};
+
 // 文章数据
 const articles = ref([]);
 // 热门文章数据
@@ -171,8 +295,9 @@ const fetchArticles = async (isLoadMore = false) => {
     } else {
       isLoading.value = true;
       pagination.value.page = 1;
-      pagination.value.size = 4; // 重置为初始加载数量
-      articles.value = [];
+      pagination.value.size = 10; // 增加初始加载数量，确保能看到新文章
+      // 不清空现有文章，保留乐观更新的文章，在后续逻辑中处理
+      // articles.value = [];
     }
 
     const currentCategory = categories.value.find(cat => cat.id === activeCategory.value);
@@ -183,7 +308,9 @@ const fetchArticles = async (isLoadMore = false) => {
       page: pagination.value.page,
       size: pagination.value.size,
       tagName: currentCategory?.tagName,
-      sort: 'newest'
+      sort: 'newest',
+      // 添加时间戳避免缓存，确保获取最新数据
+      _t: Date.now()
     };
 
     console.log('API调用参数:', params);
@@ -227,9 +354,55 @@ const fetchArticles = async (isLoadMore = false) => {
     });
 
     if (isLoadMore) {
-      articles.value.push(...newArticles);
+      // 加载更多时，检查重复
+      const existingIds = new Set(articles.value.map(a => a.id || a.articleId))
+      const uniqueNewArticles = newArticles.filter(article => {
+        const articleId = article.id || article.articleId
+        return !existingIds.has(articleId)
+      })
+      articles.value.push(...uniqueNewArticles)
     } else {
-      articles.value = newArticles;
+      // 重新加载时，移除所有乐观更新的文章，避免重复
+      const existingOptimisticIds = new Set(
+        articles.value
+          .filter(a => a._isOptimistic)
+          .map(a => a.id || a.articleId)
+      )
+      
+      // 保存乐观更新的文章，稍后处理
+      const optimisticArticles = articles.value.filter(a => a._isOptimistic)
+      
+      // 过滤掉乐观更新的文章，保留真实数据
+      articles.value = articles.value.filter(a => !a._isOptimistic)
+      
+      // 添加新文章，确保不重复，新文章放在最前面
+      const existingIds = new Set(articles.value.map(a => a.id || a.articleId))
+      const uniqueNewArticles = newArticles.filter(article => {
+        const articleId = article.id || article.articleId
+        return !existingIds.has(articleId) && !existingOptimisticIds.has(articleId)
+      })
+      
+      // 按创建时间排序，最新的在前面
+      uniqueNewArticles.sort((a, b) => {
+        const timeA = new Date(a.createdAt || a.createTime || 0).getTime()
+        const timeB = new Date(b.createdAt || b.createTime || 0).getTime()
+        return timeB - timeA // 降序，最新的在前
+      })
+      
+      // 先添加真实文章
+      articles.value = uniqueNewArticles
+      
+      // 将乐观更新的文章添加到顶部（如果还没有被真实数据替换）
+      optimisticArticles.forEach(optArticle => {
+        const optId = optArticle.id || optArticle.articleId
+        const exists = articles.value.some(a => {
+          const articleId = a.id || a.articleId
+          return articleId === optId && !a._isOptimistic
+        })
+        if (!exists) {
+          articles.value.unshift(optArticle)
+        }
+      })
     }
 
     // 处理分页信息
@@ -321,7 +494,7 @@ const fetchHotArticles = async () => {
   try {
     const params = {
       page: 1,
-      size: 5,
+      size: 6,
       sort: 'likeCount' // 按点赞数排序
     };
 
@@ -329,7 +502,7 @@ const fetchHotArticles = async () => {
     const response = await getArticles(params);
     console.log('热门文章响应:', response);
 
-    hotArticles.value = (response.content || []).slice(0, 3).map(article => ({
+    hotArticles.value = (response.content || []).slice(0, 6).map(article => ({
       ...article,
       id: article.id || article.articleId
     }));
@@ -364,23 +537,27 @@ const goToArticleDetail = (articleId) => {
   }
 };
 
+// 监听路由变化，当进入作者主页时加载优质博主
+watchEffect(async () => {
+  if (isAuthorPage.value) {
+    await fetchTopBloggers();
+  }
+});
+
 // 初始化加载
 onMounted(async () => {
-  await fetchArticles();
-  await fetchHotArticles();
-
-  // 强制恢复滚动位置
-  const savedScrollPosition = sessionStorage.getItem('communityScrollPosition');
-  if (savedScrollPosition) {
-    const targetPosition = parseInt(savedScrollPosition);
-    console.log('恢复滚动位置到:', targetPosition);
-    
-    // 立即设置滚动位置
-    window.scrollTo(0, targetPosition);
-    
-    // 清理存储的位置
-    sessionStorage.removeItem('communityScrollPosition');
+  // 只在社区主页加载文章列表，作者主页和文章详情页不加载
+  if (!isAuthorPage.value && !isArticleDetailPage.value) {
+    await fetchArticles();
+    await fetchHotArticles();
   }
+  // 如果是作者主页，加载优质博主
+  if (isAuthorPage.value) {
+    await fetchTopBloggers();
+  }
+
+  // 恢复滚动位置（从作者页返回时由 watch 处理，这里只处理其他情况）
+  // 注意：从作者页返回时，query 参数可能不存在，所以通过 watch 检测路由变化来处理
 
   // 记录页面加载时的滚动位置
   const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
@@ -390,6 +567,187 @@ onMounted(async () => {
   window.addEventListener('scroll', handleScroll, { passive: true });
 });
 
+// 路由变化时，返回社区主页重新拉取热门文章和列表
+watch(
+  () => route.fullPath,
+  async (newPath, oldPath) => {
+    console.log('路由变化:', { from: oldPath, to: newPath, isAuthorPage: isAuthorPage.value, isArticleDetailPage: isArticleDetailPage.value });
+    
+    // 等待 nextTick 确保 computed 值已更新
+    await nextTick();
+    
+    // 当从作者页或文章详情页返回到社区主页时，重新加载数据
+    const wasAuthorPage = oldPath && oldPath.startsWith('/community/author/');
+    const wasArticlePage = oldPath && oldPath.startsWith('/community/article/');
+    const isNowCommunityHome = (newPath === '/community' || newPath === '/community/') && 
+                               !isAuthorPage.value && !isArticleDetailPage.value;
+    
+    // 如果从子页面返回到社区主页，重新加载数据
+    if ((wasAuthorPage || wasArticlePage) && isNowCommunityHome) {
+      console.log('从子页面返回社区主页，重新加载数据');
+      // 清空现有数据，确保重新加载
+      articles.value = [];
+      pagination.value.page = 1;
+      pagination.value.hasMore = true;
+      
+      // 先加载数据
+      await fetchArticles(false);
+      await fetchHotArticles();
+      
+      // 等待 DOM 更新
+      await nextTick();
+      
+      // 恢复滚动位置（等待数据加载完成）
+      await restoreScrollPosition();
+      return;
+    }
+    
+    // 其他情况：只在社区主页时加载数据
+    if (isNowCommunityHome) {
+      // 如果当前没有数据，重新加载
+      if (articles.value.length === 0) {
+        console.log('社区主页无数据，重新加载');
+        await fetchArticles(false);
+        await fetchHotArticles();
+      }
+      
+      // 如果不是从作者页返回，也尝试恢复滚动位置（可能是从其他页面返回）
+      if (!wasAuthorPage) {
+        await restoreScrollPosition();
+      }
+    }
+  },
+  { immediate: false }
+);
+
+// 恢复滚动位置的函数（从作者页返回时使用）
+const restoreScrollPosition = async () => {
+  // 优先检查从作者页返回的滚动位置
+  let savedScrollPosition = sessionStorage.getItem('communityScrollPositionFromAuthor');
+  let storageKey = 'communityScrollPositionFromAuthor';
+  
+  console.log('尝试恢复滚动位置，检查 sessionStorage:');
+  console.log('communityScrollPositionFromAuthor:', sessionStorage.getItem('communityScrollPositionFromAuthor'));
+  console.log('communityScrollPosition:', sessionStorage.getItem('communityScrollPosition'));
+  
+  // 如果没有，检查从文章详情页返回的滚动位置
+  if (!savedScrollPosition) {
+    savedScrollPosition = sessionStorage.getItem('communityScrollPosition');
+    storageKey = 'communityScrollPosition';
+  }
+  
+  if (!savedScrollPosition) {
+    console.log('没有保存的滚动位置，所有 sessionStorage 键:', Object.keys(sessionStorage));
+    return;
+  }
+  
+  const targetPosition = parseInt(savedScrollPosition);
+  console.log('准备恢复滚动位置到:', targetPosition, '来源:', storageKey);
+  
+  // 等待 DOM 更新完成
+  await nextTick();
+  
+  // 等待页面渲染完成，使用 Promise 确保等待完成
+  return new Promise((resolve) => {
+    // 增加延迟时间，确保文章列表完全渲染
+    setTimeout(() => {
+      // 尝试多次恢复，确保滚动位置正确
+      let attempts = 0;
+      const maxAttempts = 10; // 增加最大尝试次数
+      
+      const tryScroll = () => {
+        attempts++;
+        const documentHeight = document.documentElement.scrollHeight;
+        const windowHeight = window.innerHeight;
+        
+        // 如果目标位置超出文档高度，等待内容加载
+        if (targetPosition > documentHeight - windowHeight && attempts < maxAttempts) {
+          console.log(`文档高度不足 (${documentHeight}px)，等待内容加载 (${attempts}/${maxAttempts})...`);
+          setTimeout(tryScroll, 300); // 增加等待时间
+          return;
+        }
+        
+        // 执行平滑滚动（添加缓冲效果）
+        const currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+        const distance = Math.abs(targetPosition - currentScroll);
+        const duration = Math.min(800, Math.max(300, distance * 0.5)); // 根据距离计算滚动时间，最多800ms，最少300ms
+        const startTime = performance.now();
+        
+        console.log('开始平滑滚动:', {
+          起始位置: currentScroll,
+          目标位置: targetPosition,
+          距离: distance,
+          持续时间: duration + 'ms'
+        });
+        
+        const smoothScroll = (currentTime) => {
+          const elapsed = currentTime - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          
+          // 使用缓动函数（ease-out）使滚动更自然
+          const easeOut = 1 - Math.pow(1 - progress, 3);
+          const currentPosition = currentScroll + (targetPosition - currentScroll) * easeOut;
+          
+          window.scrollTo({
+            top: currentPosition,
+            behavior: 'auto'
+          });
+          
+          if (progress < 1) {
+            requestAnimationFrame(smoothScroll);
+          } else {
+            // 确保最终位置准确
+            window.scrollTo({
+              top: targetPosition,
+              behavior: 'auto'
+            });
+            
+            // 验证滚动是否成功
+            setTimeout(() => {
+              const finalScroll = window.pageYOffset || document.documentElement.scrollTop;
+              console.log('滚动位置恢复完成:', {
+                目标: targetPosition,
+                实际: finalScroll,
+                差异: Math.abs(finalScroll - targetPosition)
+              });
+              
+              // 清理存储的位置
+              sessionStorage.removeItem(storageKey);
+              if (storageKey === 'communityScrollPositionFromAuthor') {
+                // 同时清理旧的滚动位置（如果存在）
+                sessionStorage.removeItem('communityScrollPosition');
+              }
+              resolve();
+            }, 50);
+          }
+        };
+        
+        requestAnimationFrame(smoothScroll);
+      };
+      
+      tryScroll();
+    }, 500); // 增加初始延迟到 500ms，确保数据加载完成
+  });
+};
+
+// 组件被激活时（keep-alive 场景），检查是否需要重新加载数据
+onActivated(async () => {
+  console.log('Community组件被激活，当前路由:', route.fullPath);
+  
+  // 如果是在社区主页且没有数据，重新加载
+  if (!isAuthorPage.value && !isArticleDetailPage.value) {
+    if (articles.value.length === 0) {
+      console.log('组件激活时发现无数据，重新加载');
+      await fetchArticles(false);
+      await fetchHotArticles();
+      await nextTick();
+    }
+    
+    // 恢复滚动位置
+    await restoreScrollPosition();
+  }
+});
+
 // 清理监听器
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
@@ -397,17 +755,6 @@ onUnmounted(() => {
     clearTimeout(scrollTimer.value);
   }
 });
-
-// 模拟数据
-const hotTopics = ref([
-  { id: 1, title: '新冠疫苗加强针接种注意事项' },
-  { id: 2, title: '如何预防季节性流感' },
-  { id: 3, title: '心血管疾病早期症状识别' },
-  { id: 4, title: '夏季防暑降温小技巧' },
-  { id: 5, title: '儿童营养膳食搭配指南' }
-]);
-
-
 
 const healthTips = ref([
   '保持充足的睡眠对健康至关重要。',
@@ -422,63 +769,391 @@ const healthTips = ref([
 // 添加文章后显示
 const handleRefresh = async (event) => {
   if (event.type === 'add') {
-    // 显示带有动画的成功提示
-    const message = ElMessage.success({
-      message: '文章发布成功',
+    // 检查文章数据是否存在
+    if (!event.article) {
+      console.error('文章数据不存在，无法刷新:', event)
+      ElMessage.warning('文章发布成功，但数据获取失败，请刷新页面查看')
+      // 直接刷新文章列表
+      await fetchArticles(false)
+      return
+    }
+
+    // 显示成功提示
+    ElMessage.success({
+      message: '文章发布成功，正在同步...',
       duration: 2000,
       customClass: 'success-message',
       offset: 60
     })
 
-    // 乐观更新：立即显示新文章（带骨架屏效果）
+    // 确保新文章有完整的 author 信息
+    const newArticle = event.article
+    if (!newArticle.author || !newArticle.author.nickname) {
+      // 如果 author 信息不完整，从当前用户信息中获取
+      try {
+        const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+        if (userInfo.id && userInfo.nickname) {
+          newArticle.author = {
+            id: userInfo.id,
+            nickname: userInfo.nickname,
+            avatar: userInfo.avatar || null
+          }
+        }
+      } catch (error) {
+        console.error('获取用户信息失败:', error)
+      }
+    }
+
+    // 乐观更新：立即显示新文章（带加载状态）
     const optimisticArticle = {
-      ...event.article,
+      ...newArticle,
       isLiked: false,
       likeCount: 0,
       commentCount: 0,
       collection: 0,
       _isOptimistic: true, // 标记为乐观更新
-      _skeleton: true // 标记为骨架屏状态
+      _isLoading: true, // 标记为加载状态
+      _bufferProgress: 0 // 缓冲进度
     }
 
-    articles.value.unshift(optimisticArticle)
+    // 检查是否已存在相同ID的文章，避免重复
+    const existingIndex = articles.value.findIndex(a => 
+      (a.id === optimisticArticle.id || a.articleId === optimisticArticle.id || a.articleId === optimisticArticle.articleId) && 
+      !a._isOptimistic
+    )
+    
+    if (existingIndex === -1) {
+      // 不存在重复，添加到列表顶部
+      articles.value.unshift(optimisticArticle)
+    } else {
+      // 已存在，更新现有文章
+      articles.value[existingIndex] = {
+        ...articles.value[existingIndex],
+        ...optimisticArticle,
+        _isOptimistic: true,
+        _isLoading: true,
+        _bufferProgress: 0
+      }
+    }
 
-    // 3秒后静默同步真实数据
+    // 滚动到顶部，显示新文章
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+
+    // 缓冲效果：模拟进度条，2秒后刷新数据（给后端足够时间保存文章）
+    const bufferDuration = 2000 // 缓冲时间2秒
+    const progressInterval = 50 // 每50ms更新一次进度
+    const progressStep = (progressInterval / bufferDuration) * 100
+
+    const progressTimer = setInterval(() => {
+      const articleIndex = articles.value.findIndex(a => {
+        const articleId = a.id || a.articleId
+        const optimisticId = optimisticArticle.id || optimisticArticle.articleId
+        return articleId === optimisticId && a._isOptimistic
+      })
+
+      if (articleIndex !== -1) {
+        articles.value[articleIndex]._bufferProgress = Math.min(
+          (articles.value[articleIndex]._bufferProgress || 0) + progressStep,
+          100
+        )
+      }
+    }, progressInterval)
+
+    // 缓冲结束后刷新数据
     setTimeout(async () => {
+      clearInterval(progressTimer)
+      
       try {
-        await fetchArticles()
-
-        // 移除骨架屏状态
-        articles.value = articles.value.map(article => {
-          if (article._isOptimistic) {
-            return {
-              ...article,
-              _skeleton: false
-            }
-          }
-          return article
+        // 更新文章状态为同步中
+        const articleIndex = articles.value.findIndex(a => {
+          const articleId = a.id || a.articleId
+          const optimisticId = optimisticArticle.id || optimisticArticle.articleId
+          return articleId === optimisticId && a._isOptimistic
         })
+        
+        if (articleIndex !== -1) {
+          articles.value[articleIndex]._bufferProgress = 100
+          articles.value[articleIndex]._isLoading = true
+        }
 
-        // 5秒后完全移除乐观更新标记
-        setTimeout(() => {
-          articles.value = articles.value.filter(article => !article._isOptimistic)
-        }, 2000)
+        // 保存乐观更新的文章ID，用于后续查找
+        const optimisticArticleId = optimisticArticle.id || optimisticArticle.articleId
 
-      } catch (err) {
-        console.error('同步失败:', err)
-        // 保持乐观更新状态，但移除骨架屏
-        articles.value = articles.value.map(article => {
-          if (article._isOptimistic) {
+        console.log('缓冲结束，开始同步文章，文章ID:', optimisticArticleId)
+        console.log('当前文章列表数量（包含乐观更新）:', articles.value.length)
+        
+        // 等待一小段时间，确保后端已经保存好文章（数据库事务提交）
+        await new Promise(resolve => setTimeout(resolve, 800))
+        
+        console.log('开始同步文章，期望找到文章ID:', optimisticArticleId)
+        
+        // 只获取第一页的文章，用于查找新发布的文章（不重置整个列表）
+        try {
+          const currentCategory = categories.value.find(cat => cat.id === activeCategory.value);
+          const params = {
+            page: 1,
+            size: 20, // 获取前20篇文章，确保能找到新文章
+            tagName: currentCategory?.tagName,
+            sort: 'newest',
+            _t: Date.now()
+          };
+
+          const response = await getArticles(params);
+          
+          // 处理不同格式的API响应
+          let articlesData = [];
+          if (response.content) {
+            articlesData = response.content;
+          } else if (response.data && response.data.list) {
+            articlesData = response.data.list;
+          } else if (Array.isArray(response)) {
+            articlesData = response;
+          } else if (response.data && Array.isArray(response.data)) {
+            articlesData = response.data;
+          } else if (response.records) {
+            articlesData = response.records;
+          }
+          
+          // 处理文章数据
+          const newArticles = articlesData.map(article => {
+            const articleId = article.id || article.articleId;
             return {
               ...article,
-              _skeleton: false,
+              id: articleId,
+              articleId: articleId,
+              isLiked: article.isLiked || false,
+              likeCount: article.likeCount || 0,
+              commentCount: article.commentCount || 0,
+              collection: article.collection || 0,
+              viewCount: article.viewCount || 0
+            };
+          });
+          
+          // 查找新文章在获取的数据中的位置
+          const foundNewArticle = newArticles.find(a => {
+            const articleId = a.id || a.articleId
+            return articleId === optimisticArticleId
+          })
+          
+          // 查找当前列表中乐观更新的文章位置
+          const optimisticIndex = articles.value.findIndex(a => {
+            const articleId = a.id || a.articleId
+            return articleId === optimisticArticleId && a._isOptimistic
+          })
+          
+          if (foundNewArticle && optimisticIndex !== -1) {
+            console.log('找到新文章，更新本地列表')
+            // 找到新文章，用真实数据替换乐观更新的文章
+            articles.value[optimisticIndex] = {
+              ...foundNewArticle,
+              _isOptimistic: false,
+              _isLoading: false,
+              _bufferProgress: undefined
+            }
+            // 确保新文章在顶部
+            if (optimisticIndex > 0) {
+              const article = articles.value.splice(optimisticIndex, 1)[0]
+              articles.value.unshift(article)
+            }
+          } else if (foundNewArticle && optimisticIndex === -1) {
+            // 新文章在服务器上存在，但本地列表中没有乐观更新标记（可能是其他情况）
+            // 检查是否已存在（非乐观更新）
+            const existingIndex = articles.value.findIndex(a => {
+              const articleId = a.id || a.articleId
+              return articleId === optimisticArticleId && !a._isOptimistic
+            })
+            
+            if (existingIndex === -1) {
+              // 不存在，添加到顶部
+              articles.value.unshift({
+                ...foundNewArticle,
+                _isOptimistic: false,
+                _isLoading: false,
+                _bufferProgress: undefined
+              })
+            } else {
+              // 已存在，更新数据
+              articles.value[existingIndex] = {
+                ...foundNewArticle,
+                _isOptimistic: false,
+                _isLoading: false,
+                _bufferProgress: undefined
+              }
+              // 确保在顶部
+              if (existingIndex > 0) {
+                const article = articles.value.splice(existingIndex, 1)[0]
+                articles.value.unshift(article)
+              }
+            }
+          } else if (optimisticIndex !== -1) {
+            console.warn('新文章未在服务器上找到，保留乐观更新文章')
+            // 未找到，保留乐观更新文章，但移除加载状态
+            articles.value[optimisticIndex] = {
+              ...articles.value[optimisticIndex],
+              _isLoading: false,
+              _bufferProgress: 100,
+              _syncError: true
+            }
+            
+            // 延迟重试一次（静默刷新，不显示错误）
+            setTimeout(async () => {
+              try {
+                const retryParams = {
+                  page: 1,
+                  size: 20,
+                  tagName: currentCategory?.tagName,
+                  sort: 'newest',
+                  _t: Date.now()
+                }
+                const retryResponse = await getArticles(retryParams)
+                
+                let retryArticlesData = [];
+                if (retryResponse.content) {
+                  retryArticlesData = retryResponse.content;
+                } else if (retryResponse.data && retryResponse.data.list) {
+                  retryArticlesData = retryResponse.data.list;
+                } else if (Array.isArray(retryResponse)) {
+                  retryArticlesData = retryResponse;
+                } else if (retryResponse.data && Array.isArray(retryResponse.data)) {
+                  retryArticlesData = retryResponse.data;
+                }
+                
+                const retryFound = retryArticlesData.find(a => {
+                  const articleId = a.id || a.articleId
+                  return articleId === optimisticArticleId
+                })
+                
+                if (retryFound) {
+                  const retryOptimisticIndex = articles.value.findIndex(a => {
+                    const articleId = a.id || a.articleId
+                    return articleId === optimisticArticleId && a._isOptimistic
+                  })
+                  
+                  if (retryOptimisticIndex !== -1) {
+                    const processedArticle = {
+                      ...retryFound,
+                      id: retryFound.id || retryFound.articleId,
+                      articleId: retryFound.id || retryFound.articleId,
+                      isLiked: retryFound.isLiked || false,
+                      likeCount: retryFound.likeCount || 0,
+                      commentCount: retryFound.commentCount || 0,
+                      collection: retryFound.collection || 0,
+                      viewCount: retryFound.viewCount || 0,
+                      _isOptimistic: false,
+                      _isLoading: false,
+                      _bufferProgress: undefined
+                    }
+                    
+                    // 替换乐观更新文章
+                    articles.value[retryOptimisticIndex] = processedArticle
+                    
+                    // 确保在顶部
+                    if (retryOptimisticIndex > 0) {
+                      const article = articles.value.splice(retryOptimisticIndex, 1)[0]
+                      articles.value.unshift(article)
+                    }
+                  }
+                }
+              } catch (err) {
+                console.warn('重试同步失败，保留乐观更新文章:', err)
+              }
+            }, 3000) // 3秒后重试
+          }
+          
+          console.log('文章同步完成，当前文章数量:', articles.value.length)
+        } catch (syncError) {
+          console.error('同步文章失败:', syncError)
+          // 保留乐观更新文章，但标记同步错误
+          const optimisticIndex = articles.value.findIndex(a => {
+            const articleId = a.id || a.articleId
+            return articleId === optimisticArticleId && a._isOptimistic
+          })
+          
+          if (optimisticIndex !== -1) {
+            articles.value[optimisticIndex] = {
+              ...articles.value[optimisticIndex],
+              _isLoading: false,
+              _bufferProgress: 100,
               _syncError: true
             }
           }
+          
+          throw syncError // 重新抛出错误，让外层catch处理
+        }
+
+        // 等待DOM更新
+        await nextTick()
+        await new Promise(resolve => setTimeout(resolve, 300))
+
+        // 刷新成功后，滚动到新文章位置
+        nextTick(() => {
+          if (optimisticArticleId) {
+            // 尝试多种选择器查找新文章
+            setTimeout(() => {
+              let articleElement = document.querySelector(`.article-item[data-id="${optimisticArticleId}"]`)
+              
+              // 如果找不到，尝试通过文章标题查找
+              if (!articleElement && optimisticArticle.title) {
+                const allItems = document.querySelectorAll('.article-item')
+                for (const item of allItems) {
+                  const titleEl = item.querySelector('.article-title')
+                  if (titleEl && titleEl.textContent.trim() === optimisticArticle.title.trim()) {
+                    articleElement = item
+                    break
+                  }
+                }
+              }
+              
+              if (articleElement) {
+                articleElement.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                // 添加高亮效果
+                articleElement.style.transition = 'all 0.3s ease'
+                articleElement.style.boxShadow = '0 4px 16px rgba(135, 208, 104, 0.4)'
+                setTimeout(() => {
+                  articleElement.style.boxShadow = ''
+                }, 2000)
+              } else {
+                // 如果找不到，滚动到顶部（新文章应该在顶部）
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }
+            }, 300)
+          } else {
+            // 没有ID，直接滚动到顶部
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }
+        })
+
+        ElMessage.success({
+          message: '文章已同步',
+          duration: 1500,
+          offset: 60
+        })
+
+      } catch (err) {
+        console.error('同步失败:', err)
+        // 保持乐观更新状态，但移除加载状态
+        articles.value = articles.value.map(article => {
+          if (article._isOptimistic) {
+            const articleId = article.id || article.articleId
+            const optimisticId = optimisticArticle.id || optimisticArticle.articleId
+            if (articleId === optimisticId) {
+              return {
+                ...article,
+                _isLoading: false,
+                _syncError: true
+              }
+            }
+          }
           return article
         })
+        
+        ElMessage.warning({
+          message: '同步失败，请刷新页面查看',
+          duration: 2000,
+          offset: 60
+        })
       }
-    }, 3000)
+    }, bufferDuration)
   }
 }
 
@@ -486,15 +1161,49 @@ const handleRefresh = async (event) => {
 const handleDeleteArticle = (articleId) => {
   fetchArticles();
 }
+
+// 处理WebSocket文章状态更新
+const handleArticleStateUpdate = (updateData) => {
+  console.log('[Community] 收到文章状态更新:', updateData);
+  const { articleId, count, eventType, isActive } = updateData;
+
+  // 查找并更新文章
+  const articleIndex = articles.value.findIndex(article => {
+    const currentId = article.id || article.articleId;
+    return currentId === articleId;
+  });
+
+  if (articleIndex !== -1) {
+    const article = articles.value[articleIndex];
+    if (eventType === 'LIKE') {
+      article.likeCount = count;
+      article.isLiked = isActive;
+    } else if (eventType === 'COMMENT') {
+      article.commentCount = count;
+    } else if (eventType === 'COLLECT') {
+      article.collection = count;
+      article.isCollected = isActive;
+    }
+    // 触发响应式更新
+    articles.value = [...articles.value];
+    console.log('[Community] 文章状态已更新:', article);
+  } else {
+    console.warn('[Community] 未找到要更新的文章:', articleId);
+  }
+};
+
 onMounted(() => {
   /*监听删除*/
   emitter.on('delete-article', handleDeleteArticle);
   /*监听新增*/
   emitter.on('refresh-articles', handleRefresh);
+  /*监听WebSocket文章状态更新*/
+  emitter.on('article-state-update', handleArticleStateUpdate);
 });
 
 onUnmounted(() => {
   emitter.off('refresh-articles', handleRefresh);
+  emitter.off('article-state-update', handleArticleStateUpdate);
 });
 
 
@@ -535,6 +1244,56 @@ onUnmounted(() => {
   font-size: 14px;
 }
 
+/* 优质博主列表样式 */
+.blogger-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.blogger-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(16, 185, 129, 0.1);
+}
+
+.blogger-item:hover {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.8) 0%, rgba(236, 253, 245, 0.8) 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.blogger-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(16, 185, 129, 0.2);
+}
+
+.blogger-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.blogger-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 /* 热门文章样式 */
 .hot-articles {
   list-style: none;
@@ -560,10 +1319,37 @@ onUnmounted(() => {
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
 }
 
+.hot-articles .article-item:hover {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.8) 0%, rgba(236, 253, 245, 0.8) 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.18);
+}
+
 .article-item img {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+}
+.rank-badge {
+  min-width: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(255, 123, 61, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rank-badge.rank-top {
+  background: linear-gradient(135deg, #ffbb55 0%, #ff7b3d 100%);
+  color: #fff;
+}
+.rank-badge.rank-normal {
+  background: linear-gradient(135deg, rgba(255, 187, 85, 0.8) 0%, rgba(255, 123, 61, 0.7) 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(255, 123, 61, 0.5);
 }
 
 .article-info {
@@ -703,8 +1489,168 @@ onUnmounted(() => {
   margin: 0;
 }
 
+/* 移动端折叠按钮样式 - 默认隐藏，只在移动端显示 */
+.mobile-toggle-buttons {
+  display: none; /* 默认隐藏，只在移动端显示 */
+}
+
+.mobile-toggle-btn {
+  display: none; /* 默认隐藏，只在移动端显示 */
+}
+
+/* 移动端内容块 - 默认隐藏，只在移动端显示 */
+.mobile-content-block {
+  display: none !important; /* 默认隐藏，只在移动端显示 */
+}
+
 /* 响应式设计 */
 @media (max-width: 768px) {
+  /* 移动端折叠按钮容器显示 */
+  .mobile-toggle-buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    width: 100%;
+  }
+
+  /* 移动端折叠按钮显示 */
+  .mobile-toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    background: linear-gradient(135deg, #87d068 0%, #52c41a 100%);
+    color: white;
+    border: none;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+  }
+
+  .mobile-toggle-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+  }
+
+  .mobile-toggle-btn .el-icon {
+    font-size: 0.875rem;
+  }
+
+  .mobile-toggle-btn .toggle-icon {
+    transition: transform 0.3s ease;
+    font-size: 0.75rem;
+    margin-left: auto;
+  }
+
+  .mobile-toggle-btn .toggle-icon.rotated {
+    transform: rotate(180deg);
+  }
+
+  .mobile-toggle-btn span {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* 移动端：桌面端侧边栏块隐藏 */
+  .sidebar-block.desktop-only {
+    display: none !important;
+  }
+
+  /* 移动端内容块样式 */
+  .mobile-content-block {
+    display: block !important; /* 确保在移动端显示 */
+    background: white;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    max-height: 1000px;
+    overflow: visible;
+    transition: all 0.3s ease;
+  }
+
+  .mobile-content-block.mobile-collapsed {
+    display: none !important;
+    max-height: 0 !important;
+    padding: 0 !important;
+    margin-bottom: 0 !important;
+    overflow: hidden !important;
+    opacity: 0;
+  }
+
+  @keyframes slideDown {
+    from {
+      opacity: 0;
+      max-height: 0;
+      overflow: hidden;
+    }
+    to {
+      opacity: 1;
+      max-height: 1000px;
+      overflow: visible;
+    }
+  }
+
+  /* 移动端：缩小健康分类和热门文章内容 */
+  .sidebar-block .category-item {
+    padding: 0.5rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    margin-bottom: 0.375rem !important;
+  }
+
+  .sidebar-block .category-item span {
+    font-size: 0.75rem !important;
+  }
+
+  .sidebar-block .sidebar-title {
+    font-size: 0.875rem !important;
+    margin-bottom: 0.75rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+
+  .sidebar-block .sidebar-title .el-icon {
+    font-size: 0.875rem !important;
+  }
+
+  .hot-articles .article-item {
+    padding: 0.5rem !important;
+    margin-bottom: 0.5rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .hot-articles .article-item img {
+    width: 40px !important;
+    height: 40px !important;
+    flex-shrink: 0;
+  }
+
+  .hot-articles .article-title {
+    font-size: 0.75rem !important;
+    margin-bottom: 0.25rem !important;
+    line-height: 1.3 !important;
+  }
+
+  .hot-articles .article-stats {
+    font-size: 0.65rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .sidebar-block {
+    padding: 0.75rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  /* 隐藏今日热门话题和健康数据（仅移动端） */
+  .hot-topics,
+  .health-stats {
+    display: none !important;
+  }
+
   .content-primary {
     min-height: auto; /* 移除固定高度 */
     padding-bottom: 30px; /* 增大底部间距 */
@@ -793,6 +1739,13 @@ onUnmounted(() => {
   top: 80px;
   height: fit-content;
 }
+.Article-main-content.author-page-layout .content-primary {
+  flex: 5;
+  min-width: 0;
+}
+.Article-main-content.author-page-layout .left-sidebar {
+  max-width: 260px;
+}
 
 /* 侧边栏模块 */
 .sidebar-block {
@@ -801,6 +1754,20 @@ onUnmounted(() => {
   padding: 24px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   margin-bottom: 24px;
+}
+.sidebar-block.blogger-block,
+.sidebar-block.health-tips-block,
+.sidebar-block.hot-articles-block,
+.sidebar-block.category-block {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.25) 0%, rgba(236, 253, 245, 0.25) 100%);
+  transition: background 0.3s ease;
+}
+
+.sidebar-block.blogger-block:hover,
+.sidebar-block.health-tips-block:hover,
+.sidebar-block.hot-articles-block:hover,
+.sidebar-block.category-block:hover {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.55) 0%, rgba(236, 253, 245, 0.55) 100%);
 }
 
 .sidebar-block .sidebar-title {
@@ -838,8 +1805,14 @@ onUnmounted(() => {
   margin-bottom: 8px;
   color: #666;
   padding: 8px;
-  background: #f9f9f9;
+  background: transparent;
   border-radius: 4px;
+  transition: background 0.3s ease;
+  cursor: default;
+}
+
+.sidebar-block .health-tips p:hover {
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.8) 0%, rgba(236, 253, 245, 0.8) 100%);
 }
 
 /* 话题列表 */
@@ -919,10 +1892,12 @@ onUnmounted(() => {
   color: #ddd;
 }
 
+/* 响应式设计 - 平板 */
 @media (max-width: 1024px) {
   .Article-main-content {
     flex-direction: column;
     gap: 1.5rem;
+    padding: 1rem 1.5rem;
   }
   
   .left-sidebar,
@@ -935,13 +1910,29 @@ onUnmounted(() => {
   .content-primary {
     width: 100%;
   }
+
+  .sidebar-block {
+    padding: 20px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
 }
 
+/* 响应式设计 - 移动端（768px以下） */
 @media (max-width: 768px) {
+  /* 隐藏今日热门话题和健康数据（仅移动端） */
+  .hot-topics,
+  .health-stats {
+    display: none !important;
+  }
+
   .Article-main-content {
-    margin-top: 20px;
-    padding: 1rem;
-    gap: 1.5rem; /* 增大间距 */
+    margin-top: 15px;
+    padding: 0.75rem;
+    gap: 1.25rem;
     flex-direction: column;
   }
 
@@ -950,107 +1941,19 @@ onUnmounted(() => {
     position: static;
     min-width: auto;
     width: 100%;
-    order: 2; /* 侧边栏放在内容后面 */
+    order: 2;
   }
   
   .content-primary {
-    order: 1; /* 主内容在前面 */
+    order: 1;
     width: 100%;
     min-width: 0;
-    padding-bottom: 30px; /* 确保底部有足够空间 */
+    padding-bottom: 20px;
   }
   
   .sidebar-block {
-    padding: 20px 16px; /* 增大内边距 */
-    margin-bottom: 20px; /* 增大间距 */
-  }
-  
-  .sidebar-block .sidebar-title {
-    font-size: 18px; /* 增大字体 */
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-  }
-  
-  .category-item {
-    padding: 14px 16px; /* 增大内边距 */
-    font-size: 15px; /* 增大字体 */
-    margin-bottom: 10px;
-  }
-  
-  .article-item {
-    padding: 16px; /* 增大内边距 */
-    flex-direction: column;
-    gap: 12px; /* 增大间距 */
-    margin-bottom: 16px;
-  }
-  
-  .article-item img {
-    width: 100%;
-    max-width: 100%;
-    height: auto;
-  }
-  
-  .article-info {
-    width: 100%;
-  }
-  
-  .article-info .article-title {
-    font-size: 17px; /* 增大字体 */
-    margin-bottom: 10px;
-    line-height: 1.5;
-  }
-  
-  .article-info .article-summary {
-    font-size: 15px; /* 增大字体 */
-    line-height: 1.7;
-  }
-  
-  .stat-item {
-    padding: 16px 12px; /* 增大内边距 */
-  }
-  
-  .stat-number {
-    font-size: 24px; /* 增大字体 */
-  }
-  
-  .stat-label {
-    font-size: 14px; /* 增大字体 */
-  }
-  
-  .topic-item {
-    padding: 14px 0; /* 增大内边距 */
-    font-size: 15px; /* 增大字体 */
-  }
-  
-  .carousel-container .el-carousel__item h3 {
-    font-size: 16px; /* 增大字体 */
-  }
-  
-  .carousel-title {
-    font-size: 16px;
-    width: 90%;
-    padding: 8px 16px;
-    bottom: 10px;
-  }
-
-  .app-header {
-    padding: 0 1rem;
-  }
-
-  .app-header .main-nav {
-    display: none;
-  }
-}
-
-@media (max-width: 480px) {
-  .Article-main-content {
-    padding: 12px 10px;
-    gap: 16px;
-  }
-  
-  .sidebar-block {
-    padding: 16px 14px;
-    margin-bottom: 16px;
+    padding: 18px 14px;
+    margin-bottom: 18px;
     border-radius: 10px;
   }
   
@@ -1058,44 +1961,63 @@ onUnmounted(() => {
     font-size: 16px;
     margin-bottom: 14px;
     padding-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sidebar-block .sidebar-title .el-icon {
+    font-size: 18px;
   }
   
   .category-item {
     padding: 12px 14px;
     font-size: 14px;
     margin-bottom: 8px;
+    border-radius: 8px;
   }
   
   .article-item {
-    padding: 14px 12px;
+    padding: 14px;
+    flex-direction: column;
     gap: 10px;
+    margin-bottom: 14px;
+    border-radius: 10px;
   }
-
+  
   .article-item img {
     width: 100%;
+    max-width: 100%;
     height: auto;
-    max-height: 200px;
+    max-height: 220px;
     object-fit: cover;
+    border-radius: 8px;
+  }
+  
+  .article-info {
+    width: 100%;
   }
   
   .article-info .article-title {
     font-size: 16px;
     margin-bottom: 8px;
-    line-height: 1.5;
+    line-height: 1.4;
   }
-
+  
   .article-info .article-summary {
     font-size: 14px;
     line-height: 1.6;
   }
 
   .article-stats {
-    font-size: 13px;
+    font-size: 12px;
     margin-top: 8px;
+    gap: 12px;
   }
   
   .stat-item {
     padding: 14px 10px;
+    border-radius: 8px;
   }
   
   .stat-number {
@@ -1105,32 +2027,260 @@ onUnmounted(() => {
   .stat-label {
     font-size: 13px;
   }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.875rem;
+  }
   
   .topic-item {
     padding: 12px 0;
     font-size: 14px;
+    line-height: 1.5;
   }
 
   .topic-item .rank {
-    min-width: 24px;
+    min-width: 22px;
     font-size: 14px;
+  }
+
+  .topic-item .hot-tag {
+    font-size: 11px;
+    padding: 2px 6px;
   }
 
   .health-tips p {
     font-size: 13px;
     padding: 10px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .hot-articles .article-item {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .hot-articles .article-item img {
+    width: 80px;
+    height: 60px;
+    flex-shrink: 0;
+  }
+
+  .hot-articles .article-info {
+    flex: 1;
+  }
+
+  .hot-articles .article-title {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  .hot-articles .article-stats {
+    font-size: 11px;
+  }
+  
+  .carousel-container {
+    margin: 0.75rem auto 1.5rem;
+    border-radius: 10px;
+  }
+
+  .carousel-container .el-carousel__item h3 {
+    font-size: 15px;
   }
   
   .carousel-title {
     font-size: 15px;
-    padding: 8px 14px;
     width: 85%;
+    padding: 8px 14px;
+    bottom: 10px;
   }
 
+  .app-header {
+    padding: 0 0.75rem;
+  }
+
+  .app-header .main-nav {
+    display: none;
+  }
+
+  .loading,
+  .loading-more,
+  .no-more,
+  .empty-state {
+    padding: 1.5rem;
+  }
+
+  .empty-state .el-icon {
+    font-size: 48px;
+  }
+
+  .empty-state p {
+    font-size: 14px;
+  }
+
+  .empty-tip {
+    font-size: 12px;
+  }
+}
+
+/* 响应式设计 - 小屏移动端（480px以下） */
+@media (max-width: 480px) {
+  .Article-main-content {
+    padding: 0.5rem;
+    gap: 1rem;
+    margin-top: 10px;
+  }
+  
+  .sidebar-block {
+    padding: 14px 12px;
+    margin-bottom: 14px;
+    border-radius: 8px;
+  }
+  
+  .sidebar-block .sidebar-title {
+    font-size: 15px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+
+  .sidebar-block .sidebar-title .el-icon {
+    font-size: 16px;
+  }
+
+  .sidebar-block .sidebar-title img {
+    width: 18px;
+    height: 18px;
+  }
+  
+  .category-item {
+    padding: 11px 12px;
+    font-size: 13px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+  }
+  
+  .article-item {
+    padding: 12px;
+    gap: 8px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+  }
+
+  .article-item img {
+    width: 100%;
+    height: auto;
+    max-height: 180px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  
+  .article-info .article-title {
+    font-size: 15px;
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+
+  .article-info .article-summary {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .article-stats {
+    font-size: 12px;
+    margin-top: 6px;
+    gap: 10px;
+  }
+  
+  .stat-item {
+    padding: 12px 8px;
+    border-radius: 6px;
+  }
+  
+  .stat-number {
+    font-size: 20px;
+  }
+  
+  .stat-label {
+    font-size: 12px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+  
+  .topic-item {
+    padding: 10px 0;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .topic-item .rank {
+    min-width: 20px;
+    font-size: 13px;
+  }
+
+  .topic-item .hot-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .health-tips p {
+    font-size: 12px;
+    padding: 8px;
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+
+  .hot-articles .article-item {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .hot-articles .article-item img {
+    width: 70px;
+    height: 50px;
+  }
+
+  .hot-articles .article-title {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .hot-articles .article-stats {
+    font-size: 10px;
+  }
+  
   .carousel-container {
-    margin: 0.75rem auto 1.5rem;
-    border-radius: 10px;
+    margin: 0.5rem auto 1.25rem;
+    border-radius: 8px;
+  }
+
+  .carousel-title {
+    font-size: 14px;
+    padding: 6px 12px;
+    width: 90%;
+    bottom: 8px;
+  }
+
+  .loading,
+  .loading-more,
+  .no-more,
+  .empty-state {
+    padding: 1.25rem;
+  }
+
+  .empty-state .el-icon {
+    font-size: 40px;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+  }
+
+  .empty-tip {
+    font-size: 11px;
   }
 }
 
@@ -1224,17 +2374,52 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .search-box {
     flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .search-box .custom-input {
+    width: 100%;
   }
 
   .search-box .custom-input .el-input__wrapper {
-    border-radius: 20px;
+    border-radius: 24px;
     padding: 0 16px;
+    height: 44px;
+  }
+
+  .search-box .custom-input input {
+    font-size: 14px;
   }
 
   .search-box .search-btn {
     width: 100%;
     padding: 12px;
+    border-radius: 24px;
+    height: 44px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .search-box {
+    gap: 0.625rem;
+  }
+
+  .search-box .custom-input .el-input__wrapper {
+    padding: 0 14px;
+    height: 40px;
+  }
+
+  .search-box .custom-input input {
+    font-size: 13px;
+  }
+
+  .search-box .search-btn {
+    padding: 10px;
     border-radius: 20px;
+    height: 40px;
+    font-size: 13px;
   }
 }
 

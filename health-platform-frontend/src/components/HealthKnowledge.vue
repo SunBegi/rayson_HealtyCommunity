@@ -17,14 +17,14 @@
     <div class="top-functions">
       <!-- 内容类型切换和搜索功能 -->
       <div class="content-type-switch">
-        <button style="width: 165px"
+        <button
             :class="['type-btn', { active: contentType === 'cards' }]"
             @click="switchContentType('cards')"
         >
           <el-icon><Document /></el-icon>
           健康卡片
         </button>
-        <button style="width: 165px"
+        <button
             :class="['type-btn', { active: contentType === 'videos' }]"
             @click="switchContentType('videos')"
         >
@@ -133,7 +133,6 @@
 
     <!-- 内容主区域 -->
     <div class="main-content">
-      <div class="top-functions" style="width: 3000px">
       <!-- 健康卡片区域 -->
       <div v-if="contentType === 'cards'" class="content-section">
         <div class="cards-grid">
@@ -158,7 +157,7 @@
           >
             <div class="card-image">
               <span class="card-tag" :style="{ color: card.categoryColor }">{{ getCategoryName(card.category?.id) }}</span>
-              <img :src="card.image" alt="card.title" class="card-img" />
+              <img :src="card.image ? getFileUrl(card.image) : ''" alt="card.title" class="card-img" />
             </div>
             <div class="card-content">
               <h3 class="card-title">{{ card.title }}</h3>
@@ -213,7 +212,7 @@
           >
             <div class="video-thumbnail">
               <img
-                  :src="video.thumbnail"
+                  :src="video.thumbnail ? getFileUrl(video.thumbnail) : ''"
                   alt="video.title"
                   class="video-thumb"
               />
@@ -277,7 +276,7 @@
           <div v-if="currentVideo.url && currentVideo.url.trim()" class="video-player">
             <video
                 ref="videoPlayer"
-                :src="currentVideo.url"
+                :src="currentVideo.url ? getFileUrl(currentVideo.url) : ''"
                 controls
                 width="100%"
                 height="auto"
@@ -323,7 +322,7 @@
       <div class="dialog-body">
         <!-- 将关闭按钮移动到图片容器内 -->
         <div class="dialog-image" v-if="currentCard.image">
-          <img :src="currentCard.image" alt="知识详情图片" />
+          <img :src="currentCard.image ? getFileUrl(currentCard.image) : ''" alt="知识详情图片" />
           <!-- 关闭按钮直接作为dialog-image的子元素 -->
           <div class="close-btn" @click="closeDialog" @mouseenter="handleCloseHover" @mouseleave="handleCloseLeave"></div>
         </div>
@@ -334,14 +333,13 @@
           <h4>相关推荐</h4>
           <div class="related-items">
             <div class="related-item" v-for="item in getRelatedCards(currentCard)" :key="item.id" @click="openRelatedCard(item)">
-              <img :src="item.image" alt="相关推荐" class="related-img" />
+              <img :src="item.image ? getFileUrl(item.image) : ''" alt="相关推荐" class="related-img" />
               <p>{{ item.title }}</p>
             </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
   </div>
 </template>
 
@@ -355,6 +353,7 @@ import uploadAxios from "@/utils/uploadAxios";
 import router from "@/router/index.js";
 import { updateVideoDuration } from '@/api/healthKnowledge.js';
 import healthKnowledge from '@/assets/picture/food/feedback.png';
+import { getFileUrl } from '@/utils/filePath.js';
 // 新增食物分析相关状态
 const isProcessing = ref(false);
 const currentLoadingPhrase = ref(0);
@@ -649,7 +648,7 @@ const checkLoginStatus = () => {
     router.push('/foodAnalyzer');
   } else {
     // 未登录用户提示登录
-    ElMessage.info('请先登录以使用完整功能');
+    ElMessage.warning('请先登录');
   }
 }
 

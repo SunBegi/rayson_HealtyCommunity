@@ -60,9 +60,12 @@ public class ArticleConverter {
             authorDTO.setId(author.getId());
             authorDTO.setNickname(author.getNickname());
             authorDTO.setAvatar(author.getAvatar());
+            authorDTO.setCover(author.getCover()); // 添加封面字段
+            authorDTO.setBio(author.getBio()); // 添加简介字段
             // 映射粉丝数/关注数，确保前端能拿到最新粉丝数
             authorDTO.setFollowerCount(author.getFollowerCount());
             authorDTO.setFollowingCount(author.getFollowingCount());
+            authorDTO.setIpAddress(author.getIpAddress()); // 添加IP地址字段
             dto.setAuthor(authorDTO);
         }
 

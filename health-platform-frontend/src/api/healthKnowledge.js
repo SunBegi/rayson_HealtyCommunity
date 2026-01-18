@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus'
 import { getApiBaseURL } from '@/utils/apiBase'
 
 // 创建API实例（后端接口前缀为'/api/HealthScience'）
-// 注意：getApiBaseURL() 已经返回 '/api' 或 'http://localhost:8080/api'
+// 注意：getApiBaseURL() 返回相对路径 '/api'，由Vite/Nginx直接代理
 // 所以这里直接拼接 '/HealthScience' 即可
 const healthKnowledgeBaseURL = getApiBaseURL();
 const api = axios.create({

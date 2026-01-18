@@ -7,20 +7,21 @@ class WebSocketManager {
         WebSocketManager.instance = this;
         
         this.socket = null;
+        // 使用数组存储多个回调函数，支持多个组件监听同一事件
         this.callbacks = {
-            onNotification: () => {},
-            onCountUpdate: () => {},
-            onArticleStateUpdate: () => {},
-            onDirectMessage: () => {},
-            onDirectMessageCount: () => {},
-            onDirectMessageError: () => {}
+            onNotification: [],
+            onCountUpdate: [],
+            onArticleStateUpdate: [],
+            onDirectMessage: [],
+            onDirectMessageCount: [],
+            onDirectMessageError: []
         };
         this.isConnected = false;
         this.connecting = false;
         this.token = sessionStorage.getItem('token');
         
-        // 初始化连接
-        this.init();
+        // 不在构造函数中自动初始化，由组件主动调用init()
+        // this.init();
     }
 
     // 初始化连接
@@ -39,7 +40,18 @@ class WebSocketManager {
         }
         
         this.connecting = true;
-        const wsUrl = `ws://localhost:8080/ws/notification?token=${this.token}`;
+        // 根据环境选择WebSocket URL
+        // 开发环境：直接连接后端
+        // 生产环境：通过nginx代理（使用相对路径）
+        let wsUrl;
+        if (import.meta.env.DEV) {
+            // 开发环境：直接连接localhost:8080
+            wsUrl = `ws://localhost:8080/ws/notification?token=${this.token}`;
+        } else {
+            // 生产环境：使用相对路径，通过nginx代理
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            wsUrl = `${protocol}//${window.location.host}/ws/notification?token=${this.token}`;
+        }
         console.log('[WebSocket] 尝试连接:', wsUrl);
         
         try {
@@ -86,40 +98,29 @@ class WebSocketManager {
                     break;
                 case 'notificationCount':
                     console.log('[WebSocket] 收到通知计数:', data.data);
-                    this.callbacks.onCountUpdate(data.data);
+                    this.triggerCallbacks('onCountUpdate', data.data);
                     break;
                 case 'notification':
                     console.log('[WebSocket] 收到通知:', data.data);
                     if (data.data) {
-                        this.callbacks.onNotification(data.data);
+                        this.triggerCallbacks('onNotification', data.data);
                     }
                     break;
                 case 'articleStateUpdate':
                     console.log('[WebSocket] 收到文章状态更新:', data);
-                    if (typeof this.callbacks.onArticleStateUpdate === 'function') {
-                        // 直接传递原始数据
-                        this.callbacks.onArticleStateUpdate(data);
-                    } else {
-                        console.warn('[WebSocket] 文章状态更新回调未注册');
-                    }
+                    this.triggerCallbacks('onArticleStateUpdate', data);
                     break;
                 case 'dm':
                     console.log('[WebSocket] 收到私信:', data);
-                    if (typeof this.callbacks.onDirectMessage === 'function') {
-                        this.callbacks.onDirectMessage(data);
-                    }
+                    this.triggerCallbacks('onDirectMessage', data);
                     break;
                 case 'dmCount':
                     console.log('[WebSocket] 收到私信计数:', data);
-                    if (typeof this.callbacks.onDirectMessageCount === 'function') {
-                        this.callbacks.onDirectMessageCount(data);
-                    }
+                    this.triggerCallbacks('onDirectMessageCount', data);
                     break;
                 case 'dmError':
                     console.log('[WebSocket] 收到私信错误:', data);
-                    if (typeof this.callbacks.onDirectMessageError === 'function') {
-                        this.callbacks.onDirectMessageError(data);
-                    }
+                    this.triggerCallbacks('onDirectMessageError', data);
                     break;
                 default:
                     console.log('[WebSocket] 未知消息类型:', data.type);
@@ -160,16 +161,28 @@ class WebSocketManager {
                 };
                 console.log('[WebSocket] 发送文章状态更新:', updateData);
                 
-                // 确保回调函数存在且被调用
-                if (typeof this.callbacks.onArticleStateUpdate === 'function') {
-                    console.log('[WebSocket] 触发文章状态更新回调');
-                    this.callbacks.onArticleStateUpdate(updateData);
-                } else {
-                    console.warn('[WebSocket] 文章状态更新回调未注册');
-                }
+                // 触发所有注册的回调
+                this.triggerCallbacks('onArticleStateUpdate', updateData);
             }
         } catch (error) {
             console.error('[WebSocket] 处理文章状态更新失败:', error);
+        }
+    }
+
+    // 触发所有注册的回调函数
+    triggerCallbacks(callbackName, data) {
+        const callbacks = this.callbacks[callbackName];
+        if (Array.isArray(callbacks) && callbacks.length > 0) {
+            console.log(`[WebSocket] 触发 ${callbackName} 回调，共 ${callbacks.length} 个监听器`);
+            callbacks.forEach((callback, index) => {
+                try {
+                    callback(data);
+                } catch (error) {
+                    console.error(`[WebSocket] 执行回调 ${callbackName}[${index}] 失败:`, error);
+                }
+            });
+        } else {
+            console.warn(`[WebSocket] ${callbackName} 没有注册监听器`);
         }
     }
 
@@ -213,59 +226,60 @@ class WebSocketManager {
         this.connecting = false;
     }
 
-    // 注册回调函数
+    // 注册回调函数（支持多个监听器）
     on(event, callback) {
-        console.log('[WebSocket] 注册事件回调:', event);
-        switch (event) {
-            case 'notification':
-                this.callbacks.onNotification = callback;
-                break;
-            case 'countUpdate':
-                this.callbacks.onCountUpdate = callback;
-                break;
-            case 'articleStateUpdate':
-                console.log('[WebSocket] 注册文章状态更新回调');
-                this.callbacks.onArticleStateUpdate = callback;
-                break;
-            case 'dm':
-                this.callbacks.onDirectMessage = callback;
-                break;
-            case 'dmCount':
-                this.callbacks.onDirectMessageCount = callback;
-                break;
-            case 'dmError':
-                this.callbacks.onDirectMessageError = callback;
-                break;
-            default:
-                console.error('[WebSocket] 未知事件类型:', event);
+        const callbackMap = {
+            'notification': 'onNotification',
+            'countUpdate': 'onCountUpdate',
+            'articleStateUpdate': 'onArticleStateUpdate',
+            'dm': 'onDirectMessage',
+            'dmCount': 'onDirectMessageCount',
+            'dmError': 'onDirectMessageError'
+        };
+        
+        const callbackName = callbackMap[event];
+        if (callbackName) {
+            // 确保是数组
+            if (!Array.isArray(this.callbacks[callbackName])) {
+                this.callbacks[callbackName] = [];
+            }
+            // 避免重复添加同一个回调
+            if (!this.callbacks[callbackName].includes(callback)) {
+                this.callbacks[callbackName].push(callback);
+                console.log(`[WebSocket] 注册事件回调: ${event}，当前监听器数量: ${this.callbacks[callbackName].length}`);
+            }
+        } else {
+            console.error('[WebSocket] 未知事件类型:', event);
         }
     }
 
     // 移除回调函数
-    off(event) {
-        console.log('[WebSocket] 移除事件回调:', event);
-        switch (event) {
-            case 'notification':
-                this.callbacks.onNotification = () => {};
-                break;
-            case 'countUpdate':
-                this.callbacks.onCountUpdate = () => {};
-                break;
-            case 'articleStateUpdate':
-                console.log('[WebSocket] 移除文章状态更新回调');
-                this.callbacks.onArticleStateUpdate = () => {};
-                break;
-            case 'dm':
-                this.callbacks.onDirectMessage = () => {};
-                break;
-            case 'dmCount':
-                this.callbacks.onDirectMessageCount = () => {};
-                break;
-            case 'dmError':
-                this.callbacks.onDirectMessageError = () => {};
-                break;
-            default:
-                console.error('[WebSocket] 未知事件类型:', event);
+    off(event, callback) {
+        const callbackMap = {
+            'notification': 'onNotification',
+            'countUpdate': 'onCountUpdate',
+            'articleStateUpdate': 'onArticleStateUpdate',
+            'dm': 'onDirectMessage',
+            'dmCount': 'onDirectMessageCount',
+            'dmError': 'onDirectMessageError'
+        };
+        
+        const callbackName = callbackMap[event];
+        if (callbackName && Array.isArray(this.callbacks[callbackName])) {
+            if (callback) {
+                // 移除特定的回调
+                const index = this.callbacks[callbackName].indexOf(callback);
+                if (index > -1) {
+                    this.callbacks[callbackName].splice(index, 1);
+                    console.log(`[WebSocket] 移除事件回调: ${event}，剩余监听器数量: ${this.callbacks[callbackName].length}`);
+                }
+            } else {
+                // 移除所有回调
+                this.callbacks[callbackName] = [];
+                console.log(`[WebSocket] 移除所有 ${event} 回调`);
+            }
+        } else {
+            console.error('[WebSocket] 未知事件类型:', event);
         }
     }
 

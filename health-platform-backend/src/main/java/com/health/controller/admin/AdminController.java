@@ -1,6 +1,7 @@
 package com.health.controller.admin;
 
 import com.health.annotation.AdminOperationLog;
+import com.health.common.PageResult;
 import com.health.common.Result;
 import com.health.controller.user.AuthController;
 import com.health.dto.LoginRequest;
@@ -12,11 +13,14 @@ import com.health.service.Admin.AdminService;
 import com.health.utils.JwtUtil;
 import io.micrometer.common.util.StringUtils;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -169,10 +173,13 @@ public class AdminController {
         }
     }
 
-    @Operation(summary = "获取管理员列表", description = "获取管理员列表")
+    @Operation(summary = "获取管理员列表", description = "获取管理员列表（支持分页）")
     @GetMapping("/list")
-    public Result<List<Admin>> getAdminList() {
-        List<Admin> admins = adminService.findAll();
+    public Result<PageResult<Admin>> getAdminList(
+            @Parameter(description = "页码，从1开始") @RequestParam(defaultValue = "1") int page,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "5") int size) {
+        Pageable pageable = PageRequest.of(page - 1, size);
+        PageResult<Admin> admins = adminService.findAll(pageable);
         return Result.success(admins);
     }
 
@@ -265,6 +272,26 @@ public class AdminController {
         // 2. 调用服务层更新权限
         Admin updatedAdmin = adminService.updatePermission(id, permission);
         return Result.success(updatedAdmin);
+    }
+
+    @Operation(summary = "批量删除管理员", description = "根据ID列表批量删除管理员，超级管理员（ID=1）不可删除")
+    @DeleteMapping("/batch")
+    @AdminOperationLog(
+        actionType = "DELETE",
+        actionDetail = "批量删除管理员, 数量: #{#ids.size()}",
+        targetType = "ADMIN",
+        recordBefore = true
+    )
+    public Result<Void> deleteAdmins(
+            @Parameter(description = "管理员ID列表") @RequestBody List<Long> ids,
+            @RequestHeader("Authorization") String authHeader) {
+
+        // 1. 权限校验
+        validateSuperAdmin(authHeader);
+
+        // 2. 调用服务层批量删除
+        adminService.deleteAdmins(ids);
+        return Result.success(null, "批量删除管理员成功，共删除 " + ids.size() + " 个管理员");
     }
 
     /**

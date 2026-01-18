@@ -3,9 +3,21 @@ import { ElMessage } from 'element-plus'
 import { getBackendBaseURL } from '@/utils/apiBase'
 
 // 创建健康管理专用axios实例
-const healthManagementBaseURL = getBackendBaseURL();
+// 在开发环境中，baseURL应该是空字符串，让Vite代理处理/api路径
+// 在生产环境中，baseURL也应该是空字符串，让Nginx代理处理/api路径
+const getHealthManagementBaseURL = () => {
+  const backendBaseURL = getBackendBaseURL();
+  // 在开发环境和生产环境中都返回空字符串，让代理层处理路径
+  if (backendBaseURL && (backendBaseURL.includes('localhost') || backendBaseURL.includes('127.0.0.1'))) {
+    // 开发环境：返回空字符串，让 Vite 代理处理 /api 路径
+    return '';
+  }
+  // 生产环境：返回空字符串，让 Nginx 代理处理
+  return '';
+};
+
 const healthApi = axios.create({
-  baseURL: healthManagementBaseURL || '', // 确保是空字符串而不是undefined
+  baseURL: getHealthManagementBaseURL(),
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json'
@@ -74,6 +86,13 @@ export const healthManagementApi = {
    */
   calculateHealthScore() {
     return healthApi.post('/api/health-management/score/calculate')
+  },
+
+  /**
+   * 保存前端计算的健康评分
+   */
+  saveHealthScore(scoreData) {
+    return healthApi.post('/api/health-management/score/save', scoreData)
   },
 
   /**

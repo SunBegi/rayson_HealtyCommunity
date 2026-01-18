@@ -141,6 +141,7 @@ import axios from "@/utils/axios.js";
 import { useRoute, useRouter } from 'vue-router';
 import ShieldCheck from '@/assets/picture/icon/shield-check.png';
 import { useUserStore } from '@/stores/userStore';
+import { openLoginDialog } from '@/utils/authDialog';
 
 const videoRef = ref(null);
 const canvasRef = ref(null);
@@ -340,7 +341,7 @@ const checkFaceRegistrationStatus = async () => {
 
 // 返回登录界面
 const goBackToLogin = () => {
-  router.push('/login');
+  openLoginDialog();
 };
 
 onMounted(async () => {
