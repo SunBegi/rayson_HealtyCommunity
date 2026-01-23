@@ -206,7 +206,7 @@
                       预计生成时间：约5分钟
                     </div>
                     <div class="video-actions" style="justify-content: flex-start; margin-top: 10px;">
-                      <button class="prompt-chip" type="button" @click="pollVideoTask(msg)">手动刷新状态</button>
+                      <button class="prompt-chip" type="button" @click="() => { msg.__polling = false; pollVideoTask(msg); }">手动刷新状态</button>
                     </div>
                     <div class="image-result-sub" v-if="String(msg.taskStatus || '').toUpperCase() === 'FAILED' && msg.taskId" style="margin-top: 10px; color: #ef4444;">
                       任务失败。如需排查可提供任务ID：{{ msg.taskId }}
@@ -994,16 +994,50 @@ const pollVideoTask = async (taskMsg) => {
       const url = `ai/video/task/${encodeURIComponent(taskId)}${params.toString() ? '?' + params.toString() : ''}`;
       const resp = await axios.get(url, { baseURL: apiBaseURL, headers: buildAuthHeaders() });
       if (!resp?.data?.success) {
-        taskMsg.taskStatus = 'FAILED';
+        // 使用响应式更新
+        const msgIndex = messages.value.findIndex(m => m === taskMsg);
+        if (msgIndex >= 0) {
+          messages.value[msgIndex].taskStatus = 'FAILED';
+        }
         taskMsg.__polling = false;
         return;
       }
       const d = resp.data?.data || {};
       const status = d.taskStatus || d.task_status || d.status || '';
       const videoUrl = d.videoUrl || d.video_url || '';
+      
+      console.log('📹 轮询结果:', { status, videoUrl, hasVideoUrl: !!videoUrl, data: d });
+      
+      // 找到消息在数组中的索引，确保响应式更新
+      const msgIndex = messages.value.findIndex(m => m === taskMsg);
+      if (msgIndex >= 0) {
+        // 使用 Vue 3 的响应式更新方式
+        if (status) {
+          messages.value[msgIndex].taskStatus = status;
+        }
+        if (videoUrl) {
+          messages.value[msgIndex].videoUrl = videoUrl;
+          console.log('✅ 视频URL已更新到消息数组，索引:', msgIndex, 'URL:', videoUrl);
+        }
+        // 强制触发响应式更新
+        messages.value = [...messages.value];
+      }
+      
+      // 同时更新原对象（保持一致性）
       if (status) taskMsg.taskStatus = status;
-      if (videoUrl) taskMsg.videoUrl = videoUrl;
+      if (videoUrl) {
+        taskMsg.videoUrl = videoUrl;
+        console.log('✅ 视频URL已更新到taskMsg对象:', videoUrl);
+      }
+      
       if (String(status).toUpperCase() === 'SUCCEEDED' && videoUrl) {
+        console.log('✅ 视频生成成功，状态:', status, 'URL:', videoUrl);
+        // 再次确保更新到数组
+        if (msgIndex >= 0) {
+          messages.value[msgIndex].videoUrl = videoUrl;
+          messages.value[msgIndex].taskStatus = status;
+          messages.value = [...messages.value]; // 触发响应式更新
+        }
         nextTick(() => scrollToBottom());
         taskMsg.__polling = false;
         // 刷新会话列表（视频URL已更新到历史记录）
@@ -1017,6 +1051,7 @@ const pollVideoTask = async (taskMsg) => {
         return;
       }
     } catch (e) {
+      console.error('轮询视频任务状态失败:', e);
       // 网络抖动时继续轮询
     }
   }

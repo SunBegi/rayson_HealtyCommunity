@@ -75,5 +75,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 获取关注量最多的用户（优质博主）
     @Query("SELECT u FROM User u WHERE EXISTS (SELECT 1 FROM Articles a WHERE a.author = u) ORDER BY u.followerCount DESC")
     List<User> findTopUsersByFollowerCount(org.springframework.data.domain.Pageable pageable);
+
+    // 根据 QQ openid 查找用户
+    Optional<User> findByQqOpenid(String qqOpenid);
+
+    // 根据微信 openid 查找用户
+    Optional<User> findByWxOpenid(String wxOpenid);
 }
 

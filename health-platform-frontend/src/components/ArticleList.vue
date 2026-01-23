@@ -54,7 +54,7 @@
             ref="contentEl"
             class="content-preview"
             :class="{ truncated: isTruncated }"
-            v-html="article.content"
+            v-html="sanitizeHtml(article.content)"
         ></div>
       </div>
 
@@ -311,6 +311,7 @@ import wsManager from '@/utils/websocket.js';
 import CommentSection from '@/components/CommentSection.vue'
 import { getUploadUrl, getFileUrl } from '@/utils/filePath';
 import { useUserStore } from '@/stores/userStore';
+import { sanitizeHtml } from '@/utils/xssSanitize'; // 导入XSS防护函数
 
 // 路由相关
 const router = useRouter()

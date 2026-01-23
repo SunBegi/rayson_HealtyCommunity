@@ -113,4 +113,10 @@ public class User {
 
     @Column(name = "ip_address", length = 45)
     private String ipAddress; // 用户IP地址
+
+    @Column(name = "qq_openid", length = 100, unique = true)
+    private String qqOpenid; // QQ openid
+
+    @Column(name = "wx_openid", length = 100, unique = true)
+    private String wxOpenid; // 微信 openid
 }

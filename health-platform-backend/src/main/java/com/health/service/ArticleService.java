@@ -11,6 +11,7 @@ import com.health.event.impl.ArticleCommentEvent;
 import com.health.message.*;
 import com.health.service.Audit.AuditService;
 import com.health.utils.PageUtils;
+import com.health.utils.XssUtils;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -571,7 +572,13 @@ public class ArticleService {
         User author = userRepository.findByPhone(phone)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        // 2. 审核标题和内容
+        // 2. XSS攻击检测
+        XssUtils.checkXss(articleDTO.getTitle(), "文章标题");
+        if (articleDTO.getContent() != null) {
+            XssUtils.checkXss(articleDTO.getContent(), "文章内容");
+        }
+        
+        // 3. 审核标题和内容
         String auditResult = auditArticleContent(articleDTO.getTitle(), articleDTO.getContent());
         if (auditResult != null) {
             throw new BusinessException(auditResult);
@@ -805,6 +812,11 @@ public class ArticleService {
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+        // XSS攻击检测
+        if (content != null && !content.trim().isEmpty()) {
+            XssUtils.checkXss(content, "评论内容");
+        }
 
         // 创建评论
         ArticleComment comment = new ArticleComment();
@@ -1114,7 +1126,14 @@ public class ArticleService {
         if (author == null) {
             throw new RuntimeException("文章作者信息丢失");
         }
-        // 2. 更新基本字段
+        
+        // 2. XSS攻击检测
+        XssUtils.checkXss(articleDTO.getTitle(), "文章标题");
+        if (articleDTO.getContent() != null) {
+            XssUtils.checkXss(articleDTO.getContent(), "文章内容");
+        }
+        
+        // 3. 更新基本字段
         article.setTitle(articleDTO.getTitle());
         article.setContent(articleDTO.getContent());
         article.setUpdatedAt(LocalDateTime.now());

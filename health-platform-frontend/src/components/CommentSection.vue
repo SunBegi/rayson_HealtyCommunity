@@ -89,7 +89,7 @@
           <div class="comment-meta">
             <div class="author-info">
               <span class="author-name">{{ comment.user?.nickname + ' :' || '用户' + ' :'}} </span>
-              <div class="comment-content" v-html="comment.content"></div>
+              <div class="comment-content" v-html="sanitizeHtml(comment.content)"></div>
               <!-- 显示评论图片 -->
               <div v-if="getCommentImages(comment).length > 0" class="comment-images">
                 <img 
@@ -141,7 +141,7 @@
               <span class="reply-text">
                 <span class="reply-author-name">{{ comment.replies[0].user?.nickname || '用户' }}</span>
                 <span class="reply-target">回复 {{ comment.user?.nickname || '用户' }} ：</span>
-                <span class="reply-content-text" v-html="comment.replies[0].content"></span>
+                <span class="reply-content-text" v-html="sanitizeHtml(comment.replies[0].content)"></span>
               </span>
             </div>
             <div class="reply-time-location">
@@ -185,7 +185,7 @@
                 <span class="reply-text">
                   <span class="reply-author-name">{{ reply.user?.nickname || '用户' }}</span>
                   <span class="reply-target">回复 {{ comment.user?.nickname || '用户' }} ：</span>
-                  <span class="reply-content-text" v-html="reply.content"></span>
+                  <span class="reply-content-text" v-html="sanitizeHtml(reply.content)"></span>
                 <!-- 显示回复图片 -->
                 <div v-if="getCommentImages(reply).length > 0" class="reply-images">
                   <img 
@@ -266,6 +266,7 @@ import { getLocationText } from '@/utils/location';
 import { getFileUrl } from '@/utils/filePath';
 import { openLoginDialog } from '@/utils/authDialog';
 import wsManager from '@/utils/websocket.js'; // 导入WebSocket管理器
+import { sanitizeHtml } from '@/utils/xssSanitize'; // 导入XSS防护函数
 
 const props = defineProps({
   articleId: { type: Number, required: true },

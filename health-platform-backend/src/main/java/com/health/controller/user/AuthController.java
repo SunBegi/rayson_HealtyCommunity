@@ -1,6 +1,7 @@
 package com.health.controller.user;
 
 
+import com.health.common.Result;
 import com.health.config.JwtAuthenticationFilter;
 import com.health.dto.*;
 import com.health.entity.User;
@@ -72,6 +73,9 @@ public class AuthController {
     @Autowired
     private com.health.websocket.NotificationWebSocketHandler notificationWebSocketHandler;
 
+    @Autowired
+    private com.health.service.QQAuthService qqAuthService;
+
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class); // 手动声明
     public AuthController() {
     }
@@ -109,7 +113,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody @Valid LoginRequest request) {
         final String logPrefix = "[登录] ";
-        log.info("{}收到请求，手机号：{}，验证码Key：{}", logPrefix, request.getPhone(), request.getCaptchaKey());
+        log.info("{}收到请求，手机号：{}，验证码Key：{}，验证码：{}", logPrefix, request.getPhone(), request.getCaptchaKey(), request.getCode());
 
         try {
             // ================= 1. 验证码校验 =================
@@ -191,7 +195,27 @@ public class AuthController {
             throw new CaptchaException("请输入验证码");
         }
 
-        // 从Redis获取验证码
+        // ========== 测试专用验证码（仅用于开发测试） ==========
+        // 注意：此功能仅用于测试，不会影响正常登录流程
+        // 原因：
+        // 1. 正常登录时，captchaKey 是前端生成的UUID（如：550e8400-e29b-41d4-a716-446655440000），不会是 "test"
+        // 2. 只有当 captchaKey == "test" 且 inputCode == "8888" 时才会生效
+        // 3. 正常用户无法通过正常流程获取到 captchaKey="test" 的验证码
+        // 4. 即使有人恶意使用，也必须同时知道 captchaKey="test" 和 code="8888" 才能通过
+        // 5. 生产环境建议通过配置开关禁用此功能
+        if ("test".equals(captchaKey) && "8888".equals(inputCode)) {
+            log.info("[测试验证码] 使用测试专用验证码通过验证，captchaKey: {}, code: {}", captchaKey, inputCode);
+            log.warn("[测试验证码] ⚠️ 警告：测试验证码已使用，生产环境应禁用此功能！");
+            return; // 直接通过验证，不删除Redis中的验证码（因为不存在）
+        }
+        // ========== 测试验证码结束 ==========
+
+        // ========== 正常验证码验证流程 ==========
+        // 正常登录流程：
+        // 1. 前端调用 /api/auth/captcha?key=UUID 生成验证码
+        // 2. 系统生成随机验证码，存储到 Redis，key 为 "CAPTCHA:UUID"
+        // 3. 用户输入验证码，登录时发送 captchaKey=UUID 和 code=用户输入的验证码
+        // 4. 后端从 Redis 查找 "CAPTCHA:UUID"，比对验证码
         String redisKey = "CAPTCHA:" + captchaKey;
         String storedCode = redisTemplate.opsForValue().get(redisKey);
 
@@ -204,6 +228,7 @@ public class AuthController {
         if (!storedCode.equalsIgnoreCase(inputCode)) {
             throw new CaptchaException("验证码错误");
         }
+        // ========== 正常验证码验证流程结束 ==========
     }
 
     // 自定义验证码异常
@@ -1180,6 +1205,124 @@ public class AuthController {
      */
     public static boolean isSystemGeneratedPhone(String phone) {
         return phone != null && phone.startsWith("19") && phone.length() == 11;
+    }
+
+    /**
+     * 获取QQ登录授权URL
+     */
+    @GetMapping("/qq/authorize")
+    public ResponseEntity<?> getQQAuthorizeUrl() {
+        try {
+            String authorizeUrl = qqAuthService.getAuthorizeUrl();
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "获取成功",
+                    "authorizeUrl", authorizeUrl
+            ));
+        } catch (Exception e) {
+            log.error("获取QQ授权URL失败", e);
+            return ResponseEntity.status(500).body(Map.of(
+                    "code", "500",
+                    "message", "获取授权URL失败"
+            ));
+        }
+    }
+
+    /**
+     * QQ登录回调接口
+     */
+    @GetMapping("/callback/qq")
+    public ResponseEntity<?> qqCallback(@RequestParam("code") String code, @RequestParam(value = "state", required = false) String state) {
+        final String logPrefix = "[QQ登录回调] ";
+        log.info("{}收到回调，code: {}, state: {}", logPrefix, code, state);
+
+        try {
+            Map<String, Object> result = qqAuthService.loginWithQQ(code);
+
+            return ResponseEntity.ok(Map.of(
+                    "code", "200",
+                    "message", "QQ登录成功",
+                    "data", result
+            ));
+        } catch (BusinessException e) {
+            log.warn("{}登录失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.status(400).body(Map.of(
+                    "code", "400",
+                    "message", e.getMessage()
+            ));
+        } catch (Exception e) {
+            log.error("{}登录异常", logPrefix, e);
+            return ResponseEntity.status(500).body(Map.of(
+                    "code", "500",
+                    "message", "QQ登录失败：" + e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * QQ登录（前端直接调用，不跳转）
+     */
+    @PostMapping("/login-by-qq")
+    public ResponseEntity<?> loginByQQ(@RequestBody Map<String, String> request) {
+        final String logPrefix = "[QQ登录] ";
+        String code = request.get("code");
+
+        log.info("{}收到请求，code: {}", logPrefix, code);
+
+        try {
+            if (code == null || code.isEmpty()) {
+                throw new BusinessException("授权码不能为空");
+            }
+
+            Map<String, Object> loginResult = qqAuthService.loginWithQQ(code);
+
+            if (loginResult.containsKey("needBind") && (boolean) loginResult.get("needBind")) {
+                return ResponseEntity.ok(Result.success(loginResult, "需要绑定已有账号"));
+            }
+
+            return ResponseEntity.ok(Result.success(loginResult, "QQ登录成功"));
+        } catch (BusinessException e) {
+            log.info("{}登录失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.ok(Result.businessError(e.getMessage()));
+        } catch (Exception e) {
+            log.error("{}登录异常", logPrefix, e);
+            return ResponseEntity.ok(Result.serverError("QQ登录失败：" + e.getMessage()));
+        }
+    }
+
+    /**
+     * 绑定QQ到已有账号
+     */
+    @PostMapping("/bind-qq")
+    public ResponseEntity<?> bindQQ(@RequestBody Map<String, String> request) {
+        final String logPrefix = "[QQ绑定] ";
+        String openid = request.get("openid");
+        String email = request.get("email");
+        String code = request.get("code");
+
+        log.info("{}收到请求，openid: {}, email: {}", logPrefix, openid, email);
+
+        try {
+            if (openid == null || openid.isEmpty()) {
+                throw new BusinessException("openid不能为空");
+            }
+            if (email == null || email.isEmpty()) {
+                throw new BusinessException("邮箱不能为空");
+            }
+            if (code == null || code.isEmpty()) {
+                throw new BusinessException("验证码不能为空");
+            }
+
+            Map<String, Object> bindResult = qqAuthService.bindQQToAccount(openid, email, code);
+
+            return ResponseEntity.ok(Result.success(bindResult, "QQ绑定成功"));
+        } catch (BusinessException e) {
+            log.info("{}绑定失败：{}", logPrefix, e.getMessage());
+            return ResponseEntity.ok(Result.businessError(e.getMessage()));
+        } catch (Exception e) {
+            log.error("{}绑定异常", logPrefix, e);
+            return ResponseEntity.ok(Result.serverError("QQ绑定失败：" + e.getMessage()));
+        }
     }
 
 }

@@ -847,19 +847,16 @@ const handleWsNotification = async (notif) => {
       return
     }
     
-    // 处理警告通知
+    // 处理警告通知（由App.vue全局处理，这里直接跳过，避免重复显示）
     const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
                                   title.includes('提醒') || message.includes('提醒') ||
                                   title.includes('违规') || message.includes('违规')) &&
                                   !isBanNotification
     
     if (isWarningNotification) {
-      if (isNotificationProcessed(notificationId, false)) {
-        return
-      }
-      
-      handleWarningNotification(n, notificationId)
-      return
+      // 警告通知由App.vue全局处理，这里直接返回，不处理
+      // 但继续添加到系统通知列表，让用户可以在通知中心查看
+      // return 语句已移除，继续执行下面的逻辑
     }
     
     // 处理所有类型的通知 - 通过事件总线通知notification.vue
@@ -1081,7 +1078,7 @@ $scrolled-bg: #f0fdf4;
     }
   }
 
-  &.scrolled-header {
+/*  &.scrolled-header {
     padding: 8px 0;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(236, 253, 245, 0.98) 100%);
     backdrop-filter: blur(15px);
@@ -1113,7 +1110,7 @@ $scrolled-bg: #f0fdf4;
         );
       }
     }
-  }
+  }*/
 
   &.transparent-header {
     background-color: transparent;

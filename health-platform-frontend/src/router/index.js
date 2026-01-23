@@ -117,6 +117,7 @@ const UserRoutes = [
     meta: { title: '3D实验室', layout: 'user' },
     component: () => import('@/views/ThreeDLab.vue')
   },
+
   {
     path: '/unauthorized',
     name: 'Unauthorized',

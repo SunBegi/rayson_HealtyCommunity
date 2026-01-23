@@ -210,3 +210,14 @@ langchain4j:
 cors:
   allowed-origins: "http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn"
 
+# QQ登录配置
+qq:
+  auth:
+    app-id: "你的QQ互联App ID"  # 替换为你的QQ互联App ID
+    app-key: "你的QQ互联App Key"  # 替换为你的QQ互联App Key
+    redirect-uri: "https://qq-auth.raysonsun.cn/api/auth/callback/qq"  # QQ回调地址
+    authorize-url: "https://graph.qq.com/oauth2.0/authorize"
+    access-token-url: "https://graph.qq.com/oauth2.0/token"
+    get-user-info-url: "https://graph.qq.com/user/get_user_info"
+    get-openid-url: "https://graph.qq.com/oauth2.0/me"
+

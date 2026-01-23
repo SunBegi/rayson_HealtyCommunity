@@ -14,13 +14,10 @@ import java.util.Map;
 
 @Component
 public class BaiduFaceUtil {
-
     @Value("${baidu.face.api-key}")
     private String apiKey;
-
     @Value("${baidu.face.secret-key}")
     private String secretKey;
-
     private String accessToken;
     private static final String FACE_SEARCH_URL = "https://aip.baidubce.com/rest/2.0/face/v3/search";
     private static final String FACE_DETECT_URL = "https://aip.baidubce.com/rest/2.0/face/v3/detect";
@@ -28,7 +25,6 @@ public class BaiduFaceUtil {
     private static final String FACE_GROUP_ADD_URL = "https://aip.baidubce.com/rest/2.0/face/v3/faceset/group/add";
     private static final String GROUP_ID = "Healthy_communityPlatform_User";//百度云中，可视化人脸库，用户组名
     private static final String GROUP_ID_admin = "Healthy_communityPlatform_admin";//百度云中，可视化人脸库，用户组名-管理端
-
     /**
      * 获取百度云访问令牌
      */
@@ -36,13 +32,11 @@ public class BaiduFaceUtil {
         if (accessToken != null) {
             return accessToken;
         }
-
         try {
             String tokenUrl = String.format(
                     "https://aip.baidubce.com/oauth/2.0/token?grant_type=client_credentials&client_id=%s&client_secret=%s",
                     apiKey, secretKey
             );
-
             URL url = new URL(tokenUrl);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");

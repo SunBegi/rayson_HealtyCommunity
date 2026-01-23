@@ -49,10 +49,14 @@ class WebSocketManager {
             wsUrl = `ws://localhost:8080/ws/notification?token=${this.token}`;
         } else {
             // 生产环境：使用相对路径，通过nginx代理
+            // 根据当前页面的协议选择ws或wss
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            wsUrl = `${protocol}//${window.location.host}/ws/notification?token=${this.token}`;
+            // 使用当前页面的host，确保与页面协议一致
+            const host = window.location.host;
+            // 注意：nginx需要配置WebSocket代理，路径为 /ws/notification
+            wsUrl = `${protocol}//${host}/ws/notification?token=${this.token}`;
         }
-        console.log('[WebSocket] 尝试连接:', wsUrl);
+        console.log('[WebSocket] 尝试连接:', wsUrl.replace(/token=[^&]+/, 'token=***'));
         
         try {
             this.socket = new WebSocket(wsUrl);

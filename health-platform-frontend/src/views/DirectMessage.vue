@@ -2299,21 +2299,16 @@ const handleWsNotification = async (notif) => {
         }
       }
     } else {
-      // 非封禁通知，检查是否是警告通知
+      // 非封禁通知，检查是否是警告通知（由App.vue全局处理，这里直接跳过，避免重复显示）
       const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
                                     title.includes('提醒') || message.includes('提醒') ||
                                     title.includes('违规') || message.includes('违规')) &&
                                     !isBanNotification
       
       if (isWarningNotification) {
-        // 警告通知，检查是否已处理过
-        if (isNotificationProcessed(notificationId, false)) {
-          // 继续处理，添加到系统通知列表，但不弹窗
-        } else {
-          // 显示警告提示，等待用户点击确认，不强制退出
-          handleWarningNotification(n, notificationId)
-          return
-        }
+        // 警告通知由App.vue全局处理，这里直接跳过，不处理
+        // 但继续添加到系统通知列表，让用户可以在通知中心查看
+        // return 语句已移除，继续执行下面的逻辑
       }
     }
 

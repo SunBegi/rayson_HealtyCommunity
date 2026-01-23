@@ -186,7 +186,6 @@ public class SmsService {
             String endpoint = "https://dypnsapi.aliyuncs.com";
             String apiVersion = "2017-05-25";
             String action = "SendSmsVerifyCode";
-            
             // 构建请求参数
             Map<String, String> params = new HashMap<>();
             params.put("Action", action);
@@ -195,12 +194,10 @@ public class SmsService {
             params.put("SignName", signName);
             params.put("TemplateCode", templateCode);
             params.put("TemplateParam", String.format("{\"code\":\"%s\",\"min\":\"%d\"}", code, 5));
-            
             // 如果配置了方案名称，添加SchemeName参数
             if (schemeName != null && !schemeName.isEmpty()) {
                 params.put("SchemeName", schemeName);
             }
-            
             params.put("AccessKeyId", accessKeyId);
             params.put("Format", "JSON");
             params.put("SignatureMethod", "HMAC-SHA1");
@@ -209,7 +206,6 @@ public class SmsService {
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
             sdf.setTimeZone(TimeZone.getTimeZone("GMT"));
             params.put("Timestamp", sdf.format(new Date()));
-            
             // 生成签名
             String signature = generateSignature(params, accessKeySecret, "POST");
             params.put("Signature", signature);

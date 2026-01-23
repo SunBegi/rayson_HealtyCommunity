@@ -5,6 +5,7 @@ import com.health.entity.User;
 import com.health.repository.UserRepository;
 import com.health.service.EmailService;
 import com.health.service.SmsService;
+import com.health.utils.XssUtils;
 import org.springframework.data.redis.core.RedisTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -104,7 +105,9 @@ public class UserController {
             
             // 更新基本信息
             if (profileData.containsKey("nickname")) {
-                user.setNickname((String) profileData.get("nickname"));
+                String nickname = (String) profileData.get("nickname");
+                XssUtils.checkXss(nickname, "昵称");
+                user.setNickname(nickname);
             }
             if (profileData.containsKey("avatar")) {
                 user.setAvatar((String) profileData.get("avatar"));
@@ -128,7 +131,9 @@ public class UserController {
                 user.setCover((String) profileData.get("cover"));
             }
             if (profileData.containsKey("bio")) {
-                user.setBio((String) profileData.get("bio"));
+                String bio = (String) profileData.get("bio");
+                XssUtils.checkXss(bio, "个人简介");
+                user.setBio(bio);
             }
             
             User savedUser = userRepository.save(user);

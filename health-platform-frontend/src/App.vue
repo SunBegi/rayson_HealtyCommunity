@@ -92,6 +92,36 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- 警告弹窗（全局，只显示一次） -->
+    <Teleport to="body">
+      <div v-if="showWarningModal" class="ban-modal-overlay" @click.self="handleWarningConfirm">
+        <div class="ban-modal-content" @click.stop>
+          <div class="ban-modal-header" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);">
+            <h3 style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">
+              <i class="fas fa-exclamation-triangle" style="color: #d97706; -webkit-text-fill-color: #d97706;"></i>
+              违规行为警告
+            </h3>
+          </div>
+          <div class="ban-modal-body" style="background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);">
+            <div class="ban-content-wrapper">
+              <div class="ban-title" style="color: #d97706;">{{ warningModalData.title }}</div>
+              <div class="ban-message">{{ warningModalData.message }}</div>
+              <div class="ban-contact" style="background: #fef3c7; border: 1px solid #fde68a;">
+                <i class="fas fa-info-circle" style="color: #d97706;"></i>
+                请遵守社区规范，避免账号被封禁
+              </div>
+            </div>
+          </div>
+          <div class="ban-modal-footer" style="background: linear-gradient(135deg, #fef3c7 0%, #ffffff 100%);">
+            <button class="ban-btn ban-btn-primary" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); border-color: #d97706;" @click="handleWarningConfirm">
+              <i class="fas fa-check"></i>
+              我知道了
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -191,6 +221,7 @@ const handleLoginDialogEvent = (payload = {}) => {
 // 检查用户封禁状态并显示弹窗
 let banCheckInterval = null; // 定期检测定时器
 let banModalShown = false; // 标记是否已显示封禁弹窗
+let warningModalShown = false; // 标记是否已显示警告弹窗
 
 // 封禁弹窗相关
 const showBanModal = ref(false);
@@ -201,6 +232,87 @@ const banModalData = ref({
   countdown: 60
 });
 let banCountdownTimer = null;
+
+// 警告弹窗相关（全局处理，避免重复显示）
+const showWarningModal = ref(false);
+const warningModalData = ref({
+  title: '',
+  message: ''
+});
+
+// 已处理的警告通知ID（全局共享，避免重复显示）
+const processedWarningNotificationIds = ref(new Set());
+
+// 加载已处理的警告通知ID
+const loadProcessedWarningNotifications = () => {
+  try {
+    const saved = sessionStorage.getItem('processedWarningNotificationIds');
+    if (saved) {
+      const ids = JSON.parse(saved);
+      processedWarningNotificationIds.value = new Set(ids);
+    }
+  } catch (error) {
+    console.error('[App] 加载已处理的警告通知ID失败:', error);
+  }
+};
+
+// 标记警告通知为已处理
+const markWarningNotificationAsProcessed = (notificationId) => {
+  try {
+    processedWarningNotificationIds.value.add(notificationId);
+    sessionStorage.setItem('processedWarningNotificationIds', JSON.stringify(Array.from(processedWarningNotificationIds.value)));
+  } catch (error) {
+    console.error('[App] 标记警告通知为已处理失败:', error);
+  }
+};
+
+// 检查警告通知是否已处理
+const isWarningNotificationProcessed = (notificationId) => {
+  return processedWarningNotificationIds.value.has(notificationId);
+};
+
+// 处理警告通知（全局，只显示一次）
+const handleWarningNotification = (notification) => {
+  try {
+    if (warningModalShown) {
+      return; // 如果已经显示过警告弹窗，不再重复显示
+    }
+    
+    const eventData = notification.eventData || {};
+    const title = eventData.title || notification.title || '违规行为警告';
+    const message = eventData.message || eventData.content || notification.content || '检测到您的账号存在违规行为';
+    
+    const notificationId = notification.id || notification.createdAt || `${title}_${Date.now()}`;
+    
+    // 检查是否已处理过
+    if (isWarningNotificationProcessed(notificationId)) {
+      return; // 已处理过，不再显示
+    }
+    
+    // 标记为已显示
+    warningModalShown = true;
+    markWarningNotificationAsProcessed(notificationId);
+    
+    // 设置弹窗数据
+    warningModalData.value = {
+      title,
+      message
+    };
+    
+    // 显示弹窗
+    showWarningModal.value = true;
+    document.body.style.overflow = 'hidden';
+  } catch (error) {
+    console.error('[App] 处理警告通知失败:', error);
+  }
+};
+
+// 确认警告弹窗
+const handleWarningConfirm = () => {
+  warningModalShown = false;
+  showWarningModal.value = false;
+  document.body.style.overflow = '';
+};
 
 const checkAndHandleBanStatus = async () => {
   try {
@@ -324,6 +436,9 @@ const handleBanConfirm = () => {
 onMounted(() => {
   emitter.on('open-login-dialog', handleLoginDialogEvent);
   
+  // 加载已处理的警告通知ID
+  loadProcessedWarningNotifications();
+  
   // 如果用户已经登录
   const token = sessionStorage.getItem('token');
   if (token) {
@@ -332,6 +447,34 @@ onMounted(() => {
       console.log('[App] 应用启动，初始化 WebSocket 连接');
       wsManager.init();
     }
+    
+    // 注册全局WebSocket警告通知监听器（只在这里注册一次，避免重复）
+    wsManager.on('notification', (notif) => {
+      try {
+        let n = { ...notif };
+        if (typeof n.eventData === 'string') {
+          try { n.eventData = JSON.parse(n.eventData); } catch { n.eventData = {}; }
+        }
+        
+        const eventData = n.eventData || {};
+        const title = (eventData.title || n.title || '').toString();
+        const message = (eventData.message || eventData.content || n.content || '').toString();
+        
+        // 检测警告通知（不包含封禁）
+        const isWarningNotification = (title.includes('警告') || message.includes('警告') ||
+                                      title.includes('提醒') || message.includes('提醒') ||
+                                      title.includes('违规') || message.includes('违规')) &&
+                                      !title.includes('已被封禁') && !message.includes('已被封禁') &&
+                                      !title.includes('账号已被封禁') && !message.includes('账号已被封禁') &&
+                                      !title.includes('永久封禁') && !message.includes('永久封禁');
+        
+        if (isWarningNotification) {
+          handleWarningNotification(n);
+        }
+      } catch (error) {
+        console.error('[App] 处理WebSocket警告通知失败:', error);
+      }
+    });
     
     // 立即开始获取位置信息（异步，不阻塞）
     initUserLocation().catch(error => {
@@ -354,6 +497,9 @@ onMounted(() => {
   // 监听登录成功事件，登录后也检查封禁状态并启动定期检测
   emitter.on('user-login-success', () => {
     banModalShown = false; // 重置标记
+    warningModalShown = false; // 重置警告标记
+    loadProcessedWarningNotifications(); // 重新加载已处理的警告通知
+    
     setTimeout(() => {
       checkAndHandleBanStatus();
     }, 1000);
