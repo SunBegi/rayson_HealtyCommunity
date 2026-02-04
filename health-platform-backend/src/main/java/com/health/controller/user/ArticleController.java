@@ -5,6 +5,7 @@ import com.health.dto.ArticleCreateDTO;
 import com.health.dto.ArticleDTO;
 import com.health.dto.CommentDTO;
 import com.health.dto.CommentRequest;
+import com.health.dto.TagDTO;
 import com.health.entity.Articles;
 import com.health.entity.User;
 import com.health.repository.*;
@@ -541,6 +542,26 @@ public class ArticleController {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                         .body(Map.of("code", 500, "message", "删除失败: " + e.getMessage(), "success", false));
             }
+        }
+    }
+    
+    /**
+     * 获取所有文章标签
+     * @return 文章标签列表
+     */
+    @Operation(summary = "获取文章标签列表", description = "获取所有文章标签及其文章数量")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "成功获取文章标签列表",
+                    content = @Content(schema = @Schema(implementation = List.class)))
+    })
+    @GetMapping("/getAllTags")
+    public ResponseEntity<Result<List<TagDTO>>> getAllTags() {
+        try {
+            List<TagDTO> tags = articleService.getAllTagsWithCount();
+            return ResponseEntity.ok(Result.success(tags));
+        } catch (Exception e) {
+            log.error("获取标签列表失败", e);
+            return ResponseEntity.ok(Result.error("获取标签列表失败: " + e.getMessage()));
         }
     }
 }

@@ -35,7 +35,8 @@ import java.util.*;
 public class FoodAnalysisController {
 
     private final Logger logger = LoggerFactory.getLogger(FoodAnalysisController.class);
-    private final Clarifai_FoodRecognitionService recognitionService;
+    private final Clarifai_FoodRecognitionService recognitionService; // 保留用于兼容
+    private final com.health.service.Edamam.Gemini_FoodRecognitionService geminiRecognitionService; // Gemini 服务
     private final USDA_NutritionService nutritionService;
     private final HealthAnalysisService healthService;
     private final BaiduTranslateService translateService;   // 百度翻译服务
@@ -49,12 +50,37 @@ public class FoodAnalysisController {
             "image/png"
     );
 
+    /**
+     * Gemini 食物识别接口（新接口）
+     */
+    @PostMapping("/geminiAnalyze")
+    public Mono<ResponseEntity<Result<FoodAnalysisResult>>> geminiAnalyze(
+            @RequestParam("file") MultipartFile file) {
+        
+        return processGeminiFoodAnalysis(file);
+    }
+    
+    /**
+     * Clarifai 接口（已废弃，兼容旧代码，实际使用 Gemini）
+     */
     @PostMapping("/clarifaiAnalyze")
+    @Deprecated
     public Mono<ResponseEntity<Result<FoodAnalysisResult>>> clarifaiAnalyze(
             @RequestParam("file") MultipartFile file) {
+        
+        // 已废弃，实际使用 Gemini
+        logger.warn("使用已废弃的 /clarifaiAnalyze 接口，建议使用 /geminiAnalyze");
+        return processGeminiFoodAnalysis(file);
+    }
+    
+    /**
+     * 处理 Gemini 食物分析（提取为公共方法）
+     */
+    private Mono<ResponseEntity<Result<FoodAnalysisResult>>> processGeminiFoodAnalysis(
+            MultipartFile file) {
 
         // 记录请求基本信息
-        logger.info("收到食物分析请求，文件名: {}", file.getOriginalFilename());
+        logger.info("收到 Gemini 食物分析请求，文件名: {}", file.getOriginalFilename());
         logFileDetails(file);
 
         // 增强的文件验证
@@ -79,26 +105,30 @@ public class FoodAnalysisController {
             byte[] imageBytes = file.getBytes();
             logger.debug("图片大小: {} 字节", imageBytes.length);
 
-            return recognitionService.recognizeFood(imageBytes)
-                    .doOnNext(foodName -> logger.info("识别到食物: {}", foodName))
-                    .flatMap(foodName -> {
+            // 使用 Gemini API 识别食物（包装在 Mono 中，以便错误处理）
+            return Mono.fromCallable(() -> {
+                        String foodName = geminiRecognitionService.recognizeFood(imageBytes, contentType);
+                        logger.info("Gemini 识别到食物: {}", foodName);
+                        return foodName;
+                    })
+                    .flatMap(name -> {
                         // 处理"未知食物"情况
-                        if ("未知食物".equals(foodName)) {
+                        if ("未知食物".equals(name)) {
                             return Mono.just(ResponseEntity.ok(
                                     Result.success(new FoodAnalysisResult(
-                                            foodName,
+                                            name,
                                             null,
                                             null // 无健康评估
                                     ))
                             ));
                         }
 
-                        return nutritionService.getNutritionData(foodName)
+                        return nutritionService.getNutritionData(name)
                                 .doOnNext(nutrition -> logger.info("获取营养数据: {}", nutrition))
                                 .flatMap(nutrition ->
                                         Mono.just(ResponseEntity.ok(
                                                 Result.success(new FoodAnalysisResult(
-                                                        foodName,
+                                                        name,
                                                         nutrition,
                                                         null // 无健康评估
                                                 ))
@@ -106,7 +136,7 @@ public class FoodAnalysisController {
                                 )
                                 .switchIfEmpty(Mono.just(ResponseEntity.ok(
                                         Result.success(new FoodAnalysisResult(
-                                                foodName,
+                                                name,
                                                 null,
                                                 null // 无健康评估
                                         ))
@@ -114,7 +144,7 @@ public class FoodAnalysisController {
                     })
                     .onErrorResume(e -> {
                         String errorMessage = extractErrorMessage(e);
-                        logger.error("分析失败: {}", errorMessage, e);
+                        logger.error("Gemini 分析失败: {}", errorMessage, e);
                         return Mono.just(ResponseEntity.badRequest()
                                 .body(Result.error("400", "分析失败: " + errorMessage)));
                     });

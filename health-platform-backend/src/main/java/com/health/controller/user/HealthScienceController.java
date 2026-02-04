@@ -33,7 +33,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @Tag(name = "健康科普区接口", description = "与健康科普区相关的操作接口")
-@RequestMapping("/api/HealthScience")
+@RequestMapping("/api/healthScience")
 @RequiredArgsConstructor
 public class HealthScienceController {
     @Autowired

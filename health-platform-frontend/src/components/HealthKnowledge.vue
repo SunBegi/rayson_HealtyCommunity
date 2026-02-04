@@ -82,21 +82,22 @@
                 class="preview-img"
             />
             <div class="upload-overlay">
-              <label for="food-upload" class="upload-btn">
+              <div class="upload-btn" @click="handleUploadDisabled">
                 <el-icon><Upload /></el-icon>
                 <span>{{ isProcessing ? '分析中...' : '上传食物图片' }}</span>
-              </label>
+              </div>
               <input
                   type="file"
                   id="food-upload"
                   style="display: none"
+                  disabled
                   @change="handleFileSelect"
               />
             </div>
           </div>
           <div class="analysis-result">
             <p class="result-title">营养分析(返回英文名称)</p>
-            <p class="result-title">调用 Clarifai+USDA 分析热量、蛋白质等营养</p>
+            <p class="result-title">调用 Gemini+USDA 分析热量、蛋白质等营养</p>
 
             <div v-if="isProcessing" class="loading-container">
               <div class="spinner"></div>
@@ -108,13 +109,19 @@
             </div>
 
             <div v-else-if="analysisResult" class="calorie-display">
-              <div class="nutrient-item">
+              <div v-if="analysisResult.foodName" class="food-name">
+                <h3>识别结果：{{ analysisResult.foodName }}</h3>
+              </div>
+              <div v-if="analysisResult.calories !== undefined && analysisResult.calories !== null" class="nutrient-item">
                 <h2>{{ analysisResult.calories }} kcal</h2>
                 <p class="data-source">热量 | 数据来源：USDA</p>
               </div>
-              <div class="nutrient-item">
+              <div v-if="analysisResult.protein !== undefined && analysisResult.protein !== null" class="nutrient-item">
                 <h3>{{ analysisResult.protein.toFixed(1) }} g</h3>
                 <p class="data-source">蛋白质 | 数据来源：USDA</p>
+              </div>
+              <div v-if="!analysisResult.calories && !analysisResult.protein" class="no-nutrition">
+                <p>已识别食物，但暂无营养数据</p>
               </div>
               <p class="login-tip">完整功能请登录，获取更多营养成分和健康建议</p>
             </div>
@@ -345,7 +352,7 @@
 
 <script setup>
 import { ref, computed, onMounted, reactive } from 'vue';
-import { Upload, ArrowRight, Close, VideoCamera, Share, VideoPlay, Document, Search, Clock, PriceTag } from '@element-plus/icons-vue';
+import { Upload, ArrowRight, Close, VideoCamera, Share, VideoPlay, Document, Search, Clock, PriceTag, WarningFilled } from '@element-plus/icons-vue';
 import {ElDialog, ElMessage} from 'element-plus';
 import gsap from 'gsap';
 import { useHealthData, CATEGORY_COLORS } from '@/js/HealthKnowledge.js';
@@ -365,19 +372,126 @@ const loadingPhrases = ref([
 const error = ref(null);
 const analysisResult = ref(null);
 
-// 从原有food.vue复制的文件处理逻辑
-const handleFileSelect = (e) => {
-  if (e.target.files.length) {
+// Gemini 食物识别处理
+const handleFileSelect = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  // 验证文件类型
+  if (!file.type.match(/^image\/(jpeg|jpg|png)$/)) {
+    ElMessage.error('仅支持 JPEG、PNG 格式的图片');
+    e.target.value = '';
+    return;
+  }
+
+  // 验证文件大小（限制为 5MB）
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('图片大小不能超过 5MB');
+    e.target.value = '';
+    return;
+  }
+
+  // 重置状态
+  isProcessing.value = true;
+  error.value = null;
+  analysisResult.value = null;
+  currentLoadingPhrase.value = 0;
+
+  // 显示预览图片
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    state.uploadedImage = event.target.result;
+  };
+  reader.readAsDataURL(file);
+
+  // 开始加载动画
+  const loadingInterval = setInterval(() => {
+    currentLoadingPhrase.value = (currentLoadingPhrase.value + 1) % loadingPhrases.value.length;
+  }, 1500);
+
+  try {
+    // 创建 FormData
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // 调用后端 Gemini API
+    const response = await uploadAxios.post('/api/food/geminiAnalyze', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      },
+      timeout: 30000 // 30秒超时
+    });
+
+    clearInterval(loadingInterval);
+
+    // 处理响应（uploadAxios 拦截器已返回 response.data）
+    if (response && response.success && response.code === '200') {
+      const data = response.data;
+      
+      // 解析分析结果
+      analysisResult.value = {
+        foodName: data.foodName || '未知食物',
+        calories: data.nutrition?.calories || null,
+        protein: data.nutrition?.protein || null,
+        fat: data.nutrition?.fat || null,
+        carbs: data.nutrition?.carbs || null,
+        fiber: data.nutrition?.fiber || null
+      };
+
+      if (data.foodName && data.foodName !== '未知食物') {
+        ElMessage.success('食物识别成功');
+      } else {
+        ElMessage.warning('未能识别出食物，请尝试上传更清晰的食物图片');
+      }
+    } else {
+      throw new Error(response?.message || '食物识别失败');
+    }
+  } catch (err) {
+    clearInterval(loadingInterval);
+    console.error('Gemini 识别失败:', err);
+    
+    // 解析错误信息
+    let errorMessage = '食物识别失败，请稍后重试';
+    
+    if (err.response?.data?.message) {
+      errorMessage = err.response.data.message;
+    } else if (err.message) {
+      errorMessage = err.message;
+    }
+    
+    // 检查是否是余额不足错误
+    if (errorMessage.includes('余额不足') || errorMessage.includes('insufficient credit')) {
+      errorMessage = 'Clarifai 账户余额不足，请联系管理员充值后继续使用';
+      ElMessage.warning({
+        message: errorMessage,
+        duration: 5000,
+        showClose: true
+      });
+    } else {
+      ElMessage.error(errorMessage);
+    }
+    
+    error.value = errorMessage;
+  } finally {
+    isProcessing.value = false;
     // 清空文件选择，以便下次可以再次触发change事件
     e.target.value = '';
-    // 显示提示信息
-    ElMessage.warning('clarifai暂时无法使用，请点击详细分析');
   }
 };
 
-const handleFile = (file) => {
-  // 此函数已不再使用，保留以防其他地方调用
-  ElMessage.warning('clarifai暂时无法使用，请点击详细分析');
+const handleFile = async (file) => {
+  // 兼容旧接口调用
+  if (!file) return;
+  
+  // 创建模拟事件对象
+  const mockEvent = {
+    target: {
+      files: [file],
+      value: ''
+    }
+  };
+  
+  await handleFileSelect(mockEvent);
 };
 // 使用组合式函数获取数据
 const {
@@ -643,13 +757,10 @@ const isLoggedIn = ref(false) // 用户登录状态
 const checkLoginStatus = () => {
   const token = sessionStorage.getItem('token')
   isLoggedIn.value = token ? true : false
-  if (isLoggedIn.value) {
+
     // 已登录用户跳转到详细分析页面
     router.push('/foodAnalyzer');
-  } else {
-    // 未登录用户提示登录
-    ElMessage.warning('请先登录');
-  }
+
 }
 
 // 搜索处理
@@ -805,6 +916,11 @@ const getCategoryDisplayName = (category) => {
   }
   
   return '健康科普';
+};
+
+// 处理上传功能禁用
+const handleUploadDisabled = () => {
+  ElMessage.warning('该功能维护中');
 };
 
 </script>

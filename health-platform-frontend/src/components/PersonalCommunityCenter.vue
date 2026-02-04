@@ -500,13 +500,13 @@ const deleteArticle = async (articleId) => {
     const response = await axios.delete(`/api/article/deleteArticle/${userId}/${articleId}`);
     
     // 检查响应格式：后端返回 {"code": 200, "message": "删除成功"} 或 {"error": "..."}
-    if (response.data && (response.code === '200' || response.data.code === '200')) {
+    if (response.code === '200' || response.data.code === '200') {
       ElMessage.success('删除成功');
       // 立即从列表中移除，避免等待重新加载
       myArticles.value = myArticles.value.filter(article => article.id !== articleId);
       // 重新加载文章列表以确保数据同步
       await loadMyArticles();
-    } else if (response.data && response.data.error) {
+    } else if (response.error) {
       ElMessage.error(response.data.error || '删除失败');
     } else {
       ElMessage.error('删除失败');

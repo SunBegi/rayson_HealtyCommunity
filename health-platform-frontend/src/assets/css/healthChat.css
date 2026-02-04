@@ -196,7 +196,7 @@
     flex-direction: column;
     gap: 12px; /* 两个独立板块之间的间距 */
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-    border-radius: 1.2rem;
+
     padding: 12px; /* 减少padding，减少顶部空隙 */
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
     transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -430,7 +430,7 @@
     flex-direction: column;
     gap: 10px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-    border-radius: 1rem;
+
     box-shadow: 0 4px 16px rgba(0,0,0,0.1);
     margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
     transition: transform 0.3s ease;
@@ -759,7 +759,7 @@
 .chat-input {
     padding: 6px 24px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-    border-radius: 1rem;
+
     box-shadow: 0 4px 16px rgba(0,0,0,0.1);
     margin: 0; /* 输入区域和聊天区域贴一起，不间隔 */
     transition: transform 0.3s ease;
@@ -1306,7 +1306,7 @@ textarea::placeholder {
     .sidebar-unified-section {
         padding: 12px;
         gap: 10px;
-        border-radius: 0.875rem;
+
     }
     
     .sidebar-section {

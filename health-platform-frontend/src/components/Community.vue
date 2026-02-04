@@ -79,11 +79,7 @@
           <div v-if="index < 3" class="rank-badge rank-top">TOP{{ index + 1 }}</div>
           <div v-else class="rank-badge rank-normal">{{ index + 1 }}</div>
           <div class="article-info">
-            <span class="article-title">{{ article.title }}</span>
-            <div class="article-stats">
-              <span class="like-count">👍 {{ article.likeCount || 0 }}</span>
-              <span class="comment-count">💬 {{ article.commentCount || 0 }}</span>
-            </div>
+            <span class="article-title">{{ article.title || '' }}</span>
           </div>
         </li>
       </ul>
@@ -133,11 +129,7 @@
           <div v-if="index < 3" class="rank-badge rank-top">TOP{{ index + 1 }}</div>
           <div v-else class="rank-badge rank-normal">{{ index + 1 }}</div>
           <div class="article-info">
-            <span class="article-title">{{ article.title }}</span>
-            <div class="article-stats">
-              <span class="like-count"><svg t="1765782197425" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1611" width="16" height="16"><path d="M512 901.746939c-13.583673 0-26.122449-4.179592-37.093878-13.061225-8.881633-7.314286-225.697959-175.020408-312.424489-311.379592C133.746939 532.37551 94.040816 471.24898 94.040816 384.522449c0-144.718367 108.146939-262.269388 240.326531-262.269388 67.395918 0 131.657143 30.82449 177.632653 84.636735 45.453061-54.334694 109.191837-84.636735 177.110204-84.636735 132.702041 0 240.326531 117.55102 240.326531 262.269388 0 85.159184-37.093878 143.673469-67.395919 191.216327l-1.044898 1.567346c-86.726531 136.359184-303.542857 304.587755-312.424489 311.379592-10.44898 8.359184-22.987755 13.061224-36.571429 13.061225z" fill="#E5404F" p-id="1612"></path></svg> {{ article.likeCount || 0 }}</span>
-              <span class="comment-count">💬 {{ article.commentCount || 0 }}</span>
-            </div>
+            <span class="article-title">{{ article.title || '' }}</span>
           </div>
         </li>
       </ul>
@@ -167,7 +159,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watchEffect, nextTick, onUnmounted, onActivated, computed } from 'vue';
+import { ref, onMounted, watchEffect, nextTick, onUnmounted, onActivated, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 
 import hot from '@/assets/hot.png';
@@ -178,6 +170,7 @@ import { emitter } from "@/utils/eventBus.js";
 import { DataAnalysis, DocumentRemove, ArrowDown, UserFilled } from '@element-plus/icons-vue';
 import axios from '@/utils/axios.js';
 import { getFileUrl } from '@/utils/filePath.js';
+import { getAllCategories } from '@/api/categories.js';
 // import defaultAvatar from '@/assets/default-avatar.jpg';
 const defaultAvatar = '/logo.png';
 
@@ -265,12 +258,7 @@ const totalUsers = ref(5678);
 const todayReads = ref(890);
 // 分类数据 - 从后端获取
 const categories = ref([
-  { id: 'all', name: '全部', tagName: null },
-  { id: 'health', name: '健康知识', tagName: '健康知识' },
-  { id: 'life', name: '日常生活', tagName: '日常生活' },
-  { id: 'exercise', name: '健身锻炼', tagName: '健身锻炼' },
-  { id: 'nutrition', name: '营养健康', tagName: '营养健康' },
-  { id: 'prevention', name: '疾病预防', tagName: '疾病预防' }
+  { id: 'all', name: '全部', tagName: null }  // 保留"全部"选项
 ]);
 // 当前选中分类
 const activeCategory = ref('all');
@@ -286,6 +274,48 @@ const isLoading = ref(false);
 const isLoadingMore = ref(false);
 // 防抖控制
 const scrollTimer = ref(null);
+
+// 加载分类数据
+const loadCategories = async () => {
+  try {
+    const response = await getAllCategories()
+    console.log('分类API响应:', response)
+    // 处理后端返回的响应格式：{code: "200", data: [...], ...}
+    let categoriesData = []
+    if (response && Array.isArray(response)) {
+      // 直接数组格式
+      categoriesData = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      // 包含在data字段中的数组格式
+      categoriesData = response.data
+    }
+    
+    if (categoriesData.length > 0) {
+      // 添加"全部"选项到分类列表开头
+      const allCategory = { id: 'all', name: '全部', tagName: null }
+      
+      // 将后端分类转换为前端格式
+      const backendCategories = categoriesData.map(cat => ({
+        id: cat.id,
+        name: cat.name,
+        tagName: cat.name
+      }))
+      
+      categories.value = [allCategory, ...backendCategories]
+      console.log('分类加载成功:', categories.value)
+    }
+  } catch (error) {
+    console.error('加载分类失败:', error)
+    // 使用备用分类
+    categories.value = [
+      { id: 'all', name: '全部', tagName: null },
+      { id: 1, name: '健康知识', tagName: '健康知识' },
+      { id: 2, name: '日常生活', tagName: '日常生活' },
+      { id: 3, name: '健身锻炼', tagName: '健身锻炼' },
+      { id: 4, name: '其他', tagName: '其他' }
+    ]
+  }
+}
 
 // 获取文章数据
 const fetchArticles = async (isLoadMore = false) => {
@@ -436,16 +466,41 @@ const switchCategory = async (categoryId) => {
   console.log('切换分类:', categoryId);
   activeCategory.value = categoryId;
 
+  // 保存当前滚动位置（用于计算偏移）
+  const currentScrollTop = window.pageYOffset || document.documentElement.scrollTop;
+  
+  // 获取文章容器的位置
+  const articlesContainer = document.querySelector('.articles-container');
+  let targetScrollTop = 0;
+  
+  if (articlesContainer) {
+    const containerRect = articlesContainer.getBoundingClientRect();
+    const containerTop = containerRect.top + currentScrollTop;
+    // 考虑固定头部的高度（通常是80px左右）
+    const headerOffset = 80;
+    targetScrollTop = containerTop - headerOffset - 20; // 额外20px的间距
+  }
+
   // 重新加载文章
   await fetchArticles(false);
 
-  // 等待DOM更新后滚动到文章列表区域
+  // 等待DOM更新和数据加载完成
   await nextTick();
-  const articlesContainer = document.querySelector('.articles-container');
+  
+  // 等待文章列表渲染完成
+  await new Promise(resolve => setTimeout(resolve, 300));
+
+  // 精确滚动到目标位置
   if (articlesContainer) {
-    articlesContainer.scrollIntoView({ 
-      behavior: 'smooth', 
-      block: 'start' 
+    // 重新计算位置（因为DOM可能已经更新）
+    const newContainerRect = articlesContainer.getBoundingClientRect();
+    const newContainerTop = newContainerRect.top + (window.pageYOffset || document.documentElement.scrollTop);
+    const headerOffset = 80;
+    const finalScrollTop = Math.max(0, newContainerTop - headerOffset - 20);
+    
+    window.scrollTo({
+      top: finalScrollTop,
+      behavior: 'smooth'
     });
   } else {
     // 如果找不到文章容器，滚动到页面顶部
@@ -546,6 +601,9 @@ watchEffect(async () => {
 
 // 初始化加载
 onMounted(async () => {
+  // 加载分类数据
+  await loadCategories();
+  
   // 只在社区主页加载文章列表，作者主页和文章详情页不加载
   if (!isAuthorPage.value && !isArticleDetailPage.value) {
     await fetchArticles();
@@ -1219,24 +1277,45 @@ onUnmounted(() => {
 }
 
 .category-item {
-  padding: 12px 16px;
-  margin: 4px 0;
-  border-radius: 8px;
+  padding: 14px 18px;
+  margin: 6px 0;
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   border: 1px solid transparent;
+  font-size: 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.category-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.5s;
+}
+
+.category-item:hover::before {
+  left: 100%;
 }
 
 .category-item:hover {
-  background: rgba(135, 208, 104, 0.1);
-  border-color: rgba(135, 208, 104, 0.2);
+  background: rgba(135, 208, 104, 0.15);
+  border-color: rgba(135, 208, 104, 0.3);
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
 }
 
 .category-item.active {
-  background: linear-gradient(135deg, #87d068 0%, #52c41a 100%);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   color: white;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+  border-color: rgba(16, 185, 129, 0.5);
 }
 
 .category-item span {
@@ -1305,23 +1384,36 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px;
-  margin: 8px 0;
-  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 12px 0;
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   border: 1px solid rgba(16, 185, 129, 0.1);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .article-item:hover {
-  background: rgba(16, 185, 129, 0.05);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.6) 0%, rgba(236, 253, 245, 0.6) 100%);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+/* 热门文章专用样式 */
+.hot-articles .article-item {
+  padding: 14px 16px;
+  margin: 10px 0;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
 .hot-articles .article-item:hover {
   background: linear-gradient(135deg, rgba(240, 253, 244, 0.8) 0%, rgba(236, 253, 245, 0.8) 100%);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.18);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+  transform: translateX(4px);
+  border-color: rgba(16, 185, 129, 0.3);
 }
 
 .article-item img {
@@ -1330,26 +1422,31 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .rank-badge {
-  min-width: 32px;
-  padding: 4px 8px;
-  border-radius: 8px;
+  min-width: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
   color: #fff;
   font-weight: 800;
-  font-size: 12px;
+  font-size: 11px;
   text-align: center;
-  box-shadow: 0 4px 12px rgba(255, 123, 61, 0.25);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 .rank-badge.rank-top {
-  background: linear-gradient(135deg, #ffbb55 0%, #ff7b3d 100%);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #fff;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+}
+.rank-badge.rank-top:nth-child(1) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 4px 16px rgba(5, 150, 105, 0.4);
 }
 .rank-badge.rank-normal {
-  background: linear-gradient(135deg, rgba(255, 187, 85, 0.8) 0%, rgba(255, 123, 61, 0.7) 100%);
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(255, 123, 61, 0.5);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
 }
 
 .article-info {
@@ -1359,16 +1456,32 @@ onUnmounted(() => {
 
 .article-title {
   display: block;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  color: #374151;
-  line-height: 1.4;
-  margin-bottom: 6px;
+  color: #1f2937;
+  line-height: 1.5;
+  margin-bottom: 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
+  transition: color 0.2s ease;
+}
+
+.hot-articles .article-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  line-height: 1.6;
+  margin-bottom: 0;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.hot-articles .article-item:hover .article-title {
+  color: #10b981;
 }
 
 .article-stats {
@@ -1453,26 +1566,33 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60px 20px;
+  padding: 80px 20px;
   color: #6b7280;
   text-align: center;
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.3) 0%, rgba(236, 253, 245, 0.3) 100%);
+  border-radius: 16px;
+  border: 2px dashed rgba(16, 185, 129, 0.2);
+  margin: 20px 0;
 }
 
 .empty-state .el-icon {
-  color: #d1d5db;
-  margin-bottom: 16px;
+  color: #10b981;
+  margin-bottom: 20px;
+  opacity: 0.6;
 }
 
 .empty-state p {
   margin: 8px 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
+  color: #374151;
 }
 
 .empty-tip {
   font-size: 14px !important;
   font-weight: 400 !important;
-  color: #9ca3af !important;
+  color: #6b7280 !important;
+  margin-top: 8px;
 }
 
 /* 没有更多数据样式 */
@@ -1617,28 +1737,27 @@ onUnmounted(() => {
     font-size: 0.875rem !important;
   }
 
-  .hot-articles .article-item {
-    padding: 0.5rem !important;
-    margin-bottom: 0.5rem !important;
-    gap: 0.5rem !important;
-  }
+.hot-articles .article-item {
+  padding: 0.75rem !important;
+  margin-bottom: 0.75rem !important;
+  gap: 0.75rem !important;
+}
 
-  .hot-articles .article-item img {
-    width: 40px !important;
-    height: 40px !important;
-    flex-shrink: 0;
-  }
+.hot-articles .article-item img {
+  width: 40px !important;
+  height: 40px !important;
+  flex-shrink: 0;
+}
 
-  .hot-articles .article-title {
-    font-size: 0.75rem !important;
-    margin-bottom: 0.25rem !important;
-    line-height: 1.3 !important;
-  }
+.hot-articles .article-title {
+  font-size: 0.875rem !important;
+  margin-bottom: 0 !important;
+  line-height: 1.4 !important;
+}
 
-  .hot-articles .article-stats {
-    font-size: 0.65rem !important;
-    gap: 0.5rem !important;
-  }
+.hot-articles .article-stats {
+  display: none !important;
+}
 
   .sidebar-block {
     padding: 0.75rem !important;
@@ -1733,8 +1852,9 @@ onUnmounted(() => {
 }
 
 .Article-main-content .content-sidebar {
-  flex: 1;
-  min-width: 240px;
+  flex: 1.2;
+  min-width: 280px;
+  max-width: 320px;
   position: sticky;
   top: 80px;
   height: fit-content;
@@ -1750,10 +1870,17 @@ onUnmounted(() => {
 /* 侧边栏模块 */
 .sidebar-block {
   background: white;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   margin-bottom: 24px;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.sidebar-block:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
 }
 .sidebar-block.blogger-block,
 .sidebar-block.health-tips-block,
@@ -2056,29 +2183,30 @@ onUnmounted(() => {
     line-height: 1.5;
   }
 
-  .hot-articles .article-item {
-    padding: 12px;
-    gap: 10px;
-  }
+.hot-articles .article-item {
+  padding: 14px;
+  gap: 12px;
+}
 
-  .hot-articles .article-item img {
-    width: 80px;
-    height: 60px;
-    flex-shrink: 0;
-  }
+.hot-articles .article-item img {
+  width: 80px;
+  height: 60px;
+  flex-shrink: 0;
+}
 
-  .hot-articles .article-info {
-    flex: 1;
-  }
+.hot-articles .article-info {
+  flex: 1;
+}
 
-  .hot-articles .article-title {
-    font-size: 13px;
-    margin-bottom: 6px;
-  }
+.hot-articles .article-title {
+  font-size: 14px;
+  margin-bottom: 0;
+  line-height: 1.5;
+}
 
-  .hot-articles .article-stats {
-    font-size: 11px;
-  }
+.hot-articles .article-stats {
+  display: none;
+}
   
   .carousel-container {
     margin: 0.75rem auto 1.5rem;

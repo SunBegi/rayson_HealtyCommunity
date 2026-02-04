@@ -366,6 +366,41 @@ header {
     font-size: 24px;
 }
 
+/* 禁用提示样式 */
+.disabled-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 20px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 152, 0, 0.1) 100%);
+  border: 2px dashed rgba(255, 193, 7, 0.5);
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.disabled-notice .el-icon {
+  font-size: 48px;
+  color: #ff9800;
+  margin-bottom: 12px;
+}
+
+.disabled-notice .notice-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: #f57c00;
+  margin-bottom: 8px;
+}
+
+.disabled-notice .notice-desc {
+  font-size: 14px;
+  color: #ff9800;
+  opacity: 0.8;
+}
+
+/* 上传按钮样式已恢复，不再禁用 */
+
 .analysis-result {
     display: flex;
     flex-direction: column;

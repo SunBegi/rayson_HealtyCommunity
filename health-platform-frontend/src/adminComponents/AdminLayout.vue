@@ -13,11 +13,11 @@
               <div class="logo-glow"></div>
             </div>
             <transition name="logo-text">
-              <span v-show="!sidebarCollapsed" class="logo-text" style="color: #2e7d32;">健康管理系统</span>
+              <span v-show="!sidebarCollapsed" class="logo-text">健康管理系统</span>
             </transition>
           </div>
           <div class="sidebar-toggle" @click="toggleSidebar" v-show="!sidebarCollapsed">
-            <svg t="1768393078601" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="32413" width="128" height="128"><path d="M905.846154 236.307692h-787.692308a118.153846 118.153846 0 0 1 0-236.307692h787.692308a118.153846 118.153846 0 0 1 0 236.307692z m-787.692308 157.538462h551.384616a118.153846 118.153846 0 0 1 0 236.307692h-551.384616a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 551.384615h630.153846V472.615385H78.769231v78.76923z m39.384615 236.307693h315.076923a118.153846 118.153846 0 0 1 0 236.307692h-315.076923a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 945.230769h393.846154v-78.769231H78.769231v78.769231z" fill="#2e7d32" p-id="32414"></path></svg>          </div>
+            <svg t="1768393078601" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="32413" width="128" height="128"><path d="M905.846154 236.307692h-787.692308a118.153846 118.153846 0 0 1 0-236.307692h787.692308a118.153846 118.153846 0 0 1 0 236.307692z m-787.692308 157.538462h551.384616a118.153846 118.153846 0 0 1 0 236.307692h-551.384616a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 551.384615h630.153846V472.615385H78.769231v78.76923z m39.384615 236.307693h315.076923a118.153846 118.153846 0 0 1 0 236.307692h-315.076923a118.153846 118.153846 0 0 1 0-236.307692zM78.769231 945.230769h393.846154v-78.769231H78.769231v78.769231z" fill="#d4f1d4" p-id="32414"></path></svg>          </div>
         </div>
 
         <!-- 优化的菜单 -->
@@ -164,6 +164,11 @@
                 <span>消息管理</span>
               </div>
             </el-menu-item>
+            <el-menu-item index="/admin/third-party-service" class="sub-menu-item">
+              <div class="sub-menu-content">
+                <span>第三方服务管理</span>
+              </div>
+            </el-menu-item>
 <!--            <el-menu-item index="/admin/admin-center" class="sub-menu-item">
               <div class="sub-menu-content">
                 <el-icon>
@@ -213,11 +218,6 @@
               <div class="sub-menu-content">
 <!--                <el-icon><Tickets /></el-icon>-->
                 <span>AI问答配置</span>
-              </div>
-            </el-menu-item>
-            <el-menu-item index="/admin/ai-service-management" class="sub-menu-item">
-              <div class="sub-menu-content">
-                <span>AI服务管理</span>
               </div>
             </el-menu-item>
             <el-menu-item index="/admin/face-management" class="sub-menu-item">
@@ -1000,18 +1000,26 @@ body {
   background: linear-gradient(135deg, #f0fff4 0%, #e8f5e8 30%, #f6ffed 70%, #f0fff4 100%);
 }
 
-/* 舒适绿色主题侧边栏 */
+/* 深墨绿色主题侧边栏 */
 .sidebar {
   position: fixed;
   top: 0;
   left: 0;
   height: 100vh;
   width: 220px;
-  background: linear-gradient(180deg, #f9fffe 0%, #f0fff4 50%, #e8f5e8 100%);
-  border-right: 3px solid #c8e6c9;
+  background: linear-gradient(180deg, #2d5a2d 0%, #1e4a2e 50%, #2a5f42 100%);
+  border-right: 3px solid #3d6b26;
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 1000;
-  box-shadow: 6px 0 24px rgba(76, 175, 80, 0.15);
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25);
+  
+  /* 统一侧边栏内所有 SVG 图标颜色 */
+  svg {
+    path {
+      fill: #d4f1d4;
+      stroke: #d4f1d4;
+    }
+  }
 
   &-collapsed {
     width: 72px;
@@ -1066,22 +1074,20 @@ body {
     }
   }
 }
-
 .sidebar-content {
   height: 100%;
   display: flex;
   flex-direction: column;
   padding: 0;
 }
-
-/* 舒适绿色主题侧边栏头部 */
+/* 深墨绿色主题侧边栏头部 */
 .sidebar-header {
   padding: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 2px solid #e0f2e1;
-  background: linear-gradient(135deg, #f1f8e9 0%, #e8f5e8 100%);
+  border-bottom: 2px solid #3d6b26;
+  background: linear-gradient(135deg, #2a5f42 0%, #1e4a2e 50%, #2d5a2d 100%);
 
   .logo-container {
     display: flex;
@@ -1095,7 +1101,6 @@ body {
       transform: translateX(2px);
     }
   }
-
   .logo-icon {
     position: relative;
     width: 48px;
@@ -1104,7 +1109,6 @@ body {
     align-items: center;
     justify-content: center;
     transition: all 0.3s ease;
-
     .logo {
       width: 40px;
       height: 40px;
@@ -1112,29 +1116,29 @@ body {
       transition: all 0.3s ease;
     }
   }
-
   .logo-text {
     font-size: 16px;
     font-weight: 600;
     letter-spacing: -0.3px;
+    color: #d4f1d4;
   }
 
   .sidebar-toggle {
     width: 26px;
     height: 26px;
     border-radius: var(--radius-md);
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
+    background: rgba(76, 175, 80, 0.25);
+    border: 1px solid #3d6b26;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: all 0.3s ease;
-    color: var(--text-secondary);
+    color: #d4f1d4;
 
     &:hover {
-      background: var(--primary-color);
-
+      background: rgba(76, 175, 80, 0.45);
+      color: #b8e6b8;
       transform: scale(1.05);
       box-shadow: var(--shadow-md);
     }
@@ -1166,8 +1170,12 @@ body {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: var(--border-color);
+    background: rgba(76, 175, 80, 0.3);
     border-radius: 2px;
+    
+    &:hover {
+      background: rgba(76, 175, 80, 0.5);
+    }
   }
 
   .el-menu-item,
@@ -1178,82 +1186,102 @@ body {
     margin: 2px 0;
     border-radius: var(--radius-md) !important;
     font-size: 14px;
-    color: var(--text-primary) !important;
+    color: #d4f1d4 !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     position: relative;
     overflow: hidden;
 
     &:hover:not(.is-active) {
       background: linear-gradient(135deg,
-        rgba(56, 158, 13, 0.08) 0%,
-        rgba(82, 196, 26, 0.08) 50%,
-        rgba(135, 208, 104, 0.08) 100%
+        rgba(76, 175, 80, 0.2) 0%,
+        rgba(102, 187, 106, 0.2) 50%,
+        rgba(129, 199, 132, 0.2) 100%
       ) !important;
-      color: #16a34a !important;
+      color: #a5d6a7 !important;
       transform: translateX(3px);
       border-radius: var(--radius-md);
-      box-shadow: 0 2px 8px rgba(56, 158, 13, 0.15);
+      box-shadow: 0 2px 8px rgba(76, 175, 80, 0.3);
 
       .menu-indicator {
         width: 3px;
         opacity: 0.8;
-        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+        background: linear-gradient(135deg, #66bb6a 0%, #81c784 100%);
       }
 
       .menu-item-content {
         .menu-icon {
           transform: scale(1.05);
-          color: #16a34a !important;
+          color: #a5d6a7 !important;
+          
+          svg {
+            fill: #a5d6a7 !important;
+            stroke: #a5d6a7 !important;
+            
+            path {
+              fill: #a5d6a7 !important;
+              stroke: #a5d6a7 !important;
+            }
+          }
         }
 
         .menu-text {
-          color: #16a34a !important;
+          color: #a5d6a7 !important;
           font-weight: 600;
         }
       }
 
       .el-icon {
-        color: #16a34a !important;
+        color: #a5d6a7 !important;
       }
     }
 
     &.is-active {
       background: linear-gradient(135deg,
-        rgba(56, 158, 13, 0.15) 0%,
-        rgba(82, 196, 26, 0.15) 50%,
-        rgba(135, 208, 104, 0.15) 100%
+        rgba(76, 175, 80, 0.35) 0%,
+        rgba(102, 187, 106, 0.35) 50%,
+        rgba(129, 199, 132, 0.35) 100%
       ) !important;
-      color: #1a5f0a !important;
+      color: #e8f5e9 !important;
       font-weight: 700 !important;
       border-radius: var(--radius-md) !important;
-      box-shadow: 0 6px 16px rgba(56, 158, 13, 0.25) !important;
+      box-shadow: 0 6px 16px rgba(76, 175, 80, 0.4) !important;
       transform: translateX(6px) !important;
-      border: 2px solid rgba(56, 158, 13, 0.4) !important;
+      border: 2px solid rgba(76, 175, 80, 0.6) !important;
 
       .menu-indicator {
         width: 5px;
         opacity: 1;
-        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
-        box-shadow: 0 0 12px rgba(22, 163, 74, 0.6);
+        background: linear-gradient(135deg, #66bb6a 0%, #81c784 100%);
+        box-shadow: 0 0 12px rgba(102, 187, 106, 0.8);
       }
 
       .menu-item-content {
         .menu-icon {
-          background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+          background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
           color: #ffffff !important;
-          box-shadow: 0 6px 12px rgba(22, 163, 74, 0.4);
+          box-shadow: 0 6px 12px rgba(76, 175, 80, 0.5);
           transform: scale(1.15);
+          
+          svg {
+            fill: #ffffff !important;
+            stroke: #ffffff !important;
+            
+            path {
+              fill: #ffffff !important;
+              stroke: #ffffff !important;
+            }
+          }
         }
 
         .menu-text {
-          color: #1a5f0a !important;
-          text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+          color: #e8f5e9 !important;
+          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
           font-weight: 800 !important;
         }
       }
 
       .el-icon {
-        color: #1a5f0a !important;
+        color: #e8f5e9 !important;
         font-weight: 900 !important;
       }
     }
@@ -1272,9 +1300,19 @@ body {
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-secondary);
+      color: #d4f1d4;
       transition: all 0.3s ease;
       flex-shrink: 0;
+      
+      svg {
+        fill: #d4f1d4;
+        stroke: #d4f1d4;
+        
+        path {
+          fill: #d4f1d4;
+          stroke: #d4f1d4;
+        }
+      }
     }
 
     .menu-text {
@@ -1282,6 +1320,7 @@ body {
       font-weight: 500;
       transition: all 0.3s ease;
       margin-left: 8px;
+      color: #d4f1d4;
     }
 
     .menu-indicator {
@@ -1310,10 +1349,16 @@ body {
           transform: translateY(-50%) rotate(0deg);
           width: 0;
           height: 0;
-          border-left: 6px solid var(--text-secondary);
+          border-left: 6px solid #d4f1d4;
           border-top: 4px solid transparent;
           border-bottom: 4px solid transparent;
           transition: transform 0.3s ease;
+        }
+      }
+      
+      &.is-opened {
+        .menu-item-content .menu-text::after {
+          border-left-color: #b8e6b8;
         }
       }
 
@@ -1328,11 +1373,23 @@ body {
   .el-menu {
     background: transparent !important;
   }
+  
+  /* 二级菜单背景色 */
+  .el-sub-menu .el-menu {
+    background: rgba(30, 74, 46, 0.5) !important;
+    border-left: 2px solid rgba(76, 175, 80, 0.35);
+    
+    svg path {
+      fill: #b8e6b8;
+      stroke: #b8e6b8;
+    }
+  }
 
   .sub-menu-item {
     margin-left: 20px;
     height: 44px !important;
     line-height: 44px !important;
+    color: #b8e6b8 !important;
 
     .sub-menu-content {
       display: flex;
@@ -1342,28 +1399,60 @@ body {
       .el-icon {
         font-size: 16px;
         margin-right: 12px;
-        color: var(--text-light);
+        color: #b8e6b8;
+        
+        svg {
+          fill: #b8e6b8;
+          stroke: #b8e6b8;
+          
+          path {
+            fill: #b8e6b8;
+            stroke: #b8e6b8;
+          }
+        }
       }
 
       span {
         font-size: 13px;
-        color: var(--text-secondary);
+        color: #b8e6b8;
       }
     }
 
     &:hover {
+      background: rgba(76, 175, 80, 0.18) !important;
       .sub-menu-content {
         .el-icon, span {
-          color: var(--primary-color);
+          color: #d4f1d4;
+        }
+        
+        .el-icon svg {
+          fill: #d4f1d4 !important;
+          stroke: #d4f1d4 !important;
+          
+          path {
+            fill: #d4f1d4 !important;
+            stroke: #d4f1d4 !important;
+          }
         }
       }
     }
 
     &.is-active {
+      background: rgba(76, 175, 80, 0.25) !important;
       .sub-menu-content {
         .el-icon, span {
-          color: var(--primary-color) !important;
+          color: #e8f5e9 !important;
           font-weight: 600;
+        }
+        
+        .el-icon svg {
+          fill: #e8f5e9 !important;
+          stroke: #e8f5e9 !important;
+          
+          path {
+            fill: #e8f5e9 !important;
+            stroke: #e8f5e9 !important;
+          }
         }
       }
     }

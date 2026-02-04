@@ -1230,33 +1230,59 @@ public class AuthController {
 
     /**
      * QQ登录回调接口
+     * 返回HTML页面，通过postMessage发送code给父窗口
      */
     @GetMapping("/callback/qq")
-    public ResponseEntity<?> qqCallback(@RequestParam("code") String code, @RequestParam(value = "state", required = false) String state) {
+    public ResponseEntity<String> qqCallback(@RequestParam(value = "code", required = false) String code, 
+                                            @RequestParam(value = "state", required = false) String state,
+                                            @RequestParam(value = "error", required = false) String error,
+                                            @RequestParam(value = "error_description", required = false) String errorDescription) {
         final String logPrefix = "[QQ登录回调] ";
-        log.info("{}收到回调，code: {}, state: {}", logPrefix, code, state);
+        log.info("{}收到回调，code: {}, state: {}, error: {}", logPrefix, code, state, error);
 
-        try {
-            Map<String, Object> result = qqAuthService.loginWithQQ(code);
-
-            return ResponseEntity.ok(Map.of(
-                    "code", "200",
-                    "message", "QQ登录成功",
-                    "data", result
-            ));
-        } catch (BusinessException e) {
-            log.warn("{}登录失败：{}", logPrefix, e.getMessage());
-            return ResponseEntity.status(400).body(Map.of(
-                    "code", "400",
-                    "message", e.getMessage()
-            ));
-        } catch (Exception e) {
-            log.error("{}登录异常", logPrefix, e);
-            return ResponseEntity.status(500).body(Map.of(
-                    "code", "500",
-                    "message", "QQ登录失败：" + e.getMessage()
-            ));
+        // 构建HTML页面
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html>");
+        html.append("<html><head><meta charset='UTF-8'><title>QQ登录回调</title></head><body>");
+        html.append("<script>");
+        
+        if (error != null) {
+            // 如果有错误，发送错误信息
+            html.append("if (window.opener) {");
+            html.append("  window.opener.postMessage({");
+            html.append("    type: 'QQ_LOGIN_CALLBACK',");
+            html.append("    error: '").append(error).append("',");
+            html.append("    errorDescription: '").append(errorDescription != null ? errorDescription : "").append("'");
+            html.append("  }, '*');");
+            html.append("}");
+            html.append("setTimeout(function() { window.close(); }, 1000);");
+        } else if (code != null && !code.isEmpty()) {
+            // 如果有code，发送code给父窗口
+            html.append("if (window.opener) {");
+            html.append("  window.opener.postMessage({");
+            html.append("    type: 'QQ_LOGIN_CALLBACK',");
+            html.append("    code: '").append(code).append("'");
+            html.append("  }, '*');");
+            html.append("}");
+            html.append("setTimeout(function() { window.close(); }, 1000);");
+        } else {
+            // 如果没有code也没有error，可能是其他情况
+            html.append("if (window.opener) {");
+            html.append("  window.opener.postMessage({");
+            html.append("    type: 'QQ_LOGIN_CALLBACK',");
+            html.append("    error: '缺少授权码'");
+            html.append("  }, '*');");
+            html.append("}");
+            html.append("setTimeout(function() { window.close(); }, 1000);");
         }
+        
+        html.append("</script>");
+        html.append("<p>正在处理QQ登录，请稍候...</p>");
+        html.append("</body></html>");
+
+        return ResponseEntity.ok()
+                .header("Content-Type", "text/html; charset=UTF-8")
+                .body(html.toString());
     }
 
     /**
@@ -1291,7 +1317,10 @@ public class AuthController {
     }
 
     /**
-     * 绑定QQ到已有账号
+     * 绑定QQ账号
+     * 支持两种情况：
+     * 1. 如果邮箱已存在，绑定到已有账号
+     * 2. 如果邮箱不存在，创建新账号并绑定
      */
     @PostMapping("/bind-qq")
     public ResponseEntity<?> bindQQ(@RequestBody Map<String, String> request) {
@@ -1299,6 +1328,8 @@ public class AuthController {
         String openid = request.get("openid");
         String email = request.get("email");
         String code = request.get("code");
+        String qqNickname = request.get("qqNickname");
+        String qqAvatar = request.get("qqAvatar");
 
         log.info("{}收到请求，openid: {}, email: {}", logPrefix, openid, email);
 
@@ -1313,7 +1344,19 @@ public class AuthController {
                 throw new BusinessException("验证码不能为空");
             }
 
-            Map<String, Object> bindResult = qqAuthService.bindQQToAccount(openid, email, code);
+            // 检查邮箱是否已存在
+            boolean emailExists = userRepository.findByEmail(email).isPresent();
+            
+            Map<String, Object> bindResult;
+            if (emailExists) {
+                // 邮箱已存在，绑定到已有账号
+                log.info("{}邮箱已存在，绑定到已有账号", logPrefix);
+                bindResult = qqAuthService.bindQQToAccount(openid, email, code);
+            } else {
+                // 邮箱不存在，创建新账号并绑定
+                log.info("{}邮箱不存在，创建新账号并绑定", logPrefix);
+                bindResult = qqAuthService.bindQQToNewAccount(openid, email, code, qqNickname, qqAvatar);
+            }
 
             return ResponseEntity.ok(Result.success(bindResult, "QQ绑定成功"));
         } catch (BusinessException e) {

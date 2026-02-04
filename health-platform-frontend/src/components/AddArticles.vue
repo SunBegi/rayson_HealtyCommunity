@@ -207,7 +207,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, computed, watch, onBeforeUnmount, shallowRef } from 'vue'
+import { ref, nextTick, computed, watch, onBeforeUnmount, shallowRef, onMounted } from 'vue'
 import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection, Loading, Clock } from '@element-plus/icons-vue'
 import EmojiPicker from './EmojiPicker.vue'
 import { ElMessage } from "element-plus";
@@ -215,6 +215,7 @@ import axios from '@/utils/axios.js';
 import { emitter } from "@/utils/eventBus.js";
 import '@wangeditor/editor/dist/css/style.css'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import { getAllCategories, getDefaultCategory } from '@/api/categories.js'
 
 const form = ref({
   title: '',
@@ -224,14 +225,10 @@ const form = ref({
   visibility: 'public',
 })
 
-const categories = ref([
-  { id: 1, name: '健康知识' },
-  { id: 2, name: '日常生活' },
-  { id: 3, name: '健身锻炼' },
-  { id: 4, name: '其他' }
-])
-
+// 分类数据 - 从后端获取
+const categories = ref([])
 const selectedCategory = ref(null)
+const defaultCategory = ref(null)
 const loading = ref(false)
 const showEmoji = ref(false)
 const textareaRef = ref(null)
@@ -381,7 +378,47 @@ const handleEditorCreated = (editor) => {
 
 // 计算属性：是否需要按钮脉冲动画
 const shouldPulse = computed(() => {
-  return form.value.title.trim() && selectedCategory.value
+  return form.value.title.trim() && (selectedCategory.value || defaultCategory.value)
+})
+
+// 加载分类数据
+const loadCategories = async () => {
+  try {
+    const response = await getAllCategories()
+    console.log('分类API响应:', response)
+    // 处理后端返回的响应格式：{code: "200", data: [...], ...}
+    let categoriesData = []
+    if (response && Array.isArray(response)) {
+      // 直接数组格式
+      categoriesData = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      // 包含在data字段中的数组格式
+      categoriesData = response.data
+    }
+    
+    if (categoriesData.length > 0) {
+      categories.value = categoriesData
+      // 设置默认分类为"其他"
+      defaultCategory.value = getDefaultCategory(categories.value)
+      console.log('分类加载成功:', categories.value)
+      console.log('默认分类:', defaultCategory.value)
+    }
+  } catch (error) {
+    console.error('加载分类失败:', error)
+    // 使用备用分类
+    categories.value = [
+      { id: 1, name: '健康知识' },
+      { id: 2, name: '日常生活' },
+      { id: 3, name: '健身锻炼' },
+      { id: 4, name: '其他' }
+    ]
+    defaultCategory.value = categories.value[3] // 其他
+  }
+}
+
+// 组件挂载时加载分类
+onMounted(async () => {
+  await loadCategories()
 })
 
 // 审核函数：检查标题和内容
@@ -587,9 +624,12 @@ const submit = async () => {
   if (now - lastSubmitTime.value < 2000) return
   lastSubmitTime.value = now
 
+  // 如果用户没有选择分类，使用默认分类（其他）
+  const finalCategory = selectedCategory.value || defaultCategory.value
+  
   // 验证表单
-  if (!selectedCategory.value?.id) {
-    ElMessage.warning('请选择文章主分类')
+  if (!finalCategory?.id) {
+    ElMessage.warning('分类数据加载中，请稍后重试')
     return
   }
 
@@ -736,14 +776,14 @@ const submit = async () => {
     }
     
     const postData = {
-      mainTag: selectedCategory.value.name,
+      mainTag: finalCategory.name,
       title: form.value.title.trim(),
       content: contentHtml,
       media: successfulUploads.map(file => ({
         type: file.type.toUpperCase(),
         url: file.serverUrl
       })),
-      tags: form.value.tags,
+      tags: [finalCategory.name],
       visibility: form.value.visibility
     }
 

@@ -121,6 +121,13 @@
                   </svg>
                   <span>邮箱登录</span>
                 </div>
+
+                <div class="icon-item" :class="{ 'loading': qqLoginLoading, 'disabled': qqLoginLoading }" @click="!qqLoginLoading && handleQQLogin()" :title="qqLoginLoading ? '正在处理...' : 'QQ登录'">
+                  <!-- QQ图标留空，用户自己准备 -->
+                    <svg t="1769482901348" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2556" width="200" height="200"><path d="M512 0c282.784 0 512 229.216 512 512s-229.216 512-512 512S0 794.784 0 512 229.216 0 512 0z m0 224c-119.712 0-169.984 104.16-166.784 228.416-18.912 48.128-31.104 77.312-41.76 112.384-22.624 74.464-15.296 105.28-9.696 105.92 11.968 1.504 46.656-56 46.656-56 0 33.28 16.768 76.768 53.12 108.096-17.6 5.504-57.056 20.352-47.68 36.576 7.616 13.12 130.624 8.384 166.112 4.288 35.488 4.096 158.528 8.864 166.08-4.288 9.408-16.16-30.144-31.04-47.648-36.576 36.352-31.392 53.12-74.88 53.12-108.096 0 0 34.688 57.504 46.688 56 5.664-0.736 12.96-31.52-9.664-105.92-10.656-34.944-22.912-64.32-41.728-112.384C681.728 326.144 630.336 224 511.968 224z" fill="#80A6FF" p-id="2557"></path></svg>
+                  <span>{{ qqLoginLoading ? '处理中...' : 'QQ登录' }}</span>
+                </div>
+
                 <div class="icon-item" @click="activeTab = 'register'" title="注册账号">
                   <svg t="1762482469554" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="32" height="32">
                     <path d="M64 512a448 447.84 90 1 0 895.68 0 448 447.84 90 1 0-895.68 0Z" fill="#E6F5D7"></path>
@@ -514,6 +521,9 @@
                   <strong>人脸识别登录：</strong>使用已注册的人脸信息进行登录，需先在个人中心完成人脸注册。
                 </p>
                 <p class="info-text">
+                  <strong>QQ登录：</strong>使用QQ账号快速登录，首次登录需要绑定邮箱账号。
+                </p>
+                <p class="info-text">
                   <strong>注册账号：</strong>使用手机号注册，密码由您自己设置。
                 </p>
               </div>
@@ -785,13 +795,105 @@
         </template>
       </el-dialog>
     </Teleport>
+
+    <!-- QQ绑定对话框 -->
+    <Teleport to="body">
+      <transition name="dialog-fade">
+        <div v-if="showQQBindDialog" class="dialog-overlay" @click.self="showQQBindDialog = false">
+          <div class="dialog-container" @click.stop>
+            <!-- 关闭按钮 -->
+            <button class="close-btn" @click="showQQBindDialog = false">
+              <el-icon><Close /></el-icon>
+            </button>
+            <!-- 标题 -->
+            <div class="dynamic-title">
+              <img :src="systemLogo" alt="logo" class="title-logo" />
+              <span>绑定QQ账号</span>
+            </div>
+            
+            <div class="qq-bind-container">
+              <div v-if="qqBindInfo.qqNickname" class="qq-info">
+                <img v-if="qqBindInfo.qqAvatar" :src="qqBindInfo.qqAvatar" alt="QQ头像" class="qq-avatar" />
+                <p class="qq-nickname">QQ昵称：{{ qqBindInfo.qqNickname }}</p>
+              </div>
+              
+              <div class="bind-tips">
+                <el-icon class="tips-icon"><InfoFilled /></el-icon>
+                <p class="tips-text">请输入邮箱地址进行绑定：</p>
+                <ul class="tips-list">
+                  <li>如果邮箱已注册，将绑定到已有账号</li>
+                  <li>如果邮箱未注册，将自动创建新账号并绑定</li>
+                </ul>
+              </div>
+              
+              <el-form ref="qqBindFormRef" :rules="qqBindRules" :model="qqBindForm" label-width="0">
+                <el-form-item prop="email">
+                  <el-autocomplete
+                    v-model="qqBindForm.email"
+                    :fetch-suggestions="queryEmailSuggestions"
+                    :trigger-on-focus="false"
+                    placeholder="请输入邮箱地址"
+                    size="large"
+                    class="custom-input email-autocomplete"
+                    @select="handleEmailSelect"
+                  >
+                    <template #prefix>
+                      <el-icon class="input-icon"><Message /></el-icon>
+                    </template>
+                  </el-autocomplete>
+                </el-form-item>
+
+                <el-form-item prop="code">
+                  <div class="captcha-wrapper">
+                    <el-input
+                      v-model="qqBindForm.code"
+                      size="large"
+                      placeholder="请输入邮箱验证码"
+                      class="captcha-input"
+                      maxlength="6"
+                    >
+                      <template #prefix>
+                        <el-icon class="input-icon"><Key /></el-icon>
+                      </template>
+                    </el-input>
+                    <el-button
+                      type="primary"
+                      size="large"
+                      @click="sendQQBindCode"
+                      :disabled="qqBindCodeCountdown > 0 || qqBindCodeLoading || !qqBindForm.email"
+                      :loading="qqBindCodeLoading"
+                      class="code-btn"
+                    >
+                      {{ qqBindCodeCountdown > 0 ? `${qqBindCodeCountdown}秒后重发` : '获取验证码' }}
+                    </el-button>
+                  </div>
+                </el-form-item>
+
+                <el-form-item>
+                  <el-button
+                    type="primary"
+                    size="large"
+                    @click="handleQQBind"
+                    class="submit-btn"
+                    :loading="qqBindLoading"
+                    style="width: 100%"
+                  >
+                    确认绑定
+                  </el-button>
+                </el-form-item>
+              </el-form>
+            </div>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
   </Teleport>
 </template>
 
 <script setup>
 import { ref, reactive, watch, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { User, Lock, Picture, Phone, Key, Close, Message, ArrowLeft, InfoFilled, DocumentCopy, View, WarningFilled } from '@element-plus/icons-vue'
+import { User, Lock, Picture, Phone, Key, Close, Message, ArrowLeft, InfoFilled, DocumentCopy, View, WarningFilled, Loading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import axios from '@/utils/axios.js'
 import systemLogo from '@/assets/picture/logo/logo.png'
@@ -925,6 +1027,24 @@ const banInfo = reactive({
   until: null
 })
 
+// QQ登录相关
+const qqLoginLoading = ref(false)
+const showQQBindDialog = ref(false)
+const qqBindInfo = reactive({
+  openid: '',
+  qqNickname: '',
+  qqAvatar: ''
+})
+const qqBindFormRef = ref()
+const qqBindForm = reactive({
+  email: '',
+  code: ''
+})
+const qqBindCodeCountdown = ref(0)
+const qqBindCodeLoading = ref(false)
+const qqBindLoading = ref(false)
+let qqBindCodeTimer = null
+
 // 验证规则
 const loginRules = {
   phone: [
@@ -1014,6 +1134,17 @@ const phoneRecoveryRules = {
 }
 
 const emailRecoveryRules = {
+  email: [
+    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 6, message: '验证码为6位数字', trigger: 'blur' }
+  ]
+}
+
+const qqBindRules = {
   email: [
     { required: true, message: '请输入邮箱地址', trigger: 'blur' },
     { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
@@ -1824,6 +1955,261 @@ const handleEmailSelect = (item) => {
   // 这里可以添加额外的逻辑，比如自动聚焦到验证码输入框
 }
 
+// QQ登录相关方法
+const handleQQLogin = async () => {
+  try {
+    qqLoginLoading.value = true
+    
+    // 1. 获取QQ授权URL
+    const response = await axios.get('/api/auth/qq/authorize')
+    if (response.code !== '200') {
+      ElMessage.error(response.message || '获取QQ授权URL失败')
+      qqLoginLoading.value = false
+      return
+    }
+    
+    const authorizeUrl = response.authorizeUrl
+    
+    // 2. 打开QQ授权页面（新窗口）
+    const width = 600
+    const height = 700
+    const left = (window.screen.width - width) / 2
+    const top = (window.screen.height - height) / 2
+    
+    const qqWindow = window.open(
+      authorizeUrl,
+      'QQ登录',
+      `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,scrollbars=yes,resizable=yes,location=no,status=no`
+    )
+    
+    if (!qqWindow) {
+      ElMessage.error('无法打开QQ登录窗口，请检查浏览器弹窗设置')
+      qqLoginLoading.value = false
+      return
+    }
+    
+    // 3. 监听message事件（用于接收QQ回调的code）
+    // 注意：后端回调接口 /api/auth/callback/qq 返回HTML页面，通过postMessage发送code
+    let checkClosed = null
+    
+    const messageHandler = (event) => {
+      // 验证消息来源（生产环境应该验证origin）
+      if (event.data && event.data.type === 'QQ_LOGIN_CALLBACK') {
+        window.removeEventListener('message', messageHandler)
+        if (checkClosed) {
+          clearInterval(checkClosed)
+        }
+        if (qqWindow && !qqWindow.closed) {
+          qqWindow.close()
+        }
+        
+        if (event.data.error) {
+          // 处理错误
+          qqLoginLoading.value = false
+          ElMessage.error(event.data.errorDescription || event.data.error || 'QQ登录失败')
+          return
+        }
+        
+        const code = event.data.code
+        if (code) {
+          processQQLogin(code)
+        } else {
+          qqLoginLoading.value = false
+          ElMessage.error('获取授权码失败')
+        }
+      }
+    }
+    
+    window.addEventListener('message', messageHandler)
+    
+    // 4. 监听窗口关闭（用户手动关闭）
+    checkClosed = setInterval(() => {
+      if (qqWindow.closed) {
+        clearInterval(checkClosed)
+        window.removeEventListener('message', messageHandler)
+        qqLoginLoading.value = false
+      }
+    }, 500)
+    
+    // 5. 设置超时清理（5分钟）
+    setTimeout(() => {
+      if (qqWindow && !qqWindow.closed) {
+        qqWindow.close()
+      }
+      if (checkClosed) {
+        clearInterval(checkClosed)
+      }
+      window.removeEventListener('message', messageHandler)
+      qqLoginLoading.value = false
+    }, 300000)
+    
+  } catch (error) {
+    console.error('QQ登录失败:', error)
+    ElMessage.error(error.response?.data?.message || 'QQ登录失败，请稍后重试')
+    qqLoginLoading.value = false
+  }
+}
+
+// 处理QQ登录
+const processQQLogin = async (code) => {
+  try {
+    qqLoginLoading.value = true
+    
+    const response = await axios.post('/api/auth/login-by-qq', {
+      code: code
+    })
+    
+    // 处理Result格式的响应
+    if (response && (response.code === '200' || response.success === true)) {
+      const data = response.data || response
+      
+      // 检查是否需要绑定
+      if (data.needBind === true) {
+        // 显示绑定对话框
+        qqBindInfo.openid = data.openid || ''
+        qqBindInfo.qqNickname = data.qqNickname || ''
+        qqBindInfo.qqAvatar = data.qqAvatar || ''
+        qqBindForm.email = ''
+        qqBindForm.code = ''
+        showQQBindDialog.value = true
+        qqLoginLoading.value = false
+        return
+      }
+      
+      // 登录成功
+      const token = data.token
+      const user = data.user
+      
+      if (token && user) {
+        sessionStorage.setItem('token', token)
+        sessionStorage.setItem('userInfo', JSON.stringify(user))
+        sessionStorage.setItem('userId', user.id)
+        userStore.loginSuccess(token, user)
+        ElMessage.success(response.message || 'QQ登录成功')
+        handleClose()
+        router.push('/healthKnowledge')
+      } else {
+        ElMessage.error('登录失败：无法获取用户信息')
+      }
+    } else {
+      ElMessage.error(response.message || 'QQ登录失败')
+    }
+  } catch (error) {
+    console.error('QQ登录处理失败:', error)
+    const errorMessage = error.response?.data?.message || error.message || 'QQ登录失败'
+    
+    // 检查是否是封禁错误
+    const isBanError = handleBanError(error)
+    if (!isBanError) {
+      ElMessage.error(errorMessage)
+    }
+  } finally {
+    qqLoginLoading.value = false
+  }
+}
+
+// 发送QQ绑定验证码
+const sendQQBindCode = () => {
+  if (!qqBindForm.email) {
+    ElMessage.warning('请输入邮箱地址')
+    return
+  }
+
+  const emailRegex = /^[A-Za-z0-9+_.-]+@(.+)$/
+  if (!emailRegex.test(qqBindForm.email)) {
+    ElMessage.error('请输入正确的邮箱格式')
+    return
+  }
+
+  // 防止重复点击
+  if (qqBindCodeLoading.value || qqBindCodeCountdown.value > 0) {
+    return
+  }
+
+  // 立即开始倒计时和禁用按钮
+  qqBindCodeLoading.value = true
+  qqBindCodeCountdown.value = 120
+  qqBindCodeTimer = setInterval(() => {
+    qqBindCodeCountdown.value--
+    if (qqBindCodeCountdown.value <= 0) {
+      clearInterval(qqBindCodeTimer)
+      qqBindCodeTimer = null
+    }
+  }, 1000)
+
+  // 发送请求
+  axios.post('/api/auth/sendEmailCode', {
+    email: qqBindForm.email
+  }, {
+    timeout: 30000
+  }).then((res) => {
+    if (res.code === '200') {
+      ElMessage.success('验证码已发送到您的邮箱，请查收')
+    } else {
+      // 发送失败，重置倒计时
+      clearInterval(qqBindCodeTimer)
+      qqBindCodeTimer = null
+      qqBindCodeCountdown.value = 0
+      ElMessage.error(res.message || '发送验证码失败')
+    }
+  }).catch((error) => {
+    // 发送失败，重置倒计时
+    clearInterval(qqBindCodeTimer)
+    qqBindCodeTimer = null
+    qqBindCodeCountdown.value = 0
+    console.error('发送邮箱验证码失败:', error)
+    ElMessage.error(error.response?.data?.message || '发送验证码失败，请稍后重试')
+  }).finally(() => {
+    qqBindCodeLoading.value = false
+  })
+}
+
+// 处理QQ绑定
+const handleQQBind = () => {
+  qqBindFormRef.value.validate((valid) => {
+    if (valid) {
+      qqBindLoading.value = true
+      axios.post('/api/auth/bind-qq', {
+        openid: qqBindInfo.openid,
+        email: qqBindForm.email,
+        code: qqBindForm.code,
+        qqNickname: qqBindInfo.qqNickname,
+        qqAvatar: qqBindInfo.qqAvatar
+      }, {
+        headers: { 'Content-Type': 'application/json' }
+      }).then((res) => {
+        // 处理Result格式的响应
+        if (res && (res.code === '200' || res.success === true)) {
+          const data = res.data || res
+          const token = data.token
+          const user = data.user
+          
+          if (token && user) {
+            sessionStorage.setItem('token', token)
+            sessionStorage.setItem('userInfo', JSON.stringify(user))
+            sessionStorage.setItem('userId', user.id)
+            userStore.loginSuccess(token, user)
+            ElMessage.success(res.message || 'QQ绑定成功')
+            showQQBindDialog.value = false
+            handleClose()
+            router.push('/healthKnowledge')
+          } else {
+            ElMessage.error('绑定失败：无法获取用户信息')
+          }
+        } else {
+          ElMessage.error(res.message || 'QQ绑定失败')
+        }
+      }).catch((error) => {
+        console.error('QQ绑定失败:', error)
+        const errorMessage = error.response?.data?.message || error.message || 'QQ绑定失败'
+        ElMessage.error(errorMessage)
+      }).finally(() => {
+        qqBindLoading.value = false
+      })
+    }
+  })
+}
+
 // 封禁相关函数
 // 统一的封禁错误处理函数
 const handleBanError = (error) => {
@@ -1938,6 +2324,11 @@ onUnmounted(() => {
   if (emailRecoveryTimer) {
     clearInterval(emailRecoveryTimer)
     emailRecoveryTimer = null
+  }
+  // 清理QQ绑定验证码倒计时
+  if (qqBindCodeTimer) {
+    clearInterval(qqBindCodeTimer)
+    qqBindCodeTimer = null
   }
 })
 </script>
@@ -3028,6 +3419,126 @@ $border-color: #d1fae5;
   background: linear-gradient(135deg, $primary-color 0%, $primary-dark 100%);
   color: white;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+// QQ登录相关样式
+.qq-icon-placeholder {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #12b7f5 0%, #0d8bd9 100%);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.icon-item.loading {
+  opacity: 0.7;
+  cursor: wait;
+  
+  .loading-icon {
+    width: 32px;
+    height: 32px;
+    color: $primary-color;
+    animation: rotate 1s linear infinite;
+  }
+}
+
+.icon-item.disabled {
+  pointer-events: none;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// QQ绑定对话框样式
+.qq-bind-container {
+  padding: 0;
+  
+  :deep(.el-form-item) {
+    margin-bottom: 14.5px;
+  }
+}
+
+.qq-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: rgba(16, 185, 129, 0.05);
+  border-radius: 12px;
+  border: 1px solid $border-color;
+}
+
+.qq-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid $primary-color;
+}
+
+.qq-nickname {
+  font-size: 14px;
+  color: $text-dark;
+  font-weight: 500;
+  margin: 0;
+}
+
+.bind-tips {
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  background: rgba(16, 185, 129, 0.05);
+  border-radius: 8px;
+  border-left: 3px solid $primary-color;
+  
+  .tips-icon {
+    color: $primary-color;
+    font-size: 16px;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  
+  .tips-text {
+    font-size: 13px;
+    color: $text-dark;
+    font-weight: 500;
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+  }
+  
+  .tips-list {
+    margin: 8px 0 0 24px;
+    padding: 0;
+    list-style: none;
+    
+    li {
+      font-size: 12px;
+      color: $text-light;
+      line-height: 1.8;
+      position: relative;
+      padding-left: 16px;
+      
+      &::before {
+        content: '•';
+        position: absolute;
+        left: 0;
+        color: $primary-color;
+        font-weight: bold;
+      }
+    }
+  }
 }
 </style>
 

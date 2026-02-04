@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import java.util.Arrays;
 
 /**
  * @Author: 黄日盛
@@ -917,11 +918,11 @@ public class ArticleService {
         followRepository.save(follow);
 
         // **新增：更新关注者的关注数**
-        follower.setFollowingCount(follower.getFollowingCount() + 1); // 关注者关注数+1
+        follower.setFollowingCount((follower.getFollowingCount() != null ? follower.getFollowingCount() : 0) + 1); // 关注者关注数+1
         userRepository.save(follower); // 保存关注者更新
 
         // 更新被关注者的粉丝数（原有逻辑）
-        following.setFollowerCount(following.getFollowerCount() + 1);
+        following.setFollowerCount((following.getFollowerCount() != null ? following.getFollowerCount() : 0) + 1);
 
         userRepository.save(following);
     }
@@ -937,12 +938,14 @@ public class ArticleService {
                 .orElseThrow(() -> new RuntimeException("被关注者不存在"));
 
 
-        if (follower.getFollowingCount() > 0) {
-            follower.setFollowingCount(follower.getFollowingCount() - 1);
+        int currentFollowingCount = follower.getFollowingCount() != null ? follower.getFollowingCount() : 0;
+        if (currentFollowingCount > 0) {
+            follower.setFollowingCount(currentFollowingCount - 1);
             userRepository.save(follower);
         }
         // 更新被关注者的粉丝数（原有逻辑）
-        following.setFollowerCount(following.getFollowerCount() - 1);
+        int currentFollowerCount = following.getFollowerCount() != null ? following.getFollowerCount() : 0;
+        following.setFollowerCount(Math.max(0, currentFollowerCount - 1));
         userRepository.save(following);
 
         followRepository.deleteByFollowerIdAndFollowingId(followerId, followingId);
@@ -1214,51 +1217,19 @@ public class ArticleService {
      */
     public List<TagDTO> getAllTagsWithCount() {
         try {
-            // 尝试使用复杂查询获取标签及其文章数量
-            List<Object[]> results = tagRepository.findTagsWithArticleCount();
-            
-            // 添加调试日志
-            log.info("TagRepository.findTagsWithArticleCount() 返回结果: {}", results);
-            
-            if (results != null && !results.isEmpty()) {
-                List<TagDTO> dtos = results.stream().map(result -> {
-                    TagDTO dto = new TagDTO();
-                    
-                    // 添加调试日志
-                    log.info("处理结果数组: {}, 类型: {}", result, 
-                            result != null ? Arrays.toString(Arrays.stream(result).map(Object::getClass).toArray()) : "null");
-                    
-                    dto.setId((Long) result[0]);  // 设置ID
-                    dto.setName((String) result[1]);  // 名称现在是第二个元素
-                    dto.setArticleCount(((Number) result[2]).intValue());  // 文章数量现在是第三个元素
-                    
-                    // 添加调试日志
-                    log.info("创建的TagDTO: id={}, name={}, articleCount={}", dto.getId(), dto.getName(), dto.getArticleCount());
-                    
-                    return dto;
-                }).collect(Collectors.toList());
-                
-                log.info("最终返回的TagDTO列表: {}", dtos);
-                return dtos;
-            }
-        } catch (Exception e) {
-            log.warn("复杂查询失败，使用简单查询: {}", e.getMessage());
-        }
-        
-        // 如果复杂查询失败，使用简单查询
-        try {
+            // 尝试使用简单查询获取所有标签
             List<Tags> tags = tagRepository.findAllTagsOrderByName();
-            log.info("使用简单查询获取标签: {}", tags);
             
-            return tags.stream().map(tag -> {
+            List<TagDTO> dtos = new ArrayList<>();
+            for (Tags tag : tags) {
                 TagDTO dto = new TagDTO();
                 dto.setId(tag.getId());
                 dto.setName(tag.getName());
-                dto.setArticleCount(0); // 暂时设为0，后续可以优化
-                return dto;
-            }).collect(Collectors.toList());
+                dto.setArticleCount(0);
+                dtos.add(dto);
+            }
+            return dtos;
         } catch (Exception e) {
-            log.error("简单查询也失败: {}", e.getMessage());
             return new ArrayList<>();
         }
     }

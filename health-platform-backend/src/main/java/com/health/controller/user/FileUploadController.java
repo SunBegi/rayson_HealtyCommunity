@@ -63,8 +63,8 @@ public class FileUploadController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("type") String type) {
 
-        // 验证文件类型参数
-        if (!"image".equals(type) && !"video".equals(type) && !"audio".equals(type)) {
+        // 验证文件类型参数（添加file类型支持）
+        if (!"image".equals(type) && !"video".equals(type) && !"audio".equals(type) && !"file".equals(type)) {
             return ResponseEntity.badRequest().body("无效的文件类型");
         }
 
@@ -101,6 +101,20 @@ public class FileUploadController {
                     break;
                 }
             }
+        } else if ("file".equals(type)) {
+            // 通用文件类型，允许所有文件但排除可执行文件
+            String fileName = file.getOriginalFilename();
+            if (fileName != null) {
+                String lowerFileName = fileName.toLowerCase();
+                // 禁止上传可执行文件和脚本文件
+                if (lowerFileName.endsWith(".exe") || lowerFileName.endsWith(".bat") || 
+                    lowerFileName.endsWith(".sh") || lowerFileName.endsWith(".cmd") ||
+                    lowerFileName.endsWith(".com") || lowerFileName.endsWith(".msi") ||
+                    lowerFileName.endsWith(".jar") || lowerFileName.endsWith(".app")) {
+                    return ResponseEntity.badRequest().body("不允许上传可执行文件");
+                }
+                isValidType = true;
+            }
         }
 
         if (!isValidType) {
@@ -108,7 +122,7 @@ public class FileUploadController {
                     "无效的文件类型，允许的" + type + "类型: " +
                             ("image".equals(type) ? String.join(", ", ALLOWED_IMAGE_TYPES) :
                                     ("video".equals(type) ? String.join(", ", ALLOWED_VIDEO_TYPES) :
-                                            String.join(", ", ALLOWED_AUDIO_TYPES))));
+                                            ("audio".equals(type) ? String.join(", ", ALLOWED_AUDIO_TYPES) : "通用文件"))));
         }
 
         try {

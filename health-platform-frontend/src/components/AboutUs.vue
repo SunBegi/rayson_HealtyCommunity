@@ -81,6 +81,27 @@
             <h3>即时私信</h3>
             <p>支持文字、图片、语音消息，图片预览与撤回；未读同步、实时送达</p>
           </div>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon size="40"><EditPen /></el-icon>
+            </div>
+            <h3>社区互动</h3>
+            <p>发布健康动态、分享经验心得，点赞评论收藏，关注优质博主，构建健康社交圈</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon size="40"><Sunny /></el-icon>
+            </div>
+            <h3>天气与地图</h3>
+            <p>实时天气预报、空气质量监测，智能推荐附近医院、健身场所等健康设施</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon size="40"><User /></el-icon>
+            </div>
+            <h3>人脸识别登录</h3>
+            <p>支持人脸识别快速登录，安全便捷，保护您的账户安全与隐私</p>
+          </div>
         </div>
       </div>
 
@@ -169,7 +190,7 @@
 
 <script setup>
 import { ref } from 'vue';
-import { InfoFilled, Message, Location, Reading, Food, Calendar, DataAnalysis, Service, ChatDotRound, Flag } from '@element-plus/icons-vue';
+import { InfoFilled, Message, Location, Reading, Food, Calendar, DataAnalysis, Service, ChatDotRound, Flag, EditPen, Sunny, User } from '@element-plus/icons-vue';
 import feedbackBackground from '@/assets/picture/food/feedback.png';
 import principal1 from '@/assets/picture/principal/priincipal1.png';
 import principal2 from '@/assets/picture/principal/priincipal2.png';

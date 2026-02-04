@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -158,7 +159,105 @@ public class DirectMessageController {
         }
     }
 
-    // 视频上传功能已移除
+    @Operation(summary = "上传私信视频", description = "上传私信中的视频文件")
+    @PostMapping("/video")
+    public Result<String> uploadVideo(@RequestParam("file") MultipartFile file,
+                                    @RequestHeader("Authorization") String token) {
+        try {
+            if (file.isEmpty()) {
+                return Result.error("文件不能为空");
+            }
+            
+            // 检查文件类型
+            String contentType = file.getContentType();
+            if (contentType == null || !contentType.startsWith("video/")) {
+                return Result.error("只支持视频文件");
+            }
+            
+            // 检查文件大小（50MB限制）
+            if (file.getSize() > 50 * 1024 * 1024) {
+                return Result.error("视频大小不能超过50MB");
+            }
+            
+            // 生成唯一文件名
+            String originalFilename = file.getOriginalFilename();
+            String extension = originalFilename != null && originalFilename.contains(".") 
+                ? originalFilename.substring(originalFilename.lastIndexOf(".")) : ".mp4";
+            String filename = "dm_video_" + UUID.randomUUID().toString() + extension;
+            
+            // 保存文件到项目根目录的files文件夹
+            String projectRoot = System.getProperty("user.dir");
+            String uploadDir = projectRoot + "/files/";
+            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+            
+            Path targetPath = uploadPath.resolve(filename);
+            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            
+            // 返回访问URL
+            String videoUrl = "/files/" + filename;
+            return Result.success(videoUrl);
+        } catch (IOException e) {
+            return Result.error("视频上传失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "上传私信文件", description = "上传私信中的通用文件")
+    @PostMapping("/file")
+    public Result<Map<String, Object>> uploadFile(@RequestParam("file") MultipartFile file,
+                                                 @RequestHeader("Authorization") String token) {
+        try {
+            if (file.isEmpty()) {
+                return Result.error("文件不能为空");
+            }
+            
+            // 检查文件大小（10MB限制）
+            if (file.getSize() > 10 * 1024 * 1024) {
+                return Result.error("文件大小不能超过10MB");
+            }
+            
+            // 禁止上传可执行文件
+            String originalFilename = file.getOriginalFilename();
+            if (originalFilename != null) {
+                String lowerFilename = originalFilename.toLowerCase();
+                if (lowerFilename.endsWith(".exe") || lowerFilename.endsWith(".bat") || 
+                    lowerFilename.endsWith(".sh") || lowerFilename.endsWith(".cmd") ||
+                    lowerFilename.endsWith(".com") || lowerFilename.endsWith(".msi") ||
+                    lowerFilename.endsWith(".jar") || lowerFilename.endsWith(".app")) {
+                    return Result.error("不允许上传可执行文件");
+                }
+            }
+            
+            // 生成唯一文件名
+            String extension = originalFilename != null && originalFilename.contains(".") 
+                ? originalFilename.substring(originalFilename.lastIndexOf(".")) : "";
+            String filename = "dm_file_" + UUID.randomUUID().toString() + extension;
+            
+            // 保存文件到项目根目录的files文件夹
+            String projectRoot = System.getProperty("user.dir");
+            String uploadDir = projectRoot + "/files/";
+            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+            
+            Path targetPath = uploadPath.resolve(filename);
+            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            
+            // 返回文件信息
+            String fileUrl = "/files/" + filename;
+            Map<String, Object> result = new HashMap<>();
+            result.put("url", fileUrl);
+            result.put("fileName", filename);
+            result.put("originalName", originalFilename);
+            result.put("size", file.getSize());
+            return Result.success(result);
+        } catch (IOException e) {
+            return Result.error("文件上传失败: " + e.getMessage());
+        }
+    }
     
     @Operation(summary = "标记消息为已读", description = "将与指定用户的消息标记为已读")
     @PostMapping("/read/{peerId}")

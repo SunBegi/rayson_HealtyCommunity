@@ -58,10 +58,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/ws/notification",   // 新增：放行 WebSocket 路径
             "/error",             // 错误页面
             "/favicon.ico",
-            "/api/HealthScience/", // 健康科普所有接口
-            "/api/HealthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
-            "/api/HealthScience/getAllKnowledgeVideos", // 明确放行视频接口
-            "/api/HealthScience/getAllCategories", // 明确放行分类接口
+            "/api/healthScience/", // 健康科普所有接口
+            "/api/healthScience/getAllKnowledgeCards", // 明确放行知识卡片接口
+            "/api/healthScience/getAllKnowledgeVideos", // 明确放行视频接口
+            "/api/healthScience/getAllCategories", // 明确放行分类接口
             "/api/food/",         // 食物分析接口
             "/api/food/clarifaiAnalyze",
             "/api/food/generate-meal-plan",

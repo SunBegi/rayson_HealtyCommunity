@@ -87,41 +87,52 @@
           >
             在线问答
           </router-link>
+
+          <el-dropdown trigger="hover" class="sub-menu-dropdown">
+            <div class="dropdown-nav-item" :class="{ 'nav-active': isActive('/map') || isActive('/weather') }">
+              智享生活
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item @click="navigateTo('/map')" class="dropdown-item-custom">
+                  <div class="dropdown-link">
+                    <el-icon><MapLocation /></el-icon>
+                    <span>键寻地图</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item @click="navigateTo('/weather')" class="dropdown-item-custom">
+                  <div class="dropdown-link">
+                    <el-icon><Sunny /></el-icon>
+                    <span>天气预报</span>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           
-          <router-link
-              v-if="isLoggedIn"
-              to="/directMessage"
-              class="nav-item"
-              :class="{
-              'nav-active': isActive('/directMessage'),
-
-            }"
-          >
-            消息中心
-          </router-link>
-
-
-          <router-link
-              to="/feedback"
-              class="nav-item"
-              :class="{
-              'nav-active': isActive('/feedback'),
-
-            }"
-          >
-            用户反馈
-          </router-link>
-
-          <router-link
-              to="/about"
-              class="nav-item"
-              :class="{
-              'nav-active': isActive('/about'),
-
-            }"
-          >
-            关于我们
-          </router-link>
+          <el-dropdown trigger="hover" class="sub-menu-dropdown">
+            <div class="dropdown-nav-item" :class="{ 'nav-active': isActive('/feedback') || isActive('/about') }">
+              更多服务
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item @click="navigateTo('/feedback')" class="dropdown-item-custom">
+                  <div class="dropdown-link">
+                    <el-icon><EditPen /></el-icon>
+                    <span>用户反馈</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item @click="navigateTo('/about')" class="dropdown-item-custom">
+                  <div class="dropdown-link">
+                    <el-icon><InfoFilled /></el-icon>
+                    <span>关于我们</span>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
 
 
         </nav>
@@ -199,36 +210,51 @@
                 <span>在线问答</span>
               </router-link>
               
-              <router-link
-                v-if="isLoggedIn"
-                to="/directMessage"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/directMessage') }"
-                @click="mobileMenuVisible = false"
-              >
-                <el-icon><Message /></el-icon>
-                <span>消息中心</span>
-              </router-link>
+              <div class="mobile-menu-section">
+                <div class="mobile-menu-section-title">智享生活</div>
+                <router-link
+                  to="/map"
+                  class="mobile-menu-item mobile-menu-sub-item"
+                  :class="{ 'mobile-menu-active': isActive('/map') }"
+                  @click="mobileMenuVisible = false"
+                >
+                  <el-icon><MapLocation /></el-icon>
+                  <span>键寻地图</span>
+                </router-link>
+                
+                <router-link
+                  to="/weather"
+                  class="mobile-menu-item mobile-menu-sub-item"
+                  :class="{ 'mobile-menu-active': isActive('/weather') }"
+                  @click="mobileMenuVisible = false"
+                >
+                  <el-icon><Sunny /></el-icon>
+                  <span>天气预报</span>
+                </router-link>
+              </div>
               
-              <router-link
-                to="/feedback"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/feedback') }"
-                @click="mobileMenuVisible = false"
-              >
-                <el-icon><EditPen /></el-icon>
-                <span>用户反馈</span>
-              </router-link>
-              
-              <router-link
-                to="/about"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/about') }"
-                @click="mobileMenuVisible = false"
-              >
-                <el-icon><InfoFilled /></el-icon>
-                <span>关于我们</span>
-              </router-link>
+              <div class="mobile-menu-section">
+                <div class="mobile-menu-section-title">更多服务</div>
+                <router-link
+                  to="/feedback"
+                  class="mobile-menu-item mobile-menu-sub-item"
+                  :class="{ 'mobile-menu-active': isActive('/feedback') }"
+                  @click="mobileMenuVisible = false"
+                >
+                  <el-icon><EditPen /></el-icon>
+                  <span>用户反馈</span>
+                </router-link>
+                
+                <router-link
+                  to="/about"
+                  class="mobile-menu-item mobile-menu-sub-item"
+                  :class="{ 'mobile-menu-active': isActive('/about') }"
+                  @click="mobileMenuVisible = false"
+                >
+                  <el-icon><InfoFilled /></el-icon>
+                  <span>关于我们</span>
+                </router-link>
+              </div>
             </div>
           </el-drawer>
           
@@ -280,6 +306,10 @@
                   <el-icon><DataAnalysis /></el-icon>
                   我的健康
                 </el-dropdown-item>
+                <el-dropdown-item command="messages">
+                  <el-icon><Message /></el-icon>
+                  消息中心
+                </el-dropdown-item>
                 <el-dropdown-item divided command="logout">
                   <el-icon><SwitchButton /></el-icon>
                   退出登录
@@ -308,7 +338,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { 
   Message, Menu, ArrowDown, User, DataAnalysis, SwitchButton,
-  HomeFilled, Reading, ChatLineRound, Food, ChatDotRound, EditPen, InfoFilled, UserFilled
+  HomeFilled, Reading, ChatLineRound, Food, ChatDotRound, EditPen, InfoFilled, UserFilled, Sunny, MapLocation
 } from '@element-plus/icons-vue';
 import user from '@/assets/userPanel.png';
 import logoImg from '@/assets/picture/logo/logo.png';
@@ -402,6 +432,9 @@ const handleUserCommand = async (command) => {
       break;
     case 'health':
       handleHealthManagementClick();
+      break;
+    case 'messages':
+      router.push('/directMessage');
       break;
     case 'logout':
       await handleLogout();
@@ -516,6 +549,21 @@ const handleHealthManagementClick = async () => {
       // 用户点击取消，不做任何操作
     }
   }
+};
+
+// 导航到指定路径
+const navigateTo = (path) => {
+  // 检查是否为健寻地图路径
+  if (path === '/map') {
+    // 检查登录状态
+    const token = sessionStorage.getItem('token');
+    if (!token) {
+      // 未登录，显示提示
+      ElMessage.warning('该功能需要登录后才能使用，请先登录');
+      return;
+    }
+  }
+  router.push(path);
 };
 
 // ========== 通知检测逻辑（全局） ==========
@@ -1270,6 +1318,207 @@ $scrolled-bg: #f0fdf4;
   }
 }
 
+// 二级菜单样式
+.sub-menu-dropdown {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  outline: none;
+  
+  .dropdown-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    position: relative;
+    padding: 8px 0;
+    font-weight: 500;
+    font-size: 16px;
+    color: #64748b;
+    transition: all 0.2s ease;
+    border: none;
+    outline: none;
+    background: none;
+    
+    &:focus {
+      border: none;
+      outline: none;
+    }
+    
+    &::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background-color: $primary-color;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.25s ease;
+    }
+    
+    &:hover {
+      color: $primary-color;
+      
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+    
+    .dropdown-arrow {
+      font-size: 12px;
+      transition: transform 0.3s ease;
+      color: inherit;
+    }
+    
+    &:hover .dropdown-arrow {
+      transform: rotate(180deg);
+      color: $primary-color;
+    }
+    
+    &.nav-active {
+      color: $primary-color;
+      
+      &::after {
+        transform: scaleX(1);
+      }
+      
+      .dropdown-arrow {
+        color: $primary-color;
+      }
+    }
+  }
+  
+  :deep(.el-dropdown-menu) {
+    margin-top: 12px;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.1);
+    padding: 8px 0;
+    min-width: 180px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  
+  :deep(.el-dropdown-menu__item) {
+    border-radius: 8px;
+    padding: 8px 20px;
+    margin: 4px 8px;
+    font-size: 16px;
+    font-weight: 500;
+    color: #64748b;
+    transition: all 0.2s ease;
+    border: none;
+    outline: none;
+    background: transparent;
+    
+    &:hover {
+      background-color: rgba(16, 185, 129, 0.05);
+      color: $primary-color;
+      border: none;
+      outline: none;
+    }
+    
+    &:focus {
+      background-color: rgba(16, 185, 129, 0.05);
+      color: $primary-color;
+      border: none;
+      outline: none;
+    }
+  }
+  
+  .dropdown-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    color: #64748b !important;
+    text-decoration: none !important;
+    width: 100%;
+    font-size: 16px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    border: none !important;
+    outline: none !important;
+    background: none !important;
+    
+    &:link, &:visited, &:hover, &:active {
+      color: #64748b !important;
+      text-decoration: none !important;
+      border: none !important;
+      outline: none !important;
+      background: none !important;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    
+    &:hover {
+      color: $primary-color !important;
+    }
+    
+    .el-icon {
+      font-size: 16px;
+      color: #94a3b8 !important;
+      transition: color 0.2s ease;
+    }
+    
+    &:hover .el-icon {
+      color: $primary-color !important;
+    }
+  }
+  
+  // 重置所有链接样式
+  a {
+    &:link, &:visited, &:hover, &:active {
+      color: #64748b !important;
+      text-decoration: none !important;
+      border: none !important;
+      outline: none !important;
+      background: none !important;
+    }
+  }
+  
+  // 重置router-link样式
+  router-link {
+    &:link, &:visited, &:hover, &:active {
+      color: #64748b !important;
+      text-decoration: none !important;
+      border: none !important;
+      outline: none !important;
+      background: none !important;
+    }
+  }
+  
+  // 确保下拉菜单项没有默认样式
+  :deep(.el-dropdown-menu__item) {
+    &:link, &:visited, &:hover, &:active {
+      color: #64748b !important;
+      text-decoration: none !important;
+      border: none !important;
+      outline: none !important;
+      background: none !important;
+    }
+  }
+  
+  // 自定义下拉菜单项样式
+  .dropdown-item-custom {
+    padding: 0 !important;
+    margin: 4px 8px !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    
+    &:hover {
+      background-color: rgba(16, 185, 129, 0.05) !important;
+    }
+    
+    &:focus {
+      background-color: rgba(16, 185, 129, 0.05) !important;
+    }
+  }
+}
+
 .mobile-nav {
   display: flex;
   align-items: center;
@@ -1654,6 +1903,34 @@ $scrolled-bg: #f0fdf4;
     
     .el-icon {
       color: $primary-color;
+    }
+  }
+}
+
+// 移动端菜单分组样式
+.mobile-menu-section {
+  margin: 8px 0;
+  
+  .mobile-menu-section-title {
+    padding: 12px 20px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: $primary-color;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.8;
+  }
+  
+  .mobile-menu-sub-item {
+    padding-left: 32px;
+    background-color: rgba(16, 185, 129, 0.02);
+    
+    &:hover {
+      background-color: rgba(16, 185, 129, 0.08);
+    }
+    
+    &.mobile-menu-active {
+      background-color: rgba(16, 185, 129, 0.12);
     }
   }
 }

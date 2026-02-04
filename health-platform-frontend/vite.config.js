@@ -70,6 +70,19 @@ export default defineConfig(({ mode }) => {
         target: env.VITE_WS_TARGET || 'ws://localhost:8080',
         ws: true,
         changeOrigin: true,
+      },
+      // 高德地图API代理（解决CORS问题）
+      '/amap-api': {
+        target: 'https://webapi.amap.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/amap-api/, ''),
+        secure: false
+      },
+      '/amap-rest': {
+        target: 'https://restapi.amap.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/amap-rest/, ''),
+        secure: false
       }
     }
   },

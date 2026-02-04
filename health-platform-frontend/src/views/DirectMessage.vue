@@ -424,6 +424,44 @@
                         </audio>
                       </div>
                       
+                      <div v-else-if="message.contentType === 'VIDEO'" class="video-content">
+                        <!-- 检查是否包含文字（格式：videoUrl|textContent） -->
+                        <div v-if="isVideoWithCaption(message.content)" class="video-with-caption">
+                          <video 
+                            controls 
+                            class="message-video"
+                            :src="getVideoUrl(getVideoUrlFromContent(message.content))"
+                            preload="metadata"
+                          >
+                            您的浏览器不支持视频播放
+                          </video>
+                          <div v-if="getCaptionFromVideoContent(message.content)" class="video-caption">
+                            {{ getCaptionFromVideoContent(message.content) }}
+                          </div>
+                        </div>
+                        <video 
+                          v-else
+                          controls 
+                          class="message-video"
+                          :src="getVideoUrl(message.content)"
+                          preload="metadata"
+                        >
+                          您的浏览器不支持视频播放
+                        </video>
+                      </div>
+
+                      <div v-else-if="message.contentType === 'FILE'" class="file-content">
+                        <div class="file-card" @click="downloadFile(message.content)">
+                          <div class="file-icon">
+                            <el-icon><Document /></el-icon>
+                          </div>
+                          <div class="file-info">
+                            <div class="file-name">{{ getFileName(message.content) }}</div>
+                            <div class="file-action">点击下载</div>
+                          </div>
+                        </div>
+                      </div>
+                      
                       <div v-else-if="message.contentType === 'EMOJI'" class="emoji-content">
                         {{ message.content }}
                       </div>
@@ -458,8 +496,8 @@
             
             
             <!-- 消息限制提示 -->
-            <!-- 限制提示：未关注且对方未回复 -->
-            <div v-if="!isFollowing && remainingMessages >= 0 && remainingMessages <= 3" class="message-limit-banner">
+            <!-- 限制提示：未关注且对方未回复，且还没发送过消息 -->
+            <div v-if="!isFollowing && remainingMessages >= 0 && remainingMessages <= 3 && messages.length === 0" class="message-limit-banner">
               <el-icon><Warning /></el-icon>
               <span>对方未回复之前最多只能发送3条消息，剩余{{ remainingMessages }}条</span>
             </div>
@@ -523,7 +561,20 @@
                 </el-upload>
                 </el-tooltip>
 
-                <!-- 视频功能已下线 -->
+                <el-tooltip content="上传视频" placement="top">
+                <el-upload
+                  action="/api/dm/video"
+                  :headers="uploadHeaders"
+                  :show-file-list="false"
+                  :on-success="handleVideoUpload"
+                  :on-error="handleVideoUploadError"
+                  :before-upload="beforeVideoUpload"
+                  accept="video/*"
+                  :disabled="!canSendMessage"
+                >
+                  <el-button :icon="VideoCamera" circle size="small" class="tool-btn" :disabled="!canSendMessage" />
+                </el-upload>
+                </el-tooltip>
 
                 <el-tooltip content="截图" placement="top">
                 <el-button
@@ -535,14 +586,25 @@
                 />
                 </el-tooltip>
 
-                <el-tooltip content="附件" placement="top">
-                <el-button 
-                  :icon="Paperclip"
-                  circle
-                  size="small"
-                  class="tool-btn"
-                  @click="ElMessage.info('附件发送功能开发中，当前为占位按钮')"
-                />
+                <el-tooltip content="发送文件" placement="top">
+                <el-upload
+                  action="/api/dm/file"
+                  :headers="uploadHeaders"
+                  :show-file-list="false"
+                  :on-success="handleFileUpload"
+                  :on-error="handleFileUploadError"
+                  :before-upload="beforeFileUpload"
+                  accept="*"
+                  :disabled="!canSendMessage"
+                >
+                  <el-button 
+                    :icon="Paperclip"
+                    circle
+                    size="small"
+                    class="tool-btn"
+                    :disabled="!canSendMessage"
+                  />
+                </el-upload>
                 </el-tooltip>
               </div>
               
@@ -597,9 +659,55 @@
                   />
                 </div>
               </div>
+
+              <!-- 视频预览 -->
+              <div v-if="selectedVideo" class="video-preview">
+                <div class="preview-wrapper">
+                  <video 
+                    :src="getVideoUrl(selectedVideo)" 
+                    class="preview-video"
+                    controls
+                    :style="{ width: '160px', height: '90px' }"
+                  >
+                    您的浏览器不支持视频播放
+                  </video>
+                  <el-button
+                    :icon="Close"
+                    circle
+                    size="small"
+                    class="remove-preview-btn"
+                    @click="selectedVideo = null"
+                  />
+                </div>
+              </div>
+
+              <!-- 文件预览 -->
+              <div v-if="selectedFile" class="file-preview">
+                <div class="preview-wrapper file-preview-card">
+                  <div class="file-icon">
+                    <el-icon><Document /></el-icon>
+                  </div>
+                  <div class="file-info">
+                    <div class="file-name">{{ selectedFileName }}</div>
+                    <div class="file-size">{{ formatFileSize(selectedFileSize) }}</div>
+                  </div>
+                  <el-button
+                    :icon="Close"
+                    circle
+                    size="small"
+                    class="remove-preview-btn"
+                    @click="clearSelectedFile"
+                  />
+                </div>
+              </div>
               
               <div class="input-container">
                 <div class="input-wrapper">
+                <el-tooltip 
+                  :content="getInputDisabledTip()" 
+                  placement="top" 
+                  :disabled="canSendMessage"
+                >
                 <el-input
                   v-model="newMessage"
                   placeholder="输入消息..."
@@ -610,6 +718,7 @@
                   :rows="1"
                   :autosize="{ minRows: 1, maxRows: 3 }"
                 />
+                </el-tooltip>
                   <el-tooltip content="点击开始语音输入" placement="top">
                     <button 
                       class="voice-btn" 
@@ -624,7 +733,7 @@
                 <button 
                   class="send-btn" 
                   @click="sendMessage"
-                  :disabled="!canSendMessage || (!newMessage.trim() && !selectedImage)"
+                  :disabled="!canSendMessage || (!newMessage.trim() && !selectedImage && !selectedVideo && !selectedFile)"
                 >
                   发送
                 </button>
@@ -781,7 +890,9 @@ import {
   Paperclip,
   Microphone,
   Delete,
-  Download
+  Download,
+  VideoCamera,
+  Document
 } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import wsManager from '@/utils/websocket'
@@ -804,6 +915,10 @@ const loadingMessages = ref(false)
 const messages = ref([])
 const newMessage = ref('')
 const selectedImage = ref(null)  // 选中的图片URL
+const selectedVideo = ref(null)  // 选中的视频URL
+const selectedFile = ref(null)   // 选中的文件URL
+const selectedFileName = ref('')  // 选中的文件名
+const selectedFileSize = ref(0)   // 选中的文件大小
 const selectedAudio = ref(null)  // 选中的音频URL
 const isVoiceRecording = ref(false)  // 是否正在录制（语音识别状态）
 const recordedAudioBlob = ref(null)  // 录制完成的音频Blob
@@ -958,17 +1073,7 @@ const uploadHeaders = computed(() => {
   return token ? { Authorization: `Bearer ${token}` } : {}
 })
 
-// 方法
-const getTabTitle = () => {
-  const titles = {
-    replies: '回复我的',
-    likes: '收到的赞',
-    notifications: '系统通知',
-    messages: '我的消息',
-    settings: '消息设置'
-  }
-  return titles[activeTab.value] || '我的消息'
-}
+
 
 const getListTitle = () => {
   const titles = {
@@ -981,25 +1086,6 @@ const getListTitle = () => {
   return titles[activeTab.value] || '近期消息'
 }
 
-const getEmptyTitle = () => {
-  const titles = {
-    replies: '暂无回复消息',
-    likes: '暂无互动消息',
-    notifications: '系统通知功能开发中',
-    settings: '消息设置'
-  }
-  return titles[activeTab.value] || '暂无消息'
-}
-
-const getEmptyDesc = () => {
-  const descs = {
-    replies: '当有人回复你的评论时会显示在这里',
-    likes: '当有点赞、收藏或关注时会显示在这里',
-    notifications: '系统通知功能正在开发中',
-    settings: '管理你的消息设置'
-  }
-  return descs[activeTab.value] || '暂无消息'
-}
 
 const switchTab = async (tab) => {
   activeTab.value = tab
@@ -1898,6 +1984,38 @@ const getAudioUrl = (audioPath) => {
   return getFileUrl(audioPath)
 }
 
+// 获取视频完整URL
+const getVideoUrl = (videoPath) => {
+  return getFileUrl(videoPath)
+}
+
+// 获取文件名（从URL中提取）
+const getFileName = (filePath) => {
+  if (!filePath) return '未知文件'
+  const parts = filePath.split('|')
+  const url = parts[0]
+  const fileName = url.split('/').pop()
+  return fileName || '未知文件'
+}
+
+// 下载文件
+const downloadFile = (filePath) => {
+  if (!filePath) return
+  const parts = filePath.split('|')
+  const url = getFileUrl(parts[0])
+  const fileName = getFileName(filePath)
+  
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.target = '_blank'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  
+  ElMessage.success('开始下载文件')
+}
+
 
 const markNotificationAsRead = async (notificationId) => {
   console.log('开始标记通知为已读, notificationId:', notificationId)
@@ -2066,21 +2184,7 @@ const clearAllMessages = async () => {
   }
 }
 
-const getNotificationPreview = (notification) => {
-  if (notification.eventData && notification.eventData.content) {
-    return notification.eventData.content.length > 50 
-      ? notification.eventData.content.substring(0, 50) + '...'
-      : notification.eventData.content
-  }
-  return '查看详情'
-}
 
-const getNotificationTarget = (notification) => {
-  if (notification.eventData && notification.eventData.articleId) {
-    return '文章'
-  }
-  return '内容'
-}
 
 // 获取系统通知头像（系统消息使用系统logo）
 const getSystemNotificationAvatar = (notification) => {
@@ -2439,8 +2543,8 @@ const sendMessage = async () => {
   console.log('[sendMessage] remainingMessages:', remainingMessages.value)
   console.log('[sendMessage] isFollowing:', isFollowing.value)
   
-  // 检查是否有内容可发送（文字、图片或音频）
-  if (!newMessage.value.trim() && !selectedImage.value) {
+  // 检查是否有内容可发送（文字、图片、视频或文件）
+  if (!newMessage.value.trim() && !selectedImage.value && !selectedVideo.value && !selectedFile.value) {
     console.log('[sendMessage] 没有内容可发送，返回')
     return
   }
@@ -2463,13 +2567,24 @@ const sendMessage = async () => {
   
   console.log('[sendMessage] 准备发送消息到 peerId:', currentThread.peerId)
 
-  // 判断发送的是图片还是音频
+  // 判断发送的内容类型
   let contentType = 'TEXT'
   let content = newMessage.value.trim()
   
-  // 如果有图片，优先发送图片（文字作为附加说明）
-  // 注意：AUDIO类型只在uploadAudioAndSend中处理，这里不处理
-  if (selectedImage.value) {
+  // 优先级：视频 > 文件 > 图片 > 文字
+  if (selectedVideo.value) {
+    // 视频消息，如果有文字则拼接到视频URL后面作为caption
+    contentType = 'VIDEO'
+    if (content) {
+      content = selectedVideo.value + '|' + content
+    } else {
+      content = selectedVideo.value
+    }
+  } else if (selectedFile.value) {
+    // 文件消息（文件名已包含在URL中）
+    contentType = 'FILE'
+    content = selectedFile.value
+  } else if (selectedImage.value) {
     // 检查是否为音频（通过URL判断，兼容旧数据中的 /media/ 路径）
     if (selectedImage.value.includes('/media/dm_audio_') || selectedImage.value.includes('/files/dm_audio_') || selectedImage.value.includes('.webm')) {
       console.warn('检测到音频URL，但sendMessage不应该处理AUDIO类型')
@@ -2527,7 +2642,9 @@ const sendMessage = async () => {
   // 清空输入
   newMessage.value = ''  // 清空文字
   if (contentType !== 'AUDIO') {
-    selectedImage.value = null  // 只清空图片（如果发送的不是AUDIO）
+    selectedImage.value = null  // 清空图片
+    selectedVideo.value = null  // 清空视频
+    clearSelectedFile()  // 清空文件
   }
   
   nextTick(() => {
@@ -2734,6 +2851,123 @@ const beforeUpload = (file) => {
   }
   
   return true
+}
+
+// ========== 视频上传相关 ==========
+const handleVideoUpload = (response) => {
+  console.log('视频上传返回:', response)
+  
+  const videoUrl = response.success ? response.data : response
+  console.log('解析后的 videoUrl:', videoUrl)
+  
+  if (videoUrl && typeof videoUrl === 'string') {
+    selectedVideo.value = videoUrl
+    console.log('视频已上传，等待发送:', videoUrl)
+    ElMessage.success('视频已上传，点击发送按钮发送')
+  } else {
+    console.error('视频上传返回格式错误:', response)
+    ElMessage.error('视频上传失败')
+  }
+}
+
+const handleVideoUploadError = (error, file) => {
+  console.error('视频上传失败:', error)
+  ElMessage.error('视频上传失败，请重试')
+}
+
+const beforeVideoUpload = (file) => {
+  const isVideo = file.type.startsWith('video/')
+  if (!isVideo) {
+    ElMessage.error('只能上传视频文件')
+    return false
+  }
+  const isLt50M = file.size / 1024 / 1024 < 50
+  if (!isLt50M) {
+    ElMessage.error('视频大小不能超过 50MB')
+    return false
+  }
+  
+  // 检查是否被拉黑
+  const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+  if (currentThread && currentThread.peerId) {
+    if (blockedUserIds.value.includes(currentThread.peerId)) {
+      ElMessage.warning('你已拉黑对方，无法发送消息')
+      return false
+    }
+    if (blockedByUserIds.value.includes(currentThread.peerId)) {
+      ElMessage.warning('对方已将你拉黑，无法发送消息')
+      return false
+    }
+  }
+  
+  return true
+}
+
+// ========== 文件上传相关 ==========
+const handleFileUpload = (response) => {
+  console.log('文件上传返回:', response)
+  
+  // 后端返回 Result.success(data) -> { success: true, data: {...} }
+  const fileData = response.success ? response.data : response
+  const fileUrl = fileData.url || fileData
+  const fileName = fileData.fileName || fileData.originalName || '未知文件'
+  const fileSize = fileData.size || 0
+  
+  console.log('解析后的文件信息:', { fileUrl, fileName, fileSize })
+  
+  if (fileUrl && typeof fileUrl === 'string') {
+    selectedFile.value = fileUrl
+    selectedFileName.value = fileName
+    selectedFileSize.value = fileSize
+    console.log('文件已上传，等待发送:', fileUrl)
+    ElMessage.success('文件已上传，点击发送按钮发送')
+  } else {
+    console.error('文件上传返回格式错误:', response)
+    ElMessage.error('文件上传失败')
+  }
+}
+
+const handleFileUploadError = (error, file) => {
+  console.error('文件上传失败:', error)
+  ElMessage.error('文件上传失败，请重试')
+}
+
+const beforeFileUpload = (file) => {
+  // 文件大小限制为 10MB
+  const isLt10M = file.size / 1024 / 1024 < 10
+  if (!isLt10M) {
+    ElMessage.error('文件大小不能超过 10MB')
+    return false
+  }
+  
+  // 检查是否被拉黑
+  const currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
+  if (currentThread && currentThread.peerId) {
+    if (blockedUserIds.value.includes(currentThread.peerId)) {
+      ElMessage.warning('你已拉黑对方，无法发送消息')
+      return false
+    }
+    if (blockedByUserIds.value.includes(currentThread.peerId)) {
+      ElMessage.warning('对方已将你拉黑，无法发送消息')
+      return false
+    }
+  }
+  
+  return true
+}
+
+const clearSelectedFile = () => {
+  selectedFile.value = null
+  selectedFileName.value = ''
+  selectedFileSize.value = 0
+}
+
+const formatFileSize = (bytes) => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
 }
 
 // 直接上传二进制图片（用于截图）
@@ -3276,6 +3510,18 @@ const formatTime = (dateString) => {
   return `${year}-${month}-${day} ${hours}:${minutes}`
 }
 
+// 获取输入框禁用提示
+const getInputDisabledTip = () => {
+  if (canSendMessage.value) return ''
+  
+  // 检查是否已发送3条消息且对方未回复
+  if (remainingMessages.value === 0) {
+    return '等待对方回复中...'
+  }
+  
+  return '对方未回复前最多发送3条消息'
+}
+
 const formatDateTime = (dateString) => {
   if (!dateString) return ''
   
@@ -3381,13 +3627,6 @@ const formatDateTime = (dateString) => {
     return `${year}-${month}-${day} ${hours}:${minutes}`
   }
 }
-
-const formatDuration = (seconds) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
 // 检查是否为带文字说明的图片
 const isImageWithCaption = (content) => {
   return content && content.includes('|') && content.split('|').length === 2
@@ -3402,6 +3641,26 @@ const getImageUrlFromContent = (content) => {
 
 // 从content中提取文字说明
 const getCaptionFromContent = (content) => {
+  if (!content) return ''
+  const parts = content.split('|')
+  return parts.length === 2 ? parts[1] : ''
+}
+
+// ========== 视频相关辅助函数 ==========
+// 检查是否为带文字说明的视频
+const isVideoWithCaption = (content) => {
+  return content && content.includes('|') && content.split('|').length === 2
+}
+
+// 从content中提取视频URL
+const getVideoUrlFromContent = (content) => {
+  if (!content) return ''
+  const parts = content.split('|')
+  return parts[0] || content
+}
+
+// 从content中提取视频文字说明
+const getCaptionFromVideoContent = (content) => {
   if (!content) return ''
   const parts = content.split('|')
   return parts.length === 2 ? parts[1] : ''
@@ -3525,11 +3784,7 @@ const handleDirectMessage = async (data) => {
     // 否则，data本身就是消息
     message = data
   }
-  
-  console.log('[handleDirectMessage] 解析后的消息:', message)
-  console.log('[handleDirectMessage] 当前用户ID:', currentUserId.value, '当前会话ID:', selectedThreadId.value)
-  console.log('[handleDirectMessage] 消息发送者:', message.senderId, '消息接收者:', message.receiverId)
-  
+
   // 获取当前会话的peerId
   let currentThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
   let currentPeerId = currentThread?.peerId
@@ -3539,22 +3794,19 @@ const handleDirectMessage = async (data) => {
   // 如果是临时会话，可能还没有真实ID，需要通过peerId匹配
   if (!currentThread && selectedThreadId.value) {
     const threadIdStr = String(selectedThreadId.value)
-    console.log('[handleDirectMessage] 未找到会话，检查是否为临时会话:', threadIdStr)
+
     
     if (threadIdStr.startsWith('temp-')) {
-      console.log('[handleDirectMessage] 是临时会话，尝试通过peerId匹配')
+
       // 临时会话：通过消息的receiverId或senderId来匹配
       if (message.senderId === currentUserId.value) {
         // 我发送的消息，通过receiverId匹配
-        console.log('[handleDirectMessage] 我发送的消息，通过receiverId匹配:', message.receiverId)
         currentThread = messageThreads.value.find(t => t.peerId === message.receiverId)
       } else if (message.receiverId === currentUserId.value) {
         // 我接收的消息，通过senderId匹配
-        console.log('[handleDirectMessage] 我接收的消息，通过senderId匹配:', message.senderId)
         currentThread = messageThreads.value.find(t => t.peerId === message.senderId)
       }
       currentPeerId = currentThread?.peerId
-      console.log('[handleDirectMessage] 通过peerId匹配后的会话:', { currentThread, currentPeerId })
     }
   }
   
@@ -3618,14 +3870,11 @@ const handleDirectMessage = async (data) => {
       // 如果是我发送的消息被确认返回，且当前会话是临时会话，更新为真实会话ID
       if (isMyOutgoingMessage && message.threadId) {
         const threadIdStr = String(selectedThreadId.value)
-        console.log('[handleDirectMessage] 检查是否需要更新临时会话ID:', { threadIdStr, isTemp: threadIdStr.startsWith('temp-'), messageThreadId: message.threadId })
-        
+
         if (threadIdStr.startsWith('temp-')) {
-          console.log('[handleDirectMessage] 开始更新临时会话ID为真实ID')
           // 先尝试通过当前selectedThreadId查找
           let currentThreadIndex = messageThreads.value.findIndex(t => t.id === selectedThreadId.value)
-          console.log('[handleDirectMessage] 通过selectedThreadId查找会话索引:', currentThreadIndex)
-          
+
           // 如果找不到，尝试通过peerId查找（可能selectedThreadId已经变化）
           if (currentThreadIndex === -1 && currentThread) {
             console.log('[handleDirectMessage] 通过peerId查找临时会话:', currentThread.peerId)
@@ -3658,13 +3907,11 @@ const handleDirectMessage = async (data) => {
               // 确保更新selectedThreadId时，selectedThread计算属性能找到会话
               const oldSelectedThreadId = selectedThreadId.value
               selectedThreadId.value = message.threadId
-              console.log('[handleDirectMessage] ✅ 临时会话已更新为真实会话ID:', { oldSelectedThreadId, newSelectedThreadId: message.threadId, peerId: savedPeerId })
-              
+
               // 验证selectedThread计算属性是否能找到会话
               const verifyThread = messageThreads.value.find(t => t.id === selectedThreadId.value)
               console.log('[handleDirectMessage] 验证selectedThread:', verifyThread)
               if (!verifyThread) {
-                console.error('[handleDirectMessage] ❌ 严重错误：更新后selectedThread找不到会话！')
                 // 如果验证失败，恢复临时ID
                 selectedThreadId.value = oldSelectedThreadId
                 console.error('[handleDirectMessage] 已恢复临时ID，避免闪退')
@@ -4068,2245 +4315,5 @@ onUnmounted(async () => {
 </script>
 
 <style scoped lang="scss">
-.message-center {
-  display: flex;
-  min-height: calc(100vh - 80px);
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  margin: 0;
-  border-radius: 0;
-  overflow: hidden;
-  position: relative;
-  
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: inherit;
-    filter: brightness(0.9) contrast(1.1);
-    opacity: 0.6;
-    z-index: 0;
-  }
-  
-  > * {
-    position: relative;
-    z-index: 1;
-  }
-}
-
-.fade-in {
-  animation: fadeIn 0.5s ease-in-out;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.left-sidebar {
-  width: 280px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-  border-right: 2px solid rgba(16, 185, 129, 0.2);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-  border-radius: 0 1rem 1rem 0;
-  display: flex;
-  flex-direction: column;
-  
-  .sidebar-header {
-    padding: 24px 20px;
-    border-bottom: 2px solid rgba(16, 185, 129, 0.2);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-    
-    .center-title {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 600;
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      
-      .el-icon {
-        color: #10b981;
-        font-size: 24px;
-      }
-    }
-  }
-  
-  .sidebar-menu {
-    flex: 1;
-    padding: 16px 0;
-    
-    .menu-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 20px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      position: relative;
-      
-      .menu-content {
-        display: flex;
-        align-items: center;
-      }
-      
-      &:hover {
-        background: rgba(16, 185, 129, 0.1);
-        transform: translateX(4px);
-      }
-      
-      &.active {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.15) 100%);
-        color: #10b981;
-        font-weight: 600;
-        border-left: 3px solid #10b981;
-        
-        .menu-dot {
-          background: #10b981;
-        }
-      }
-      
-      .menu-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #d1d5db;
-        margin-right: 12px;
-        transition: all 0.2s ease;
-      }
-      
-      .unread-badge {
-        background: #ff4d4f;
-        color: white;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 2px 6px;
-        border-radius: 10px;
-        min-width: 18px;
-        text-align: center;
-        line-height: 1.4;
-      }
-    }
-  }
-}
-
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: transparent;
-  
-  .content-area {
-    flex: 1;
-    display: flex;
-    min-height: 0;
-    
-    .message-list {
-      width: 320px;
-      display: flex;
-      flex-direction: column;
-      transition: all 0.3s ease;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-      backdrop-filter: blur(10px);
-      border-radius: 1rem 0 0 1rem;
-      border: 2px solid rgba(16, 185, 129, 0.2);
-      border-right: none;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-      margin: 16px 0 16px 16px;
-      
-      &.full-width {
-        width: 100%;
-        border-right: none;
-      }
-      
-      .list-header {
-        padding: 20px 24px 16px;
-        border-bottom: none;
-        background: transparent;
-        backdrop-filter: none;
-        border-radius: 0;
-        border: none;
-        box-shadow: none;
-        margin: 0;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        
-        h4 {
-          margin: 0;
-          font-size: 18px;
-          font-weight: 700;
-          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        
-        .list-actions {
-          display: flex;
-          gap: 8px;
-          align-items: center;
-        }
-      }
-      
-      .threads-list, .notification-list, .settings-list {
-        flex: 1;
-        overflow-y: auto;
-        overflow-x: hidden;
-        padding: 8px;
-        height: calc(100vh - 230px);
-        
-        .loading-state {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 200px;
-          color: #10b981;
-          background: rgba(255, 255, 255, 0.9);
-          backdrop-filter: blur(10px);
-          border-radius: 1rem;
-          border: 2px solid rgba(16, 185, 129, 0.2);
-          margin: 20px;
-          
-          .loading-icon {
-            font-size: 32px;
-            margin-bottom: 16px;
-            animation: spin 1s linear infinite;
-            color: #10b981;
-          }
-          
-          span {
-            color: #1e293b;
-            font-weight: 500;
-          }
-        }
-        
-        .empty-state {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 200px;
-          color: #1e293b;
-          background: rgba(255, 255, 255, 0.9);
-          backdrop-filter: blur(10px);
-          border-radius: 1rem;
-          border: 2px solid rgba(16, 185, 129, 0.2);
-          margin: 20px;
-          box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-          padding: 24px;
-          
-          .el-icon {
-            font-size: 48px;
-            margin-bottom: 16px;
-            color: #10b981;
-          }
-          
-          p {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 500;
-            color: #1e293b;
-          }
-        }
-        
-        .notification-items {
-          display: grid;
-          gap: 1rem;
-          padding: 1rem;
-          
-          .notification-card {
-            display: flex;
-            align-items: center;
-            padding: 1rem 1.5rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            background: linear-gradient(135deg, rgba(250, 238, 238, 0.95) 0%, rgba(228, 255, 231, 0.9) 50%);
-            border-radius: 1rem;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-            
-            &:hover {
-              transform: translateY(-5px);
-              box-shadow: 0 6px 20px rgba(0,0,0,0.15);
-            }
-            
-            &.read {
-              background: linear-gradient(135deg, rgba(253, 238, 238, 0.95) 0%, rgba(228, 255, 231, 0.9) 90%);
-              
-              .unread-dot {
-                display: none;
-              }
-            }
-            
-            .avatar {
-              width: 44px;
-              height: 44px;
-              border-radius: 50%;
-              margin-right: 16px;
-              object-fit: cover;
-              background: #eee;
-              flex-shrink: 0;
-              border: 3px solid white;
-              box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            }
-            
-            .content-wrapper {
-              flex: 1;
-              min-width: 0;
-              
-              .notification-content {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                font-size: 15px;
-                color: #333;
-                margin-bottom: 6px;
-                line-height: 1.5;
-                
-                .nickname {
-                  color: #10b981;
-                  font-weight: 600;
-                  cursor: pointer;
-                  
-                  &:hover {
-                    text-decoration: underline;
-                  }
-                }
-              }
-              
-              .notification-time {
-                font-size: 12px;
-                color: #888;
-              }
-            }
-            
-            .unread-dot {
-              width: 10px;
-              height: 10px;
-              background: #ff4d4f;
-              border-radius: 50%;
-              margin-left: auto;
-              box-shadow: 0 0 8px rgba(255, 77, 79, 0.5);
-            }
-          }
-        }
-
-        
-        .thread-item {
-          display: flex;
-          align-items: center;
-          padding: 16px 24px;
-          cursor: pointer;
-          transition: all 0.3s ease;
-          position: relative;
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-          backdrop-filter: blur(10px);
-          border-radius: 1rem;
-          border: 2px solid rgba(16, 185, 129, 0.2);
-          box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-          margin: 12px;
-          
-          &:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 24px rgba(16, 185, 129, 0.2);
-            border-color: rgba(16, 185, 129, 0.4);
-          }
-          
-          &.active {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(16, 185, 129, 0.25) 100%);
-            border-color: #10b981;
-            border-width: 3px;
-            box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
-            transform: translateY(-2px);
-            
-            .thread-name {
-              color: #059669;
-              font-weight: 700;
-            }
-            
-            .thread-preview {
-              color: #047857;
-            }
-          }
-          
-          // 未选中状态
-          &:not(.active) {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-            border-color: rgba(16, 185, 129, 0.2);
-            
-            .thread-name {
-              color: #1e293b;
-              font-weight: 600;
-            }
-            
-            .thread-preview {
-              color: #64748b;
-            }
-          }
-
-          &.is-blocked {
-            filter: grayscale(0.3);
-            opacity: 0.8;
-          }
-          
-          .thread-avatar {
-            position: relative;
-            margin-right: 12px;
-          }
-          
-          .thread-actions {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-left: auto;
-            
-            .delete-btn {
-              width: 24px;
-              height: 24px;
-              padding: 0;
-              background: rgba(239, 68, 68, 0.1);
-              border: 1px solid rgba(239, 68, 68, 0.3);
-              color: #ef4444;
-              
-              &:hover {
-                background: rgba(239, 68, 68, 0.2);
-                border-color: #ef4444;
-                transform: scale(1.1);
-              }
-            }
-            
-            .official-badge {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              width: 24px;
-              height: 24px;
-              cursor: default;
-              
-              .icon {
-                width: 20px;
-                height: 20px;
-              }
-            }
-          }
-          
-          .thread-info {
-            flex: 1;
-            min-width: 0;
-            
-            .thread-name {
-              font-weight: 600;
-              margin-bottom: 4px;
-              white-space: nowrap;
-              overflow: hidden;
-              text-overflow: ellipsis;
-              transition: color 0.3s ease;
-              
-              &.official-account {
-                color: #10b981;
-              }
-            }
-            
-            .thread-preview {
-              font-size: 14px;
-              white-space: nowrap;
-              overflow: hidden;
-              text-overflow: ellipsis;
-              transition: color 0.3s ease;
-            }
-          }
-          
-          .unread-count {
-            background: #ff4d4f;
-            color: white;
-            font-size: 12px;
-            padding: 2px 6px;
-            border-radius: 10px;
-            min-width: 18px;
-            text-align: center;
-            font-weight: 600;
-          }
-        }
-        
-        .setting-item {
-          padding: 20px 24px;
-          border-bottom: 1px solid rgba(16, 185, 129, 0.2);
-          background: rgba(255, 255, 255, 0.9);
-          backdrop-filter: blur(10px);
-          border-radius: 1rem;
-          border: 2px solid rgba(16, 185, 129, 0.2);
-          margin: 12px;
-          box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-          
-          .setting-title {
-            font-weight: 600;
-            color: #1e293b;
-            margin-bottom: 8px;
-            font-size: 16px;
-          }
-          
-          .setting-desc {
-            color: #64748b;
-            font-size: 14px;
-            line-height: 1.6;
-          }
-        }
-      }
-    }
-    
-    .chat-area {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      
-      .empty-chat {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-        backdrop-filter: blur(10px);
-        border-radius: 1rem;
-        border: 2px solid rgba(16, 185, 129, 0.2);
-        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-        margin: 16px;
-        
-        .empty-icon {
-          width: 100px;
-          height: 100px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 24px;
-          box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
-          
-          .el-icon {
-            font-size: 48px;
-            color: white;
-          }
-        }
-        
-        h3 {
-          margin: 0 0 12px 0;
-          font-size: 22px;
-          font-weight: 700;
-          background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        
-        p {
-          margin: 0;
-          font-size: 15px;
-          color: #64748b;
-          font-weight: 500;
-        }
-      }
-      
-      .chat-container {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        height: calc(100vh - 230px);
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-        backdrop-filter: blur(10px);
-        border-radius: 0 1rem 1rem 0;
-        border: 2px solid rgba(16, 185, 129, 0.2);
-        border-left: none;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-        margin: 16px 16px 16px 0;
-        overflow: hidden;
-        
-        .chat-header {
-          padding: 20px 24px;
-          border-bottom: 2px solid rgba(16, 185, 129, 0.1);
-          background: transparent;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          
-          h4 {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 700;
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-          }
-        }
-        
-        .messages-container {
-          /* 固定在聊天容器内部，内容超出自身滚动，而不是顶起输入框 */
-          flex: 1 1 0;
-          overflow-y: auto;
-          overflow-x: hidden;
-          padding: 20px;
-          background: transparent;
-          min-height: 0; /* 关键：允许在flex容器内被压缩为不小于0，从而不推挤输入框 */
-          
-        .loading-container {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          height: 200px;
-          color: #10b981;
-            
-            .loading-icon {
-              font-size: 24px;
-              margin-bottom: 12px;
-              animation: spin 1s linear infinite;
-            }
-          }
-          
-          .empty-messages {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 300px;
-            color: #1e293b;
-            background: transparent;
-            
-            .empty-icon {
-              width: 100px;
-              height: 100px;
-              border-radius: 50%;
-              background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              margin-bottom: 24px;
-              box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
-              
-              .el-icon {
-                font-size: 48px;
-                color: white;
-              }
-            }
-            
-            h3 {
-              margin: 0 0 12px 0;
-              font-size: 22px;
-              font-weight: 700;
-              background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-              -webkit-background-clip: text;
-              -webkit-text-fill-color: transparent;
-              background-clip: text;
-            }
-            
-            p {
-              margin: 0;
-              font-size: 15px;
-              color: #64748b;
-              font-weight: 500;
-            }
-          }
-          
-          .messages-list {
-            .message-wrapper {
-              margin-bottom: 20px;
-              display: flex;
-              flex-direction: column;
-              
-              &.is-own {
-                align-items: flex-end;
-                
-                .message-bubble {
-                  background: linear-gradient(135deg, #a8e6cf 0%, #7fcdcd 100%);
-                  color: white;
-                  border-radius: 20px 20px 5px 20px;
-                  box-shadow: 0 4px 15px rgba(168, 230, 207, 0.3);
-                  
-                  .message-meta {
-                    color: rgba(255, 255, 255, 0.8);
-                  }
-                }
-              }
-              
-              &:not(.is-own) {
-                align-items: flex-start;
-                
-                .message-bubble {
-                  background: white;
-                  color: #2c3e50;
-                  border-radius: 20px 20px 20px 5px;
-                  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-                }
-              }
-              
-              .message-bubble {
-                max-width: 70%;
-                padding: 16px 20px;
-                position: relative;
-                display: flex;
-                align-items: flex-start;
-                gap: 12px;
-                
-                .recall-btn {
-                  position: absolute;
-                  right: 8px;
-                  bottom: 6px;
-                  background: rgba(0,0,0,0.25);
-                  color: #fff;
-                  border: none;
-                  border-radius: 12px;
-                  padding: 2px 8px;
-                  font-size: 12px;
-                  line-height: 1.4;
-                  cursor: pointer;
-                  opacity: 0;
-                  transition: opacity 0.15s ease, transform 0.15s ease;
-                }
-                
-                &:hover .recall-btn {
-                  opacity: 1;
-                }
-                
-                .recall-btn:hover {
-                  transform: translateY(-1px);
-                }
-                
-                .message-failed-mark {
-                  flex-shrink: 0;
-                  display: flex;
-                  align-items: center;
-                  margin-right: 4px;
-                  
-                  .failed-icon {
-                    animation: pulse-border 2s infinite;
-                  }
-                }
-                
-                .message-avatar {
-                  flex-shrink: 0;
-                }
-                
-                .message-content {
-                  flex: 1;
-                  
-                  .text-content {
-                    line-height: 1.5;
-                    word-wrap: break-word;
-                  }
-                  
-                  .recalled-content {
-                    line-height: 1.5;
-                    word-wrap: break-word;
-                    color: #999;
-                    font-style: italic;
-                    opacity: 0.7;
-                  }
-                  
-                  .image-content {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                    
-                    .message-image {
-                      width: 120px;
-                      height: 120px;
-                      border-radius: 12px;
-                      cursor: pointer;
-                      transition: transform 0.2s;
-                      
-                      &:hover {
-                        transform: scale(1.05);
-                      }
-                    }
-                    
-                    .image-caption {
-                      font-size: 13px;
-                      color: inherit;
-                      line-height: 1.5;
-                      max-width: 300px;
-                      word-wrap: break-word;
-                    }
-                    
-                    .image-error {
-                      width: 120px;
-                      height: 120px;
-                      display: flex;
-                      flex-direction: column;
-                      align-items: center;
-                      justify-content: center;
-                      background: #f3f4f6;
-                      border-radius: 12px;
-                      color: #9ca3af;
-                      
-                      .el-icon {
-                        font-size: 32px;
-                        margin-bottom: 8px;
-                      }
-                      
-                      span {
-                        font-size: 12px;
-                      }
-                    }
-                  }
-                  
-                  .audio-content {
-                    .audio-with-text {
-                      display: flex;
-                      flex-direction: column;
-                      gap: 8px;
-                      
-                      .message-audio {
-                        width: 250px;
-                        max-width: 100%;
-                        height: 40px;
-                        border-radius: 20px;
-                        outline: none;
-                        
-                        &::-webkit-media-controls-panel {
-                          background: white;
-                          border-radius: 20px;
-                        }
-                      }
-                      
-                      .audio-text {
-                        margin-top: 4px;
-                        padding: 8px 12px;
-                        background: rgba(255, 255, 255, 0.9);
-                        border-radius: 8px;
-                        color: #1e293b;
-                        line-height: 1.5;
-                        word-break: break-word;
-                        white-space: pre-wrap;
-                      }
-                    }
-                    
-                    .message-audio {
-                      width: 250px;
-                      max-width: 100%;
-                      height: 40px;
-                      border-radius: 20px;
-                      outline: none;
-                      
-                      &::-webkit-media-controls-panel {
-                        background: white;
-                        border-radius: 20px;
-                      }
-                    }
-                  }
-                  
-                  .emoji-content {
-                    font-size: 24px;
-                    line-height: 1.2;
-                  }
-                }
-                
-                
-                
-        .message-meta {
-                  display: flex;
-                  align-items: center;
-                  justify-content: space-between;
-                  margin-top: 8px;
-                  font-size: 11px;
-                  
-                  .message-datetime {
-                    opacity: 1;
-                   
-                    color: #1e293b;
-                  }
-                  
-                  .message-time {
-                    opacity: 0.7;
-                  }
-                  
-          .message-status {
-                    margin-left: 8px;
-                    
-                    .el-icon {
-                      font-size: 10px;
-                    }
-
-            .failed-icon {
-              color: #ef4444;
-              font-size: 18px;
-              animation: pulse 1s infinite;
-            }
-
-            @keyframes pulse {
-              0%, 100% {
-                opacity: 1;
-              }
-              50% {
-                opacity: 0.5;
-              }
-            }
-                  }
-                }
-              }
-            }
-          }
-        }
-        
-        .message-limit-banner {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 12px 24px;
-          background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
-          color: #d46b08;
-          font-size: 13px;
-          font-weight: 500;
-          border-top: 1px solid #ffeaa7;
-          
-          .el-icon {
-            font-size: 16px;
-          }
-        }
-        
-        .message-unlimit-banner {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 12px 24px;
-          background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
-          color: #155724;
-          font-size: 13px;
-          font-weight: 500;
-          border-top: 1px solid #c3e6cb;
-          
-          .el-icon {
-            font-size: 16px;
-            color: #28a745;
-          }
-        }
-        
-        .input-area {
-          background: transparent;
-          border-top: none;
-          padding: 16px 24px;
-          position: relative;
-          flex: 0 0 auto; /* 关键：固定输入区域高度，不被消息内容挤压 */
-          
-          .input-toolbar {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 12px;
-            
-            .tool-btn {
-              background: rgba(255, 255, 255, 0.9);
-              border: 2px solid rgba(16, 185, 129, 0.2);
-              color: #10b981;
-              backdrop-filter: blur(5px);
-              font-size: 18px;
-              width: 32px;
-              height: 32px;
-              
-              &:hover {
-                background: rgba(16, 185, 129, 0.1);
-                border-color: rgba(16, 185, 129, 0.4);
-                transform: translateY(-1px);
-              }
-              
-              &.el-button--primary {
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                border-color: #10b981;
-              }
-              
-              &.emoji-btn {
-                font-size: 20px;
-                line-height: 1;
-                padding: 0;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-              }
-
-              &.voice-send-active {
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-                border-color: #10b981;
-                color: white;
-              }
-            }
-          }
-
-          
-          .image-preview {
-            margin-bottom: 12px;
-            
-            .preview-wrapper {
-              position: relative;
-              display: inline-block;
-              border-radius: 8px;
-              border: 2px solid rgba(16, 185, 129, 0.3);
-              padding: 4px;
-              background: white;
-              
-              .preview-image {
-                border-radius: 8px;
-                display: block;
-                
-                .image-error {
-                  width: 80px;
-                  height: 80px;
-                  display: flex;
-                  flex-direction: column;
-                  align-items: center;
-                  justify-content: center;
-                  background: #f3f4f6;
-                  border-radius: 8px;
-                  color: #9ca3af;
-                  
-                  .el-icon {
-                    font-size: 24px;
-                    margin-bottom: 4px;
-                  }
-                  
-                  span {
-                    font-size: 10px;
-                  }
-                }
-              }
-              
-              .remove-preview-btn {
-                position: absolute;
-                top: 4px;
-                right: 4px;
-                width: 28px;
-                height: 28px;
-                background: #ef4444;
-                border: none;
-                color: white;
-                font-size: 16px;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-                z-index: 10;
-                
-                &:hover {
-                  background: #dc2626;
-                  transform: scale(1.05);
-                  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-                }
-              }
-            }
-          }
-          
-          .input-container {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            
-            .input-wrapper {
-              display: flex;
-              align-items: center;
-              gap: 12px;
-              background-color: #f7fafc;
-              border-radius: 9999px;
-              padding: 8px 16px;
-              transition: background-color 0.3s ease;
-              flex: 1;
-              
-              .message-input {
-                flex: 1;
-                border: none;
-                background: transparent;
-                
-                :deep(.el-textarea__inner) {
-                  border: none;
-                  background: transparent;
-                  box-shadow: none;
-                  padding: 0;
-                  resize: none;
-                }
-              }
-              
-              .voice-btn {
-                background: none;
-                border: none;
-                cursor: pointer;
-                font-size: 18px;
-                color: #718096;
-                transition: color 0.3s ease;
-                padding: 4px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                
-                &:hover:not(:disabled) {
-                  color: #38b2ac;
-                }
-                
-                &:disabled {
-                  cursor: not-allowed;
-                  opacity: 0.5;
-                }
-                
-                &.recording {
-                  background-color: #ff4444;
-                  color: white;
-                  border-radius: 50%;
-                  animation: pulse-red 1.5s ease-in-out infinite;
-                }
-                
-                .el-icon {
-                  font-size: 18px;
-                }
-              }
-
-            }
-            
-            @keyframes pulse-red {
-              0%, 100% {
-                opacity: 1;
-                transform: scale(1);
-              }
-              50% {
-                opacity: 0.7;
-                transform: scale(1.1);
-              }
-            }
-            
-            .send-btn {
-              background-color: #38b2ac;
-              color: #fff;
-              border: none;
-              border-radius: 9999px;
-              padding: 10px 24px;
-              font-size: 15px;
-              font-weight: 500;
-              cursor: pointer;
-              transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 8px;
-              flex-shrink: 0;
-              
-              &:hover:not(:disabled) {
-                background-color: #2c7a7b;
-                transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(56, 178, 172, 0.2);
-              }
-              
-              &:disabled {
-                background-color: #e2e8f0;
-                color: #a0aec0;
-                cursor: not-allowed;
-                transform: none;
-                box-shadow: none;
-              }
-            }
-          }
-          
-          .recording-indicator {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 16px;
-            background: linear-gradient(135deg, rgba(255, 68, 68, 0.1) 0%, rgba(255, 100, 100, 0.05) 100%);
-            border-radius: 8px;
-            margin-bottom: 12px;
-            border: 1px solid rgba(255, 68, 68, 0.2);
-            animation: slideIn 0.3s ease;
-            
-            .recording-animation {
-              width: 20px;
-              height: 20px;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-            }
-            
-            .recording-dot {
-              width: 12px;
-              height: 12px;
-              background-color: #ff4444;
-              border-radius: 50%;
-              animation: pulse 1.5s ease-in-out infinite;
-            }
-            
-            @keyframes pulse {
-              0% {
-                box-shadow: 0 0 0 0 rgba(255, 68, 68, 0.7);
-              }
-              70% {
-                box-shadow: 0 0 0 10px rgba(255, 68, 68, 0);
-              }
-              100% {
-                box-shadow: 0 0 0 0 rgba(255, 68, 68, 0);
-              }
-            }
-            
-            .recording-text {
-              font-size: 14px;
-              color: #ff4444;
-              font-weight: 600;
-            }
-            
-            .cancel-recording-btn {
-              margin-left: auto;
-              color: #666;
-              font-weight: 500;
-              
-              &:hover {
-                color: #ff4444;
-              }
-            }
-          }
-          
-          @keyframes slideIn {
-            from {
-              opacity: 0;
-              transform: translateY(-10px);
-            }
-            to {
-              opacity: 1;
-              transform: translateY(0);
-            }
-          }
-          
-          .input-container-old {
-            display: flex;
-            gap: 12px;
-            align-items: flex-end;
-            
-            .message-input {
-              flex: 1;
-              
-              :deep(.el-textarea__inner) {
-                border-radius: 20px;
-                border: 2px solid #e9ecef;
-                background: #f8f9fa;
-                padding: 12px 16px;
-                font-size: 14px;
-                line-height: 1.5;
-                resize: none;
-                
-                &:hover {
-                  border-color: #a8e6cf;
-                }
-                
-                &:focus {
-                  border-color: #a8e6cf;
-                  background: white;
-                  box-shadow: 0 0 0 3px rgba(168, 230, 207, 0.1);
-                }
-              }
-            }
-            
-            .send-button {
-              border-radius: 20px;
-              padding: 12px 20px;
-              background: linear-gradient(135deg, #a8e6cf 0%, #7fcdcd 100%);
-              border: none;
-              font-weight: 500;
-              
-              &:hover:not(:disabled) {
-                transform: translateY(-2px);
-                box-shadow: 0 8px 25px rgba(168, 230, 207, 0.4);
-              }
-              
-              &:disabled {
-                background: #bdc3c7;
-                color: #7f8c8d;
-                transform: none;
-                box-shadow: none;
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-// 表情选择器从右侧弹出动画
-.slide-left-enter-active,
-.slide-left-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slide-left-enter-from {
-  transform: translateX(100%);
-  opacity: 0;
-}
-
-.slide-left-enter-to {
-  transform: translateX(0);
-  opacity: 1;
-}
-
-.slide-left-leave-from {
-  transform: translateX(0);
-  opacity: 1;
-}
-
-.slide-left-leave-to {
-  transform: translateX(100%);
-  opacity: 0;
-}
-
-.emoji-picker-drawer {
-  position: absolute;
-  right: 0;
-  bottom: 60px;
-  width: 360px;
-  height: 380px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
-  border: 2px solid rgba(16, 185, 129, 0.2);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-  display: flex;
-  flex-direction: column;
-  z-index: 100;
-  overflow: hidden;
-  
-  .emoji-picker-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px;
-    background: rgba(16, 185, 129, 0.1);
-    border-bottom: 2px solid rgba(16, 185, 129, 0.2);
-    flex-shrink: 0;
-    
-    span {
-      font-size: 14px;
-      font-weight: 600;
-      color: #1e293b;
-    }
-    
-    .close-emoji-btn {
-      color: #64748b;
-      font-size: 16px;
-      padding: 4px;
-      
-      &:hover {
-        color: #10b981;
-      }
-    }
-  }
-  
-  .emoji-picker-content {
-    flex: 1;
-    overflow: hidden;
-    display: flex;
-    
-    :deep(.emoji-picker-container) {
-      height: 100%;
-      width: 100%;
-      background: transparent;
-      border: none;
-      box-shadow: none;
-      display: flex;
-      flex-direction: column;
-    }
-    
-    :deep(.emoji-tabs) {
-      flex-shrink: 0;
-    }
-    
-    :deep(.emoji-grid) {
-      flex: 1;
-      overflow-y: auto;
-    }
-  }
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-// 响应式设计
-@media (max-width: 1200px) {
-  .message-center {
-    margin: 0;
-  }
-  
-  .left-sidebar {
-    width: 240px;
-  }
-  
-  .main-content .content-area .message-list {
-    width: 280px;
-  }
-}
-
-/* 响应式设计 - 移动端（768px以下） */
-@media (max-width: 768px) {
-  .message-center {
-    flex-direction: column;
-    height: calc(100vh - 80px);
-    margin: 0;
-    border-radius: 0;
-    padding: 0;
-    background-attachment: scroll;
-  }
-  
-  .left-sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-    flex-shrink: 0;
-    -webkit-overflow-scrolling: touch;
-    
-    .sidebar-header {
-      display: none;
-    }
-    
-    .sidebar-menu {
-      display: flex;
-      padding: 0;
-      gap: 0.5rem;
-      width: 100%;
-      
-      .menu-item {
-        white-space: nowrap;
-        flex-shrink: 0;
-        padding: 0.625rem 1rem;
-        font-size: 0.8125rem;
-        min-width: 90px;
-        text-align: center;
-        border-radius: 0.5rem;
-      }
-      
-      .menu-content {
-        flex-direction: column;
-        gap: 0.25rem;
-        align-items: center;
-      }
-      
-      .menu-dot {
-        display: none;
-      }
-
-      .unread-badge {
-        font-size: 0.7rem;
-        padding: 0.125rem 0.375rem;
-        min-width: 18px;
-        height: 18px;
-      }
-    }
-  }
-  
-  .main-content {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-  
-  .main-content .content-area {
-    flex-direction: column;
-    height: 100%;
-    
-    .message-list {
-      width: 100%;
-      height: 220px;
-      min-height: 220px;
-      max-height: 220px;
-      border-right: none;
-      border-bottom: 1px solid #e5e7eb;
-      flex-shrink: 0;
-      overflow-y: auto;
-    }
-    
-    .chat-container {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-    }
-  }
-  
-  .list-header {
-    padding: 0.75rem 1rem;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-  }
-  
-  .list-header h4 {
-    font-size: 0.9375rem;
-    width: 100%;
-    margin: 0;
-  }
-  
-  .list-actions {
-    width: 100%;
-    display: flex;
-    gap: 0.5rem;
-  }
-  
-  .list-actions .el-button {
-    flex: 1;
-    font-size: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-  }
-  
-  .threads-list,
-  .notification-list {
-    padding: 0.5rem;
-    overflow-y: auto;
-    max-height: calc(220px - 60px);
-  }
-
-  .notification-card {
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-    border-radius: 0.5rem;
-    gap: 0.75rem;
-  }
-  
-  .notification-card .avatar {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
-  }
-  
-  .content-wrapper {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .notification-content {
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    margin-bottom: 0.25rem;
-  }
-
-  .nickname {
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-  
-  .notification-time {
-    font-size: 0.7rem;
-    color: #9ca3af;
-  }
-
-  .unread-dot {
-    width: 8px;
-    height: 8px;
-    flex-shrink: 0;
-  }
-  
-  .thread-item {
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-    border-radius: 0.5rem;
-    gap: 0.75rem;
-  }
-  
-  .thread-avatar {
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-  }
-  
-  .thread-info {
-    min-width: 0;
-    flex: 1;
-  }
-  
-  .thread-name {
-    font-size: 0.875rem;
-    margin-bottom: 0.25rem;
-  }
-  
-  .thread-preview {
-    font-size: 0.75rem;
-    line-height: 1.3;
-    margin-bottom: 0.25rem;
-  }
-  
-  .thread-time {
-    font-size: 0.7rem;
-  }
-
-  .empty-state {
-    padding: 2rem 1rem;
-    text-align: center;
-  }
-
-  .empty-state .el-icon {
-    font-size: 2rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .empty-state p {
-    font-size: 0.875rem;
-    color: #9ca3af;
-  }
-
-  .loading-state {
-    padding: 2rem 1rem;
-    text-align: center;
-    gap: 0.75rem;
-  }
-
-  .loading-icon {
-    font-size: 1.5rem;
-  }
-
-  .loading-state span {
-    font-size: 0.875rem;
-  }
-  
-  .chat-header {
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    flex-shrink: 0;
-  }
-  
-  .chat-header .user-info {
-    gap: 0.625rem;
-  }
-  
-  .chat-header .avatar {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
-  }
-  
-  .chat-header .user-name {
-    font-size: 0.9375rem;
-  }
-
-  .chat-header .user-status {
-    font-size: 0.7rem;
-  }
-  
-  .chat-messages {
-    padding: 0.75rem;
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-  }
-  
-  .message-item {
-    margin-bottom: 0.75rem;
-    gap: 0.625rem;
-  }
-  
-  .message-avatar {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-  }
-  
-  .message-bubble {
-    padding: 0.625rem 0.875rem;
-    font-size: 0.875rem;
-    max-width: 85%;
-    line-height: 1.4;
-    border-radius: 0.75rem;
-  }
-  
-  .message-time {
-    font-size: 0.7rem;
-    margin-top: 0.25rem;
-  }
-  
-  .chat-input-area {
-    padding: 0.75rem;
-    border-top: 1px solid rgba(0, 0, 0, 0.05);
-    flex-shrink: 0;
-  }
-  
-  .input-tools {
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-    flex-wrap: wrap;
-  }
-  
-  .input-tool-btn {
-    width: 32px;
-    height: 32px;
-    font-size: 0.875rem;
-    border-radius: 0.5rem;
-  }
-  
-  .message-input {
-    min-height: 40px;
-    font-size: 0.875rem;
-    padding: 0.625rem 0.75rem;
-    border-radius: 0.5rem;
-    line-height: 1.4;
-  }
-  
-  .send-btn {
-    width: 40px;
-    height: 40px;
-    font-size: 1rem;
-    border-radius: 0.5rem;
-  }
-
-  .settings-content {
-    padding: 1rem 0.75rem;
-  }
-
-  .settings-section {
-    margin-bottom: 1.25rem;
-  }
-
-  .settings-section h3 {
-    font-size: 0.9375rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .settings-item {
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-    border-radius: 0.5rem;
-  }
-
-  .settings-item-label {
-    font-size: 0.875rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .settings-item-desc {
-    font-size: 0.75rem;
-    margin-bottom: 0.5rem;
-  }
-}
-
-/* 响应式设计 - 小屏移动端（480px以下） */
-@media (max-width: 480px) {
-  .message-center {
-    height: calc(100vh - 60px);
-  }
-
-  .left-sidebar {
-    padding: 0.625rem 0.75rem;
-  }
-  
-  .left-sidebar .sidebar-menu {
-    gap: 0.4rem;
-  }
-  
-  .left-sidebar .sidebar-menu .menu-item {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.75rem;
-    min-width: 70px;
-    border-radius: 0.4rem;
-  }
-
-  .left-sidebar .sidebar-menu .unread-badge {
-    font-size: 0.65rem;
-    padding: 0.1rem 0.3rem;
-    min-width: 16px;
-    height: 16px;
-  }
-  
-  .main-content .content-area .message-list {
-    height: 180px;
-    min-height: 180px;
-    max-height: 180px;
-  }
-  
-  .list-header {
-    padding: 0.625rem 0.75rem;
-    gap: 0.4rem;
-  }
-  
-  .list-header h4 {
-    font-size: 0.875rem;
-  }
-  
-  .list-actions .el-button {
-    font-size: 0.7rem;
-    padding: 0.4rem 0.625rem;
-    border-radius: 0.4rem;
-  }
-  
-  .threads-list,
-  .notification-list {
-    padding: 0.4rem;
-    max-height: calc(180px - 50px);
-  }
-
-  .notification-card {
-    padding: 0.625rem;
-    margin-bottom: 0.4rem;
-    border-radius: 0.4rem;
-    gap: 0.625rem;
-  }
-  
-  .notification-card .avatar {
-    width: 32px;
-    height: 32px;
-  }
-  
-  .notification-content {
-    font-size: 0.75rem;
-    line-height: 1.3;
-  }
-
-  .nickname {
-    font-size: 0.75rem;
-  }
-  
-  .notification-time {
-    font-size: 0.65rem;
-  }
-
-  .unread-dot {
-    width: 6px;
-    height: 6px;
-  }
-  
-  .thread-item {
-    padding: 0.625rem;
-    margin-bottom: 0.4rem;
-    border-radius: 0.4rem;
-    gap: 0.625rem;
-  }
-  
-  .thread-avatar {
-    width: 36px;
-    height: 36px;
-  }
-  
-  .thread-name {
-    font-size: 0.8125rem;
-    margin-bottom: 0.2rem;
-  }
-  
-  .thread-preview {
-    font-size: 0.7rem;
-    line-height: 1.2;
-    margin-bottom: 0.2rem;
-  }
-  
-  .thread-time {
-    font-size: 0.65rem;
-  }
-
-  .empty-state {
-    padding: 1.5rem 0.75rem;
-  }
-
-  .empty-state .el-icon {
-    font-size: 1.75rem;
-    margin-bottom: 0.625rem;
-  }
-
-  .empty-state p {
-    font-size: 0.8125rem;
-  }
-
-  .loading-state {
-    padding: 1.5rem 0.75rem;
-    gap: 0.625rem;
-  }
-
-  .loading-icon {
-    font-size: 1.25rem;
-  }
-
-  .loading-state span {
-    font-size: 0.8125rem;
-  }
-  
-  .chat-header {
-    padding: 0.625rem 0.75rem;
-  }
-  
-  .chat-header .avatar {
-    width: 32px;
-    height: 32px;
-  }
-  
-  .chat-header .user-name {
-    font-size: 0.875rem;
-  }
-
-  .chat-header .user-status {
-    font-size: 0.65rem;
-  }
-  
-  .chat-messages {
-    padding: 0.625rem;
-  }
-  
-  .message-item {
-    margin-bottom: 0.625rem;
-    gap: 0.5rem;
-  }
-  
-  .message-avatar {
-    width: 28px;
-    height: 28px;
-  }
-  
-  .message-bubble {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8125rem;
-    max-width: 90%;
-    line-height: 1.3;
-    border-radius: 0.625rem;
-  }
-  
-  .message-time {
-    font-size: 0.65rem;
-    margin-top: 0.2rem;
-  }
-  
-  .chat-input-area {
-    padding: 0.625rem;
-  }
-  
-  .input-tools {
-    gap: 0.4rem;
-    margin-bottom: 0.4rem;
-  }
-  
-  .input-tool-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 0.8125rem;
-    border-radius: 0.4rem;
-  }
-  
-  .message-input {
-    min-height: 36px;
-    font-size: 0.8125rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 0.4rem;
-    line-height: 1.3;
-  }
-  
-  .send-btn {
-    width: 36px;
-    height: 36px;
-    font-size: 0.875rem;
-    border-radius: 0.4rem;
-  }
-
-  .settings-content {
-    padding: 0.875rem 0.625rem;
-  }
-
-  .settings-section {
-    margin-bottom: 1rem;
-  }
-
-  .settings-section h3 {
-    font-size: 0.875rem;
-    margin-bottom: 0.625rem;
-  }
-
-  .settings-item {
-    padding: 0.625rem;
-    margin-bottom: 0.4rem;
-    border-radius: 0.4rem;
-  }
-
-  .settings-item-label {
-    font-size: 0.8125rem;
-    margin-bottom: 0.4rem;
-  }
-
-  .settings-item-desc {
-    font-size: 0.7rem;
-    margin-bottom: 0.4rem;
-  }
-}
-
-// 滚动条样式
-.threads-list::-webkit-scrollbar,
-.notification-list::-webkit-scrollbar,
-.messages-container::-webkit-scrollbar {
-  width: 6px;
-}
-
-.threads-list::-webkit-scrollbar-track,
-.notification-list::-webkit-scrollbar-track,
-.messages-container::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.1);
-  border-radius: 3px;
-}
-
-.threads-list::-webkit-scrollbar-thumb,
-.notification-list::-webkit-scrollbar-thumb,
-.messages-container::-webkit-scrollbar-thumb {
-  background: rgba(168, 230, 207, 0.3);
-  border-radius: 3px;
-  
-  &:hover {
-    background: rgba(168, 230, 207, 0.5);
-  }
-}
-
-// 右键菜单样式
-.thread-context-menu {
-  position: fixed;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  padding: 4px 0;
-  min-width: 180px;
-  z-index: 9999;
-  
-  .context-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    color: #333;
-    transition: background-color 0.2s ease;
-    
-    &:hover {
-      background-color: #f5f5f5;
-      color: #ef4444;
-    }
-    
-    .el-icon {
-      font-size: 16px;
-    }
-  }
-}
-
-.context-menu {
-  position: fixed;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 10000;
-  min-width: 100px;
-  padding: 4px 0;
-  
-  .context-menu-item {
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    color: #333;
-    
-    &:hover {
-      background: #f0f0f0;
-    }
-  }
-}
-
-.voice-send-drawer {
-  position: absolute;
-  right: 0;
-  bottom: 60px;
-  width: 280px;
-  max-height: 280px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 244, 0.95) 100%);
-  backdrop-filter: blur(10px);
-  border-radius: 1rem;
-  border: 2px solid rgba(16, 185, 129, 0.2);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-  display: flex;
-  flex-direction: column;
-  z-index: 100;
-  overflow: hidden;
-  
-  .voice-send-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 14px;
-    background: rgba(16, 185, 129, 0.1);
-    border-bottom: 2px solid rgba(16, 185, 129, 0.2);
-    flex-shrink: 0;
-    
-    span {
-      font-size: 13px;
-      font-weight: 600;
-      color: #1e293b;
-    }
-    
-    .close-voice-btn {
-      color: #64748b;
-      font-size: 16px;
-      padding: 4px;
-      
-      &:hover {
-        color: #10b981;
-      }
-    }
-  }
-  
-  .voice-send-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    
-    .voice-preview {
-      flex: 1;
-      min-height: 0;
-      
-      .audio-preview {
-        padding: 8px 10px;
-        background: #f7fafc;
-        border-radius: 6px;
-        margin-bottom: 8px;
-        
-        .audio-info {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 8px;
-          
-          .el-icon {
-            font-size: 18px;
-            color: #10b981;
-          }
-          
-          span {
-            color: #64748b;
-            font-size: 13px;
-          }
-        }
-        
-        .preview-audio {
-          width: 100%;
-          height: 36px;
-          border-radius: 18px;
-          outline: none;
-          
-          &::-webkit-media-controls-panel {
-            background: white;
-            border-radius: 18px;
-          }
-        }
-      }
-      
-      .text-preview {
-        padding: 8px 10px;
-        background: #f7fafc;
-        border-radius: 6px;
-        max-height: 100px;
-        overflow-y: auto;
-        
-        .text-label {
-          margin: 0 0 6px 0;
-          color: #64748b;
-          font-size: 12px;
-          font-weight: 500;
-        }
-        
-        .text-content {
-          margin: 0;
-          color: #1e293b;
-          font-size: 13px;
-          line-height: 1.5;
-          white-space: pre-wrap;
-          word-break: break-word;
-        }
-      }
-      
-      .empty-preview {
-        padding: 8px;
-        text-align: center;
-        color: #94a3b8;
-        font-size: 12px;
-      }
-    }
-    
-    .send-options {
-      display: flex;
-      gap: 8px;
-      flex-shrink: 0;
-      
-      .voice-send-btn {
-        background-color: #38b2ac;
-        color: #fff;
-        border: none;
-        border-radius: 20px;
-        padding: 8px 16px;
-        font-size: 13px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        flex: 1;
-        white-space: nowrap;
-        
-        &:hover:not(:disabled) {
-          background-color: #2c7a7b;
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(56, 178, 172, 0.3);
-        }
-        
-        &.success {
-          background-color: #10b981;
-          
-          &:hover:not(:disabled) {
-            background-color: #059669;
-          }
-        }
-        
-        &:disabled {
-          background-color: #e2e8f0;
-          color: #a0aec0;
-          cursor: not-allowed;
-          transform: none;
-          box-shadow: none;
-        }
-      }
-    }
-  }
-}
-
-
-.preview-audio {
-  width: 100%;
-  height: 36px;
-  margin-top: 8px;
-  border-radius: 18px;
-  outline: none;
-}
-
-/* 评论预览样式 */
-.comment-preview {
-  display: block;
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: #f5f5f5;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    background: #e8e8e8;
-  }
-  
-  .comment-text {
-    color: #333;
-    font-size: 14px;
-    line-height: 1.5;
-    display: block;
-  }
-  
-  .comment-more {
-    color: #10b981;
-    font-size: 12px;
-    margin-top: 4px;
-    display: block;
-    font-weight: 500;
-  }
-}
+@import "@/assets/css/directMess.scss";
 </style>

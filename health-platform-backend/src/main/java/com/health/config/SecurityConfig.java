@@ -36,7 +36,7 @@ public class SecurityConfig {
     private JwtAuthenticationFilter jwtAuthFilter;
 
     // 从配置文件读取CORS允许的源地址（如果配置不存在，使用默认值）
-    @Value("${cors.allowed-origins:http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn}")
+    @Value("${cors.allowed-origins:http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn,https://qq-auth.raysonsun.cn}")
     private String allowedOriginsString;
 
     /**
@@ -69,7 +69,7 @@ public class SecurityConfig {
                                 "/api/admin/login",     // 管理员登录
                                 "/api/admin/register",  // 管理员注册
                                 "/api/health",         // 健康检查端点
-                                "/api/HealthScience/**", // 健康科普所有接口
+                                "/api/healthScience/**", // 健康科普所有接口
                                 "/api/admin/audit/**",            //审核评论相关
                                 "/api/admin/audit/pending-human", //审核评论
                                 "/manager/home",        // 管理首页

@@ -4,6 +4,9 @@
  * 支持全局缓存到sessionStorage，避免重复获取
  */
 
+import { AMAP_WEB_SERVICE_KEY, TENCENT_MAP_API_KEY } from '@/config/mapConfig';
+import { cachedIpLocation } from '@/utils/apiCache';
+
 // 内存缓存地理位置信息，避免重复请求
 let cachedLocation = null;
 let locationPromise = null;
@@ -228,18 +231,10 @@ const pinyinToChinese = {
   'heyuan': '河源',
   'meizhou': '梅州',
   'shanwei': '汕尾',
-  'yangjiang': '阳江',
   'qingyuan': '清远',
   'chaozhou': '潮州',
   'jieyang': '揭阳',
   'yunfu': '云浮',
-  
-  'beijing': '北京',
-  'shanghai': '上海',
-  'tianjin': '天津',
-  'chongqing': '重庆',
-  'hangzhou': '杭州',
-  'nanjing': '南京',
   'suzhou': '苏州',
   'wuxi': '无锡',
   'changzhou': '常州',
@@ -401,7 +396,100 @@ async function reverseGeocode(lat, lng) {
 async function getLocationByIP() {
   // 尝试多个IP定位API，按优先级排序
   const apis = [
-    // API 1: ipapi.co (最快)
+    // API 1: 高德地图IP定位（最准确，支持中国城市级定位）
+    async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      try {
+        // 使用缓存包装器
+        const result = await cachedIpLocation(async () => {
+          console.log('[位置获取] 发起高德IP定位请求');
+          const response = await fetch(`/amap-rest/v3/ip?key=${AMAP_WEB_SERVICE_KEY}&output=json`, {
+            signal: controller.signal
+          });
+          if (!response.ok) throw new Error('请求失败');
+          const data = await response.json();
+          if (data.status === '1' && data.province) {
+            return data;
+          }
+          throw new Error('数据解析失败');
+        });
+        
+        clearTimeout(timeoutId);
+        const province = result.province.replace(/省|市|自治区|特别行政区/g, '') || '未知';
+        const city = result.city ? result.city.replace(/市|地区|自治州|盟/g, '') : '未知';
+        const district = result.district ? result.district.replace(/区|县|市/g, '') : '未知';
+        const fullLocation = `${province}${city}${district !== '未知' ? district : ''}`;
+        return {
+          province: province,
+          city: city,
+          district: district,
+          fullLocation: fullLocation || '未知地区'
+        };
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
+    },
+    // API 2: 腾讯位置服务IP定位（备用，也很准确）
+    async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      try {
+        // 腾讯位置服务IP定位API（使用配置的API Key）
+        const response = await fetch(`https://apis.map.qq.com/ws/location/v1/ip?key=${TENCENT_MAP_API_KEY}&output=json`, {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) throw new Error('请求失败');
+        const data = await response.json();
+        if (data.status === 0 && data.result) {
+          const result = data.result;
+          const adInfo = result.ad_info || {};
+          const province = adInfo.province ? adInfo.province.replace(/省|市|自治区|特别行政区/g, '') : '未知';
+          const city = adInfo.city ? adInfo.city.replace(/市|地区|自治州|盟/g, '') : '未知';
+          const district = adInfo.district ? adInfo.district.replace(/区|县|市/g, '') : '未知';
+          const fullLocation = `${province}${city}${district !== '未知' ? district : ''}`;
+          return {
+            province: province,
+            city: city,
+            district: district,
+            fullLocation: fullLocation || '未知地区'
+          };
+        }
+        throw new Error('数据解析失败');
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
+    },
+    // API 3: ip-api.com (备用，中文城市)
+    async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 1500);
+      try {
+        const response = await fetch('http://ip-api.com/json/?lang=zh-CN', {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) throw new Error('请求失败');
+        const data = await response.json();
+        if (data.status === 'success') {
+          const rawLocation = `${data.regionName || ''}${data.city || ''}`;
+          return {
+            province: data.regionName || '未知',
+            city: data.city || '未知',
+            district: '未知',
+            fullLocation: rawLocation || '未知地区'
+          };
+        }
+        throw new Error('数据解析失败');
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
+    },
+    // API 4: ipapi.co (最后备用)
     async () => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 1500);
@@ -420,32 +508,6 @@ async function getLocationByIP() {
             city: convertPinyinToChinese(data.city || ''),
             district: '未知',
             fullLocation: chineseLocation || '未知地区'
-          };
-        }
-        throw new Error('数据解析失败');
-      } catch (e) {
-        clearTimeout(timeoutId);
-        throw e;
-      }
-    },
-    // API 2: ip-api.com (备用)
-    async () => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1500);
-      try {
-        const response = await fetch('http://ip-api.com/json/?lang=zh-CN', {
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        if (!response.ok) throw new Error('请求失败');
-        const data = await response.json();
-        if (data.status === 'success') {
-          const rawLocation = `${data.regionName || ''}${data.city || ''}`;
-          return {
-            province: data.regionName || '未知',
-            city: data.city || '未知',
-            district: '未知',
-            fullLocation: rawLocation || '未知地区'
           };
         }
         throw new Error('数据解析失败');

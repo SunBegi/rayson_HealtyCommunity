@@ -131,15 +131,18 @@
             </div>
           </div>
 
-          <!-- 健康运动 -->
+          <!-- 健康地图 -->
           <div class="home-feature-card" v-show="showFeatures" data-index="5">
             <div class="home-card-inner">
               <div class="home-feature-icon">
-                <img src="@/assets/picture/icon/运动模式.png" style="width: 70px" />
+                <svg style="width: 70px" t="1768550000000" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1234" width="256" height="256">
+                  <path d="M512 85.333333c-164.949333 0-298.666667 133.717333-298.666667 298.666667 0 224 298.666667 554.666667 298.666667 554.666667s298.666667-330.666667 298.666667-554.666667c0-164.949333-133.717333-298.666667-298.666667-298.666667z m0 448a149.333333 149.333333 0 1 1 0-298.666666 149.333333 149.333333 0 0 1 0 298.666666z" fill="#00a876" p-id="1235"></path>
+                  <path d="M512 277.333333m-85.333333 0a85.333333 85.333333 0 1 0 170.666666 0 85.333333 85.333333 0 1 0-170.666666 0Z" fill="#FFFFFF" p-id="1236"></path>
+                </svg>
               </div>
-              <h3 class="home-feature-title">健康运动</h3>
-              <p class="home-feature-description">专业运动指导，科学规划健身路径</p>
-              <button class="home-btn-feature" @click="goToHealthExercise">
+              <h3 class="home-feature-title">健康地图</h3>
+              <p class="home-feature-description">智能定位周边医疗资源，规划健康出行路线</p>
+              <button class="home-btn-feature" @click="goToMap">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -281,8 +284,13 @@ const goToHealthKnowledge = () => router.push('/healthKnowledge');
 const goToCommunity = () => router.push('/community');
 const goToHealthChat = () => router.push('/healthChat');
 const goToMealPlanner = () => router.push('/mealPlanner');
-const goToHealthExercise = () => {
-  ElMessage.info('健康运动功能即将上线，敬请期待！');
+const goToMap = () => {
+  const isAuthenticated = !!sessionStorage.getItem('token');
+  if (!isAuthenticated) {
+    ElMessage.warning('请先登录后再使用此功能');
+  } else {
+    router.push('/map');
+  }
 };
 const goToHealthTest = () => {
   ElMessage.info('健康测试功能即将上线，敬请期待！');

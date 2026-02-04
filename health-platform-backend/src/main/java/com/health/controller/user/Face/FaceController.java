@@ -33,7 +33,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/face")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @Slf4j
 public class FaceController {
 

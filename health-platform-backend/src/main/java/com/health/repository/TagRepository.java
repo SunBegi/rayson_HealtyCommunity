@@ -17,9 +17,9 @@ public interface TagRepository extends JpaRepository<Tags, Long> {
     List<Tags> findAllOrderByName();
 
     // 获取标签及其文章数量 - 使用标准LEFT JOIN语法
-    @Query("SELECT t.id, t.name, COUNT(at.id) as articleCount " +
+    @Query("SELECT t.id, t.name, COUNT(at) as articleCount " +
             "FROM Tags t " +
-            "LEFT JOIN ArticleTag at ON at.tags.id = t.id " +
+            "LEFT JOIN ArticleTag at ON at.tags = t " +
             "GROUP BY t.id, t.name " +
             "ORDER BY t.name")
     List<Object[]> findTagsWithArticleCount();

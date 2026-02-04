@@ -1,12 +1,8 @@
 package com.health.config;
 
-import com.health.repository.UserRepository;
-import com.health.service.ArticleService;
-import com.health.service.NotificationService;
 import com.health.utils.JwtUtil;
 import com.health.websocket.NotificationWebSocketHandler;
 import com.health.websocket.WebSocketInterceptor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -29,8 +25,14 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(notificationWebSocketHandler, "/ws/notification")
-                .setAllowedOrigins("http://localhost:5173") // 明确指定前端域名
-              /*  .setAllowedOriginPatterns("*")  // 允许所有来源（生产环境需改为具体域名）*/
+                .setAllowedOrigins(
+                        "http://localhost:5173",  // 本地开发环境
+                        "http://raysonsun.cn",     // 生产环境HTTP
+                        "https://raysonsun.cn",    // 生产环境HTTPS
+                        "http://www.raysonsun.cn", // 生产环境www HTTP
+                        "https://www.raysonsun.cn", // 生产环境www HTTPS
+                        "https://qq-auth.raysonsun.cn" // QQ登录回调域名
+                )
                 .addInterceptors(webSocketInterceptor());
                 /*.withSockJS()*/
 

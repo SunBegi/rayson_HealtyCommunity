@@ -117,6 +117,18 @@ const UserRoutes = [
     meta: { title: '3D实验室', layout: 'user' },
     component: () => import('@/views/ThreeDLab.vue')
   },
+  {
+    path: '/weather',
+    name: 'Weather',
+    meta: { title: '天气预报', layout: 'user' },
+    component: () => import('@/views/Weather.vue')
+  },
+  {
+    path: '/map',
+    name: 'Map',
+    meta: { title: '地图服务', layout: 'user' },
+    component: () => import('@/views/Map.vue')
+  },
 
   {
     path: '/unauthorized',
@@ -213,9 +225,9 @@ const AdminRoutes = [
         component: () => import('@/adminComponents/ai/HotQuestions.vue')
       },
       {
-        path: 'ai-service-management',
-        name: 'AiServiceManagement',
-        meta: { title: 'AI服务管理', requiresAuth: true },
+        path: 'third-party-service',
+        name: 'ThirdPartyService',
+        meta: { title: '第三方服务管理', requiresAuth: true },
         component: () => import('@/adminComponents/ai/AiServiceManagement.vue')
       },
       {

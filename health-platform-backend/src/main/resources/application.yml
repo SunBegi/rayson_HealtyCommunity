@@ -152,12 +152,19 @@ logging:
     - group: 'default'
       packages-to-scan: com.health.controller  # 替换为实际包路径
       paths-to-match: /**   # http://localhost:8080/doc.html#/home
-  # Clarifai API Key
+  # Clarifai API Key (已禁用)
 clarifai:
-  api-key: "a6f276ffacf64d12b5745bc5a13c5c54"
+  api-key: "67f8d9bb09b840ec8fa6d408bc52cf31"
+  # Gemini API Key
+gemini:
+  api-key: "AIzaSyDfOELFSQjzbO2ZRN4bdTWwrAYcSEtAaJg"
+  proxy:
+    enabled: true  # 是否启用代理
+    host: 127.0.0.1  # 代理地址
+    port: 7897  # 代理端口
   # USDA API Key
 usda:
-  api-key: "qAy1wWXTnIVaX8ABuzLNEnfKcTT2ZnUYnohe3SHs"
+  api-key: "fLV0D38xjpVlyrETjPVFcACjidHdKw8NHMVGBXoD"
 
 # 百度AI审核配
 edamam:
@@ -208,13 +215,13 @@ langchain4j:
 
 # CORS跨域配置（使用逗号分隔的字符串格式，兼容 @Value 注解）
 cors:
-  allowed-origins: "http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn"
+  allowed-origins: "http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn,https://qq-auth.raysonsun.cn"
 
 # QQ登录配置
 qq:
   auth:
-    app-id: "你的QQ互联App ID"  # 替换为你的QQ互联App ID
-    app-key: "你的QQ互联App Key"  # 替换为你的QQ互联App Key
+    app-id: "102823581"  # QQ互联App ID
+    app-key: "jR5e5Umx5IOLF2iL"  # 替换为你的QQ互联App Key（从QQ互联管理平台获取）
     redirect-uri: "https://qq-auth.raysonsun.cn/api/auth/callback/qq"  # QQ回调地址
     authorize-url: "https://graph.qq.com/oauth2.0/authorize"
     access-token-url: "https://graph.qq.com/oauth2.0/token"
