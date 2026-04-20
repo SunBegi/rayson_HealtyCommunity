@@ -3,7 +3,7 @@
     <!-- 页面标题区 -->
     <div class="page-header">
       <div class="header-content">
-        <h1 class="page-title">关于我们 <span class="page-title-en">About Us</span></h1>
+        <h1 class="page-title mobile-title-lg">关于我们 <span class="page-title-en">About Us</span></h1>
         <p class="page-subtitle">智慧健康社区 - 您的健康管理伙伴<br><span class="page-subtitle-en">Smart Health Community - Your Health Management Partner</span></p>
       </div>
     </div>
@@ -636,8 +636,24 @@ const bgImageUrl = ref(feedbackBackground);
   }
 
   .features-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .features-grid .feature-card:nth-child(1) {
+    grid-column: span 2;
+    border-radius: 16px;
+  }
+  .features-grid .feature-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .feature-card h3 {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .feature-card p {
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 
   .feature-card {

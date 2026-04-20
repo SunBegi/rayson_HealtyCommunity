@@ -83,6 +83,15 @@ public interface CommentRepository extends JpaRepository<ArticleComment, Long> {
                                                    Pageable pageable);
 
     /**
+     * 管理端“所有评论”列表：查询全部审核状态，包含逻辑删除记录（便于审计追踪）
+     */
+    @Query("SELECT c FROM ArticleComment c " +
+            "LEFT JOIN FETCH c.user " +
+            "LEFT JOIN FETCH c.article " +
+            "ORDER BY c.createdAt DESC")
+    Page<ArticleComment> findAllCommentsForAudit(Pageable pageable);
+
+    /**
      * 查询已拒绝评论（包含逻辑删除的记录）
      */
     @Query("SELECT c FROM ArticleComment c " +

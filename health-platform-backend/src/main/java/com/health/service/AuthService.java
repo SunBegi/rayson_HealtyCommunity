@@ -7,9 +7,6 @@ import com.health.repository.UserRepository;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,9 +26,6 @@ public class AuthService {
     
     @Autowired
     private PasswordEncoder passwordEncoder;
-    
-    @Autowired
-    private AuthenticationManager authenticationManager;
     
     @Autowired
     private ArticleService articleService;
@@ -79,20 +73,16 @@ public class AuthService {
 
     // 用户登录认证
     public User authenticate(String phone, String password) {
-        try {
-            // 使用 AuthenticationManager 进行认证
-            authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(phone, password)
-            );
-            // 如果认证成功，返回用户信息
-            User user = userRepository.findByPhone(phone)
-                    .orElseThrow(() -> new BusinessException("用户不存在"));
-            // 检查用户是否被封禁
-            checkUserBanStatus(user);
-            return user;
-        } catch (AuthenticationException e) {
+        // 改为显式校验，避免 AuthenticationManager 代理链导致递归栈溢出
+        User user = userRepository.findByPhone(phone)
+                .orElseThrow(() -> new BusinessException("用户不存在"));
+
+        if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new BusinessException("密码错误");
         }
+        // 检查用户是否被封禁
+        checkUserBanStatus(user);
+        return user;
     }
 
     /**

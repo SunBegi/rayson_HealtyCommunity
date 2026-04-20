@@ -81,7 +81,7 @@
         </div>
         <div class="table-info">
           <span>共 {{ pagination.total }} 条热门问题</span>
-          <span>第 {{ pagination.current }}/{{ Math.ceil(pagination.total / pagination.pageSize) }} 页</span>
+          <span>第 {{ pagination.current }}/{{ totalPagesDisplay }} 页</span>
         </div>
       </div>
 
@@ -185,7 +185,7 @@
       <transition name="slide-up">
         <div class="pagination-container" v-if="!isRefreshing && hotQuestions.length > 0">
         <div class="pagination-info">
-            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ Math.ceil(pagination.total / pagination.pageSize) }} 页
+            共 {{ pagination.total }} 条记录，第 {{ pagination.current }} / {{ totalPagesDisplay }} 页
             <span class="page-size-wrapper">
               每页
               <select
@@ -229,7 +229,7 @@
 
           <button 
             class="page-btn" 
-            :disabled="pagination.current >= Math.ceil(pagination.total / pagination.pageSize)" 
+            :disabled="pagination.current >= totalPagesDisplay" 
             @click="changePage(pagination.current + 1)"
           >
             下一页
@@ -380,9 +380,15 @@ export default {
   },
   
   computed: {
+    // 总页数（至少为 1，避免出现 第x/0页）
+    totalPagesDisplay() {
+      const n = Math.ceil(this.pagination.total / this.pagination.pageSize) || 1
+      return Math.max(1, n)
+    },
+
     // 全选状态
     isAllSelected() {
-      return this.hotQuestions.length > 0 && 
+      return this.hotQuestions.length > 0 &&
              this.hotQuestions.every(q => this.selectedQuestionIds.includes(q.id))
     },
 
@@ -414,27 +420,36 @@ export default {
           const pageData = response.data // PageResult 对象
           if (pageData && pageData.list) {
             this.hotQuestions = pageData.list.map((item, index) => ({
-              id: item.rank || ((this.pagination.current - 1) * this.pagination.pageSize + index + 1), // 使用rank或计算id
-              content: item.question,         // question字段映射到content
-              heat: item.count,              // count字段映射到heat
-              lastAskedAt: item.lastAsked ? new Date(item.lastAsked).toISOString() : null,   // lastAsked字段映射到lastAskedAt
-              rank: item.rank,               // 排名
-              category: 'UNKNOWN',           // 默认分类，因为接口没有返回
-              keywords: ''                   // 默认关键词，因为接口没有返回
+              id: item.id,                   // 必须使用后端返回的数据库主键，删除接口依赖此 id
+              content: item.question,        // question 字段映射到 content
+              heat: item.count,              // count 字段映射到 heat
+              lastAskedAt: item.lastAsked ? new Date(item.lastAsked).toISOString() : null,
+              rank: item.rank ?? ((this.pagination.current - 1) * this.pagination.pageSize + index + 1),
+              category: 'UNKNOWN',
+              keywords: ''
             }))
 
             this.pagination.total = pageData.total || 0
             this.pagination.current = pageData.pageNum || 1
           } else {
             this.hotQuestions = []
-            this.pagination.total = 0
+            this.pagination.total = pageData?.total ?? 0
+            this.pagination.current = pageData?.pageNum ?? 1
+          }
+
+          // 删除最后一页全部内容后：当前页无数据但总数>0 说明当前页已超出总页数，自动跳到最后一页再拉一次
+          const totalPages = Math.max(1, Math.ceil(this.pagination.total / this.pagination.pageSize) || 1)
+          if (this.hotQuestions.length === 0 && this.pagination.total > 0 && this.pagination.current > totalPages) {
+            this.pagination.current = totalPages
+            await this.loadHotQuestions()
+            return
           }
         } else {
           this.hotQuestions = []
           this.pagination.total = 0
         }
         // 过滤掉已删除的问题ID（保留仍在列表中的选中项）
-        this.selectedQuestionIds = this.selectedQuestionIds.filter(id => 
+        this.selectedQuestionIds = this.selectedQuestionIds.filter(id =>
           this.hotQuestions.some(q => q.id === id)
         )
       } catch (error) {

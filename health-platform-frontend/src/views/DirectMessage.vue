@@ -1796,11 +1796,17 @@ const isMessageRecalled = (message) => {
 // 规范化消息对象，确保撤回状态正确
 const normalizeMessage = (message) => {
   if (!message) return message
+  const normalized = { ...message }
   // 如果内容是被撤回的提示，自动设置 isRecalled
   if (message.content === '[撤回了一条消息]') {
-    return { ...message, isRecalled: true }
+    normalized.isRecalled = true
   }
-  return message
+  // 统一 contentType 为大写字符串，便于与模板 'AUDIO'/'FILE'/'VIDEO' 等比较（WebSocket/历史接口可能返回不同格式）
+  if (normalized.contentType != null) {
+    const t = normalized.contentType
+    normalized.contentType = typeof t === 'string' ? t.toUpperCase() : (t?.name || String(t)).toUpperCase()
+  }
+  return normalized
 }
 
 const loadMessages = async () => {
@@ -1834,9 +1840,10 @@ const loadMessages = async () => {
     const response = await request.get(`/api/dm/history/${currentThread.peerId}`)
     console.log('[loadMessages] 收到消息历史:', response.data)
     
-    if (response.data) {
+    const messageData = response.data.data || response.data
+    if (messageData) {
       // 规范化每条消息，确保撤回状态正确
-      messages.value = [...response.data].map(normalizeMessage).reverse()
+      messages.value = [...messageData].map(normalizeMessage).reverse()
       console.log('[loadMessages] 已加载消息数量:', messages.value.length)
     }
     
@@ -3276,7 +3283,7 @@ const sendVoiceAndText = async () => {
 
     // 通过WebSocket发送
     try {
-      wsManager.send('dm', messageData);
+      wsManager.sendDirectMessage(messageData);
     } catch (error) {
       console.error('WebSocket发送失败:', error);
       ElMessage.error('发送失败，请重试');
@@ -3771,14 +3778,14 @@ const handleDirectMessage = async (data) => {
   console.log('[handleDirectMessage] 完整数据:', data)
   
   // WebSocket返回的数据结构: { type: 'dm', data: {...} }
-  // 但是经过websocket.js处理，回调函数收到的是 data.data
+  // websocket.js会将整个data对象传递给回调函数
   let message = null
   
-  if (data.data) {
-    // 如果data.data存在，说明是从websocket.js转发过来的
-    message = data.data
-  } else if (data.type === 'dm' && data.data) {
+  if (data.type === 'dm' && data.data) {
     // 如果data.type === 'dm'，那么消息在data.data中
+    message = data.data
+  } else if (data.data) {
+    // 如果data.data存在，说明是从其他地方转发过来的
     message = data.data
   } else {
     // 否则，data本身就是消息
@@ -4034,8 +4041,10 @@ const handleDirectMessage = async (data) => {
         avatar: peerAvatar,
         lastMessage: (message.contentType === 'AUDIO') ? '[语音]'
                      : (message.contentType === 'IMAGE') ? '[图片]'
+                     : (message.contentType === 'FILE') ? '[文件]'
+                     : (message.contentType === 'VIDEO') ? '[视频]'
                      : (message.contentType === 'TEXT') ? (message.content || '发送了一条消息')
-                     : '发送了一条消息',
+                     : (message.content || '发送了一条消息'),
         unreadCount: message.receiverId === currentUserId.value ? 1 : 0
       }
       messageThreads.value.unshift(thread)
@@ -4043,8 +4052,10 @@ const handleDirectMessage = async (data) => {
       // 已存在则更新预览与未读
       thread.lastMessage = (message.contentType === 'AUDIO') ? '[语音]'
                        : (message.contentType === 'IMAGE') ? '[图片]'
+                       : (message.contentType === 'FILE') ? '[文件]'
+                       : (message.contentType === 'VIDEO') ? '[视频]'
                        : (message.contentType === 'TEXT') ? (message.content || '发送了一条消息')
-                       : '发送了一条消息'
+                       : (message.content || '发送了一条消息')
       if (message.receiverId === currentUserId.value) {
         // 如果当前就在该会话，不增加未读，保持实时已读
         const active = selectedThreadId.value && currentThread?.peerId === thread.peerId

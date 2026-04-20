@@ -61,7 +61,7 @@
       <div class="chat-main">
         <!-- 消息列表 -->
         <div class="chat-messages" ref="messagesContainerRef">
-          <!-- 欢迎消息（仅在无消息时显示） -->
+          <!-- PC 端欢迎提示（仅桌面显示，移动端隐藏） -->
           <div class="welcome-message" v-if="messages.length === 0">
             <div class="message-content">
               <div class="message-bubble">
@@ -78,13 +78,9 @@
                   <li class="feature-item">推荐合适的运动方案</li>
                   <li class="feature-item">解答你关于健康、饮食和运动的各种问题</li>
                 </ul>
-<!--                <p class="intro-text">
-                  随时可以向我提问，我会尽力为你提供帮助！
-                </p>-->
               </div>
             </div>
           </div>
-
           <!-- 聊天消息 -->
           <div
               v-for="(msg, idx) in messages"
@@ -224,6 +220,18 @@
           </div>
         </div>
 
+        <!-- 移动端：底部上拉条（点击展开热门话题面板） -->
+        <button
+            class="mobile-hot-bottom-trigger"
+            @click="showHotQuestionsMobile = !showHotQuestionsMobile"
+            type="button"
+        >
+          <span class="trigger-handle"></span>
+          <i class="fa fa-fire"></i>
+          <span>热门话题</span>
+          <el-icon class="trigger-arrow" :class="{ rotated: showHotQuestionsMobile }"><ArrowUp /></el-icon>
+        </button>
+
         <!-- 输入区域 -->
         <div class="chat-input">
           <!-- 录音状态提示 -->
@@ -243,9 +251,10 @@
             </el-button>
           </div>
           
-          <!-- 工具按钮栏与输入框一行 -->
+          <!-- 工具按钮栏与输入框（移动端：工具在上、输入在下） -->
           <div class="input-tools-wrapper">
-
+            <!-- 工具行：模式切换、新建对话等（移动端独立一行） -->
+            <div class="input-tools-row">
             <!-- 模式切换：文本/图像/视频 -->
             <el-tooltip content="文本对话（默认）" placement="top">
               <button
@@ -308,7 +317,10 @@
                 <el-icon><Plus /></el-icon>
               </button>
             </el-tooltip>
+            </div>
 
+            <!-- 输入行：输入框 + 语音 + 发送 -->
+            <div class="input-row">
             <div class="input-wrapper">
               <button class="emoji-btn">
                 <i class="fa fa-smile-o"></i>
@@ -343,6 +355,7 @@
                 <span v-else><i class="fa fa-spinner fa-spin"></i> 思考中...</span>
               </button>
             </div>
+            </div>
           </div>
           
           <!-- 视频模式：已上传图片预览 -->
@@ -360,6 +373,35 @@
       </div>
     </div>
   </div>
+
+  <!-- 移动端：热门话题底部上拉面板 -->
+  <Teleport to="body">
+    <Transition name="hot-sheet">
+      <div
+          v-if="showHotQuestionsMobile"
+          class="mobile-hot-sheet-overlay"
+          @click.self="showHotQuestionsMobile = false"
+      >
+        <div class="mobile-hot-sheet">
+          <div class="sheet-handle" @click="showHotQuestionsMobile = false"></div>
+          <h3 class="sheet-title">热门健康问题</h3>
+          <div class="sheet-questions">
+            <div
+                v-for="(question, index) in displayedHotQuestions"
+                :key="index"
+                class="sheet-question-item"
+                :class="{ 'top-1': index === 0, 'top-2': index === 1, 'top-3': index === 2 }"
+                @click="fillQuestion(question); showHotQuestionsMobile = false"
+            >
+              <i class="fa fa-fire"></i>
+              <span class="sheet-question-text">{{ question }}</span>
+              <span v-if="index < 3" class="sheet-top-badge">TOP{{ index + 1 }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 
   <!-- 图片放大预览 -->
   <Teleport to="body">
@@ -386,7 +428,7 @@ import think from '@/assets/picture/gif/思考中.gif'
 import thinkSuccess from '@/assets/picture/gif/思考完成.gif'
 import sleep from '@/assets/picture/gif/睡眠.gif'
 import error from '@/assets/picture/gif/error.gif'
-import { Picture, Close, ChatLineRound, VideoCamera, Plus } from "@element-plus/icons-vue";
+import { Picture, Close, ChatLineRound, VideoCamera, Plus, ArrowDown, ArrowUp } from "@element-plus/icons-vue";
 import { getFileUrl } from '@/utils/filePath.js';
 
 // 状态管理
@@ -399,6 +441,8 @@ const isLoggedIn = computed(() => {
   return !!(token && userInfo.value && userInfo.value.id);
 });
 const hotQuestions = ref([]);
+// 移动端：热门话题默认折叠，点击触发展示
+const showHotQuestionsMobile = ref(false);
 // 计算属性：默认显示4个，最多显示8个
 const displayedHotQuestions = computed(() => {
   const maxDisplay = 8; // 最多显示8个

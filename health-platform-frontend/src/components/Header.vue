@@ -4,6 +4,7 @@
       :class="{
       'scrolled-header': scrolled,
       'hidden-header': isHeaderHidden,
+      'mobile-hide': shouldHideHeaderOnMobile,
     }"
   >
     <div class="header-content">
@@ -18,7 +19,7 @@
         </h1>
       </div>
 
-      <!-- 导航菜单区域 - 用包装元素包裹 -->
+      <!-- 导航菜单区域（移动端通过 CSS 隐藏） -->
       <div class="nav-wrapper">
         <nav class="main-nav" v-if="!isMobile">
           <router-link
@@ -140,127 +141,97 @@
         <nav class="mobile-nav" v-else>
           <el-drawer
             v-model="mobileMenuVisible"
-            title="菜单"
             direction="rtl"
             size="280px"
             :with-header="true"
             :modal="true"
-            :modal-append-to-body="false"
             :append-to-body="true"
             class="mobile-menu-drawer"
           >
+            <template #header>
+              <div class="mobile-drawer-header">
+                <div class="drawer-header-brand">
+                  <img :src="logoImg" alt="" class="drawer-logo" />
+                  <div class="drawer-header-text">
+                    <span class="drawer-title">智慧健康社区</span>
+                    <span class="drawer-subtitle">菜单</span>
+                  </div>
+                </div>
+              </div>
+            </template>
             <div class="mobile-menu-content">
-              <router-link
-                to="/"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/') }"
-                @click="mobileMenuVisible = false"
-              >
+              <div v-if="isLoggedIn" class="mobile-menu-section">
+                <div class="mobile-menu-section-title">我的</div>
+                <div class="mobile-menu-item mobile-menu-sub-item" @click="mobileMenuVisible = false; handleUserCommand('profile')">
+                  <el-icon><User /></el-icon>
+                  <span>个人中心</span>
+                </div>
+                <div class="mobile-menu-item mobile-menu-sub-item" @click="mobileMenuVisible = false; viewCommunityProfile()">
+                  <el-icon><UserFilled /></el-icon>
+                  <span>社区主页</span>
+                </div>
+                <div class="mobile-menu-item mobile-menu-sub-item" @click="mobileMenuVisible = false; handleUserCommand('health')">
+                  <el-icon><DataAnalysis /></el-icon>
+                  <span>我的健康</span>
+                </div>
+                <router-link to="/directMessage" class="mobile-menu-item mobile-menu-sub-item" :class="{ 'mobile-menu-active': isActive('/directMessage') }" @click="mobileMenuVisible = false">
+                  <el-icon><Message /></el-icon>
+                  <span>消息中心</span>
+                </router-link>
+                <div class="mobile-menu-item mobile-menu-sub-item mobile-menu-logout" @click="mobileMenuVisible = false; handleUserCommand('logout')">
+                  <el-icon><SwitchButton /></el-icon>
+                  <span>退出登录</span>
+                </div>
+              </div>
+              <router-link to="/" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/') }" @click="mobileMenuVisible = false">
                 <el-icon><HomeFilled /></el-icon>
                 <span>首页</span>
               </router-link>
-              
-              <router-link
-                to="/healthKnowledge"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/healthKnowledge') }"
-                @click="mobileMenuVisible = false"
-              >
+              <router-link to="/healthKnowledge" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/healthKnowledge') }" @click="mobileMenuVisible = false">
                 <el-icon><Reading /></el-icon>
                 <span>健康科普</span>
               </router-link>
-              
-              <router-link
-                to="/community"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/community') }"
-                @click="mobileMenuVisible = false"
-              >
+              <router-link to="/community" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/community') }" @click="mobileMenuVisible = false">
                 <el-icon><ChatLineRound /></el-icon>
                 <span>社区动态</span>
               </router-link>
-              
-              <router-link
-                to="/mealPlanner"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/mealPlanner') }"
-                @click="mobileMenuVisible = false"
-              >
+              <router-link to="/mealPlanner" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/mealPlanner') }" @click="mobileMenuVisible = false">
                 <el-icon><Food /></el-icon>
                 <span>膳食计划</span>
               </router-link>
-              
-              <router-link
-                to="/foodAnalyzer"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/foodAnalyzer') }"
-                @click="mobileMenuVisible = false"
-              >
+              <router-link to="/foodAnalyzer" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/foodAnalyzer') }" @click="mobileMenuVisible = false">
                 <el-icon><DataAnalysis /></el-icon>
                 <span>营养分析</span>
               </router-link>
-              
-              <router-link
-                to="/healthChat"
-                class="mobile-menu-item"
-                :class="{ 'mobile-menu-active': isActive('/healthChat') }"
-                @click="mobileMenuVisible = false"
-              >
+              <router-link to="/healthChat" class="mobile-menu-item" :class="{ 'mobile-menu-active': isActive('/healthChat') }" @click="mobileMenuVisible = false">
                 <el-icon><ChatDotRound /></el-icon>
                 <span>在线问答</span>
               </router-link>
-              
               <div class="mobile-menu-section">
                 <div class="mobile-menu-section-title">智享生活</div>
-                <router-link
-                  to="/map"
-                  class="mobile-menu-item mobile-menu-sub-item"
-                  :class="{ 'mobile-menu-active': isActive('/map') }"
-                  @click="mobileMenuVisible = false"
-                >
+                <router-link to="/map" class="mobile-menu-item mobile-menu-sub-item" :class="{ 'mobile-menu-active': isActive('/map') }" @click="mobileMenuVisible = false">
                   <el-icon><MapLocation /></el-icon>
                   <span>键寻地图</span>
                 </router-link>
-                
-                <router-link
-                  to="/weather"
-                  class="mobile-menu-item mobile-menu-sub-item"
-                  :class="{ 'mobile-menu-active': isActive('/weather') }"
-                  @click="mobileMenuVisible = false"
-                >
+                <router-link to="/weather" class="mobile-menu-item mobile-menu-sub-item" :class="{ 'mobile-menu-active': isActive('/weather') }" @click="mobileMenuVisible = false">
                   <el-icon><Sunny /></el-icon>
                   <span>天气预报</span>
                 </router-link>
               </div>
-              
               <div class="mobile-menu-section">
                 <div class="mobile-menu-section-title">更多服务</div>
-                <router-link
-                  to="/feedback"
-                  class="mobile-menu-item mobile-menu-sub-item"
-                  :class="{ 'mobile-menu-active': isActive('/feedback') }"
-                  @click="mobileMenuVisible = false"
-                >
+                <router-link to="/feedback" class="mobile-menu-item mobile-menu-sub-item" :class="{ 'mobile-menu-active': isActive('/feedback') }" @click="mobileMenuVisible = false">
                   <el-icon><EditPen /></el-icon>
                   <span>用户反馈</span>
                 </router-link>
-                
-                <router-link
-                  to="/about"
-                  class="mobile-menu-item mobile-menu-sub-item"
-                  :class="{ 'mobile-menu-active': isActive('/about') }"
-                  @click="mobileMenuVisible = false"
-                >
+                <router-link to="/about" class="mobile-menu-item mobile-menu-sub-item" :class="{ 'mobile-menu-active': isActive('/about') }" @click="mobileMenuVisible = false">
                   <el-icon><InfoFilled /></el-icon>
                   <span>关于我们</span>
                 </router-link>
               </div>
             </div>
           </el-drawer>
-          
-          <div class="mobile-menu-btn" @click="mobileMenuVisible = true">
-            <el-icon><Menu /></el-icon>
-          </div>
+          <div class="mobile-menu-btn" style="visibility:hidden;pointer-events:none"><el-icon><Menu /></el-icon></div>
         </nav>
       </div>
 
@@ -275,7 +246,9 @@
           >
             登录
           </el-button>
+          <!-- 移动端仅显示登录，隐藏注册 -->
           <el-button
+              v-if="!isMobile"
               type="primary"
               class="register-btn"
               @click="showRegisterDialog"
@@ -348,6 +321,7 @@ import { getFileUrl } from '@/utils/filePath.js';
 import { openLoginDialog } from '@/utils/authDialog';
 import wsManager from '@/utils/websocket.js';
 import request from '@/utils/axios.js';
+import { emitter } from '@/utils/eventBus';
 
 // pinia
 const userStore = useUserStore();
@@ -361,6 +335,8 @@ const scrolled = ref(false);
 const isLoggedIn = computed(() => !!userStore.token);
 const notificationCount = ref(0);
 const isMobile = ref(false);
+// 移动端完全隐藏顶部导航栏（无论是否登录，菜单并入底部导航）
+const shouldHideHeaderOnMobile = computed(() => isMobile.value);
 const isHeaderHidden = ref(false); // 社区页面导航隐藏状态
 const mobileMenuVisible = ref(false); // 移动端菜单显示状态
 const systemName = ref('智慧健康社区');
@@ -420,6 +396,8 @@ const showRegisterDialog = () => {
 const handleMobileMenuClick = (command) => {
   router.push(command);
 };
+
+const handleOpenMobileDrawer = () => { mobileMenuVisible.value = true; };
 
 // 处理用户下拉菜单命令
 const handleUserCommand = async (command) => {
@@ -978,6 +956,7 @@ const loadSystemConfig = async () => {
 
 // 生命周期钩子
 onMounted(() => {
+  emitter.on('open-mobile-drawer', handleOpenMobileDrawer);
   window.addEventListener('scroll', handleScroll);
   window.addEventListener('resize', handleResize);
   handleResize(); // 初始化调用
@@ -1015,6 +994,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  emitter.off('open-mobile-drawer', handleOpenMobileDrawer);
   window.removeEventListener('scroll', handleScroll);
   window.removeEventListener('resize', handleResize);
   
@@ -1069,6 +1049,9 @@ $scrolled-bg: #f0fdf4;
   @media (max-width: 768px) {
     padding: 8px 0 0 0; // 移除底部padding，确保贴合页面内容
     margin-bottom: 0; // 移除底部margin
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     
     // 只在左右边缘添加一点点虚化效果
     &::before {
@@ -1177,6 +1160,25 @@ $scrolled-bg: #f0fdf4;
     opacity: 0;
     pointer-events: none;
     transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+
+  // 移动端完全隐藏顶部导航，菜单并入底部导航
+  &.mobile-hide {
+    @media (max-width: 768px) {
+      height: 0 !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      pointer-events: none;
+      &::before,
+      &::after {
+        display: none !important;
+      }
+    }
   }
 }
 
@@ -1742,7 +1744,8 @@ $scrolled-bg: #f0fdf4;
 
 @media (max-width: 768px) {
   .nav-wrapper {
-    justify-content: flex-end; // 小屏幕下导航靠右侧
+    display: none !important; /* 移动端隐藏顶部导航，仅显示 logo + 登录/用户 */
+    justify-content: flex-end;
     gap: 0;
   }
 
@@ -1768,22 +1771,55 @@ $scrolled-bg: #f0fdf4;
   
   :deep(.el-drawer__header) {
     margin-bottom: 0;
-    padding: 20px;
-    border-bottom: 1px solid rgba(16, 185, 129, 0.1);
+    padding: 0;
+    border: none;
     position: sticky;
     top: 0;
-    background: #ffffff;
     z-index: 1;
-    flex-shrink: 0; // 防止header被压缩
+    flex-shrink: 0;
   }
   
-  :deep(.el-drawer__title) {
-    font-size: 20px;
-    font-weight: 600;
-    color: $primary-color;
-    white-space: nowrap; // 防止标题换行
-    overflow: hidden;
-    text-overflow: ellipsis;
+  :deep(.el-drawer__header .mobile-drawer-header) {
+    width: 100%;
+  }
+  
+  .mobile-drawer-header {
+    padding: 20px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a2f 50%, #0d2818 100%);
+    color: #fff;
+    border-radius: 0 0 16px 0;
+  }
+  
+  .drawer-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  
+  .drawer-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 2px solid rgba(16, 185, 129, 0.4);
+    object-fit: cover;
+  }
+  
+  .drawer-header-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  
+  .drawer-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.5px;
+  }
+  
+  .drawer-subtitle {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
   }
   
   // 确保drawer遮罩层也有足够高的z-index
@@ -1862,75 +1898,116 @@ $scrolled-bg: #f0fdf4;
 }
 
 .mobile-menu-content {
-  padding: 16px 0;
+  padding: 12px 0 24px;
+  background: linear-gradient(180deg, #f8fffe 0%, #ffffff 100%);
 }
 
 .mobile-menu-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  color: #64748b;
+  gap: 14px;
+  padding: 14px 20px;
+  margin: 0 12px 4px;
+  color: #475569;
   text-decoration: none;
-  transition: all 0.3s ease;
-  border-left: 3px solid transparent;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+  border: none;
   
   .el-icon {
-    font-size: 20px;
-    color: #94a3b8;
+    font-size: 22px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.08);
+    color: #10b981;
+    transition: all 0.25s ease;
   }
   
   span {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 500;
   }
   
   &:hover {
-    background-color: rgba(16, 185, 129, 0.05);
-    color: $primary-color;
-    border-left-color: $primary-color;
+    background: rgba(16, 185, 129, 0.08);
+    color: #0f766e;
+    transform: translateX(4px);
     
     .el-icon {
-      color: $primary-color;
+      background: rgba(16, 185, 129, 0.15);
     }
   }
   
   &.mobile-menu-active {
-    background-color: rgba(16, 185, 129, 0.1);
-    color: $primary-color;
-    border-left-color: $primary-color;
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, rgba(16, 185, 129, 0.05) 100%);
+    color: #059669;
     font-weight: 600;
     
     .el-icon {
-      color: $primary-color;
+      background: rgba(16, 185, 129, 0.2);
     }
   }
 }
 
 // 移动端菜单分组样式
 .mobile-menu-section {
-  margin: 8px 0;
+  margin: 16px 0 8px;
   
   .mobile-menu-section-title {
-    padding: 12px 20px 8px;
-    font-size: 13px;
+    padding: 8px 20px 10px 32px;
+    font-size: 12px;
     font-weight: 600;
-    color: $primary-color;
+    color: #64748b;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    opacity: 0.8;
+    letter-spacing: 1px;
   }
   
   .mobile-menu-sub-item {
-    padding-left: 32px;
-    background-color: rgba(16, 185, 129, 0.02);
+    padding-left: 46px;
+    margin: 0 12px 4px;
+    border-radius: 12px;
     
-    &:hover {
-      background-color: rgba(16, 185, 129, 0.08);
+    .el-icon {
+      background: rgba(100, 116, 139, 0.1);
+      color: #64748b;
     }
     
-    &.mobile-menu-active {
-      background-color: rgba(16, 185, 129, 0.12);
+    &:hover {
+      background: rgba(16, 185, 129, 0.06);
+      
+      .el-icon {
+        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+      }
+    }
+    
+    &.mobile-menu-active .el-icon {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+    }
+  }
+  
+  .mobile-menu-logout {
+    color: #dc2626;
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    
+    .el-icon {
+      background: rgba(220, 38, 38, 0.1);
+      color: #dc2626;
+    }
+    
+    &:hover {
+      background: rgba(220, 38, 38, 0.06);
+      
+      .el-icon {
+        background: rgba(220, 38, 38, 0.18);
+      }
     }
   }
 }

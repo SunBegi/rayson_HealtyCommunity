@@ -451,18 +451,37 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             
             Long receiverId = Long.valueOf(data.get("receiverId").toString());
-            String contentType = data.get("contentType").toString();
-            String content = data.get("content").toString();
+            Object contentTypeObj = data.get("contentType");
+            if (contentTypeObj == null) {
+                sendErrorResponse(session, "消息类型不能为空");
+                return;
+            }
+            String contentTypeRaw = contentTypeObj.toString().trim();
+            if (contentTypeRaw.isEmpty()) {
+                sendErrorResponse(session, "消息类型不能为空");
+                return;
+            }
+            String contentType = contentTypeRaw.toUpperCase();
+            com.health.entity.DirectMessage.ContentType typeEnum;
+            try {
+                typeEnum = com.health.entity.DirectMessage.ContentType.valueOf(contentType);
+            } catch (IllegalArgumentException e) {
+                log.warn("无效的 content_type: {}, 允许: TEXT, IMAGE, EMOJI, AUDIO, FILE, VIDEO", contentTypeRaw);
+                sendErrorResponse(session, "不支持的消息类型: " + contentTypeRaw + "，请使用 TEXT/IMAGE/EMOJI/AUDIO/FILE/VIDEO");
+                return;
+            }
+            Object contentObj = data.get("content");
+            String content = contentObj != null ? contentObj.toString() : "";
             String clientMsgId = data.get("clientMsgId") != null ? data.get("clientMsgId").toString() : null;
             
-            log.info("准备发送私信 - 发送者: {}, 接收者: {}, 类型: {}, 内容: {}", 
-                    sender.getId(), receiverId, contentType, content);
+            log.info("准备发送私信 - 发送者: {}, 接收者: {}, 类型: {}, 内容长度: {}", 
+                    sender.getId(), receiverId, contentType, content != null ? content.length() : 0);
             
             // 发送私信
             com.health.dto.DirectMessageDTO message = directMessageService.sendMessage(
                 sender.getId(), 
                 receiverId, 
-                com.health.entity.DirectMessage.ContentType.valueOf(contentType), 
+                typeEnum, 
                 content, 
                 clientMsgId
             );
@@ -514,6 +533,9 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             String dmPreview =
                     ("AUDIO".equals(typeName)) ? "[语音]" :
                     ("IMAGE".equals(typeName)) ? "[图片]" :
+                    ("FILE".equals(typeName)) ? "[文件]" :
+                    ("VIDEO".equals(typeName)) ? "[视频]" :
+                    ("EMOJI".equals(typeName)) ? (message.getContent() != null ? message.getContent() : "[表情]") :
                     message.getContent();
             com.health.event.impl.DirectMessageEvent event = new com.health.event.impl.DirectMessageEvent(
                 sender.getId(), 

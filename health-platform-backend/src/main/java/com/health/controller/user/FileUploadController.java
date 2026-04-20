@@ -1,7 +1,9 @@
 package com.health.controller.user;
 
+import com.health.service.VideoTranscodeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +31,9 @@ public class FileUploadController {
 
     private static final Logger log = LoggerFactory.getLogger(FileUploadController.class);
 
+    @Autowired
+    private VideoTranscodeService videoTranscodeService;
+
     @Value("${file.upload.dir:files}")
     private String uploadDir;
 
@@ -45,7 +50,7 @@ public class FileUploadController {
 
     // 允许的视频类型
     private static final String[] ALLOWED_VIDEO_TYPES = {
-            "video/mp4", "video/mpeg", "video/quicktime", "video/x-ms-wmv"
+            "video/mp4", "video/mpeg", "video/quicktime", "video/x-ms-wmv", "video/webm"
     };
 
     // 允许的音频类型（用于“音频测试”页面录音上传）
@@ -137,17 +142,28 @@ public class FileUploadController {
             String safeFileName = type + "_" + UUID.randomUUID() + fileExtension;
             Path targetPath = uploadPath.resolve(safeFileName);
 
-            // 保存文件
+            // 保存原始文件
             Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-            // 返回与原代码相同的格式
+            // 如果是视频，尝试转码成 H.264，返回转码后的文件名
+            String finalFileName = safeFileName;
+            if ("video".equals(type)) {
+                try {
+                    finalFileName = videoTranscodeService.transcodeToH264(targetPath.toAbsolutePath().toString());
+                } catch (Exception e) {
+                    log.warn("视频转码失败，使用原始文件: {}", safeFileName, e);
+                    finalFileName = safeFileName;
+                }
+            }
+
+            // 返回与原代码相同的格式，但 url 指向最终文件
             return ResponseEntity.ok(Map.of(
                     "code", 200,
                     "message", "success",
-                    "url", buildFileUrl(safeFileName),
+                    "url", buildFileUrl(finalFileName),
                     "type", type,
                     "size", file.getSize(),
-                    "fileName", safeFileName
+                    "fileName", finalFileName
             ));
 
         } catch (IOException e) {

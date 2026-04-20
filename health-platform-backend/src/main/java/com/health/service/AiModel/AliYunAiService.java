@@ -41,9 +41,18 @@ public class AliYunAiService {
      * Java 这里需要手动拼接完整 endpoint。
      */
     private static final String DEFAULT_DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/api/v1";
-    /** DashScope 原生文本生成（对话）完整 endpoint */
-    private static final String DEFAULT_TEXT_GENERATION_ENDPOINT =
-            DEFAULT_DASHSCOPE_BASE_URL + "/services/aigc/text-generation/generation";
+    /** DashScope 多模态生成 endpoint（qwen3.5-plus 等多模态模型必须用此端点） */
+    private static final String MULTIMODAL_GENERATION_PATH = "/services/aigc/multimodal-generation/generation";
+
+    /** 使用 multimodal-generation 端点的模型（与 text-generation 端点不兼容，会报 url error） */
+    private static final java.util.Set<String> MULTIMODAL_MODELS = java.util.Set.of(
+            "qwen3.5-plus", "qwen3.5-plus-latest",
+            "qwen3-vl-plus", "qwen3-vl-plus-latest",
+            "qwen-vl-plus", "qwen-vl-max", "qwen-vl-max-latest"
+    );
+
+    /** 文本生成 path（纯文本模型：qwen-plus、qwen-turbo、qwen-max、deepseek 等） */
+    private static final String TEXT_GENERATION_PATH = "/services/aigc/text-generation/generation";
 
     private final OkHttpClient client;
     private final ObjectMapper objectMapper;
@@ -97,43 +106,32 @@ public class AliYunAiService {
 
             // 打印关键诊断信息（避免“看起来有额度但实际被拒”的情况难定位）
             String endpointUrl = buildTextGenerationEndpointUrl();
-            log.info("DashScope请求参数 - model={}, endpoint={}, baseUrl={}, max_tokens={}, temperature={}, apiKeySuffix={}",
-                    modelName, endpointUrl, getDashscopeBaseUrl(), maxTokens, temperature, maskApiKey(actualApiKey));
+            boolean isMultimodalEndpoint = endpointUrl.contains("multimodal-generation");
+            log.info("DashScope请求参数 - model={}, endpoint={}, baseUrl={}, max_tokens={}, temperature={}, apiKeySuffix={}{}",
+                    modelName, endpointUrl, getDashscopeBaseUrl(), maxTokens, temperature, maskApiKey(actualApiKey),
+                    isMultimodalEndpoint ? " (多模态端点)" : "");
 
             // 记录系统提示词长度，帮助诊断
             log.debug("使用配置 - 模型: {}, 最大字数: {}, 创造性: {}", modelName, maxTokens, temperature);
             log.debug("系统提示词长度: {} 字符", systemPrompt.length());
             log.debug("用户消息长度: {} 字符", userMessage.length());
 
-            // ================ 修复1：正确的请求体结构 ================
+            // ================ 请求体：兼容 text-generation（纯文本）与 multimodal-generation（多模态） ================
             Map<String, Object> requestBodyMap = new HashMap<>();
             requestBodyMap.put("model", modelName);
 
-            // 构建input部分
+            boolean useMultimodalEndpoint = isMultimodalModel(modelName);
             Map<String, Object> inputMap = new HashMap<>();
-            List<Map<String, String>> messages = new ArrayList<>();
-
-            // 系统提示（使用动态配置）
-            Map<String, String> systemMsg = new HashMap<>();
-            systemMsg.put("role", "system");
-            systemMsg.put("content", systemPrompt);
-            messages.add(systemMsg);
-
-            // 用户消息
-            Map<String, String> userMsg = new HashMap<>();
-            userMsg.put("role", "user");
-            userMsg.put("content", userMessage);
-            messages.add(userMsg);
-
+            List<Map<String, Object>> messages = buildMessages(systemPrompt, userMessage, useMultimodalEndpoint);
             inputMap.put("messages", messages);
-            requestBodyMap.put("input", inputMap);  // 关键修复：放在input下
+            requestBodyMap.put("input", inputMap);
 
             // 构建parameters部分（使用动态配置）
             Map<String, Object> parametersMap = new HashMap<>();
             parametersMap.put("stream", false);
             parametersMap.put("temperature", temperature);
             parametersMap.put("max_tokens", maxTokens);
-            parametersMap.put("result_format", "message"); // 推荐添加
+            parametersMap.put("result_format", "message");
             requestBodyMap.put("parameters", parametersMap);
 
             String requestBody = objectMapper.writeValueAsString(requestBodyMap);
@@ -195,17 +193,19 @@ public class AliYunAiService {
                             }
                         }
                         
-                        if (firstChoice.has("message") && firstChoice.get("message").has("content")) {
-                            String content = firstChoice.get("message").get("content").asText();
-                            // 添加日志记录，帮助诊断内容是否完整
-                            log.info("AI返回内容长度: {} 字符", content.length());
-                            if (content.length() > 500) {
-                                log.debug("AI返回内容预览（前500字符）: {}", content.substring(0, Math.min(500, content.length())));
-                                log.debug("AI返回内容预览（后200字符）: {}", content.substring(Math.max(0, content.length() - 200)));
-                            } else {
-                                log.debug("AI返回完整内容: {}", content);
+                        if (firstChoice.has("message")) {
+                            JsonNode messageNode = firstChoice.get("message");
+                            String content = extractContentFromMessage(messageNode);
+                            if (content != null) {
+                                log.info("AI返回内容长度: {} 字符", content.length());
+                                if (content.length() > 500) {
+                                    log.debug("AI返回内容预览（前500字符）: {}", content.substring(0, Math.min(500, content.length())));
+                                    log.debug("AI返回内容预览（后200字符）: {}", content.substring(Math.max(0, content.length() - 200)));
+                                } else {
+                                    log.debug("AI返回完整内容: {}", content);
+                                }
+                                return Result.success(content, "对话成功");
                             }
-                            return Result.success(content, "对话成功");
                         }
                     }
                 }
@@ -227,17 +227,72 @@ public class AliYunAiService {
     }
 
     private String buildTextGenerationEndpointUrl() {
-        // 如果用户把 base-url 配成了完整 endpoint，则直接用；否则按 base 拼接
+        String modelName = getModelName();
         String u = getDashscopeBaseUrl();
-        if (u.endsWith("/services/aigc/text-generation/generation")) {
-            return u;
-        }
-        // 兼容：用户可能配置了 https://dashscope.aliyuncs.com/api/v1/ （尾部带 /）
         if (u.endsWith("/")) {
             u = u.substring(0, u.length() - 1);
         }
-        // 如果配置成 compatible-mode/v1，这里仍会拼接出不存在的路径 -> 404，日志可直接看出来
-        return u + "/services/aigc/text-generation/generation";
+        if (u.endsWith("/services/aigc/text-generation/generation") || u.endsWith("/services/aigc/multimodal-generation/generation")) {
+            return u;
+        }
+        return u + (isMultimodalModel(modelName) ? MULTIMODAL_GENERATION_PATH : TEXT_GENERATION_PATH);
+    }
+
+    /**
+     * 是否为需走 multimodal-generation 端点的模型（与 text-generation 不兼容）
+     */
+    private boolean isMultimodalModel(String modelName) {
+        return modelName != null && MULTIMODAL_MODELS.contains(modelName.trim());
+    }
+
+    /**
+     * 构建 messages：兼容两种端点格式。
+     * - 纯文本端点：content 为字符串。
+     * - 多模态端点：content 为数组 [{"text": "..."}]，便于后续扩展图片等输入。
+     */
+    private List<Map<String, Object>> buildMessages(String systemPrompt, String userMessage, boolean useMultimodalEndpoint) {
+        List<Map<String, Object>> messages = new ArrayList<>();
+        if (useMultimodalEndpoint) {
+            Map<String, Object> systemMsg = new HashMap<>();
+            systemMsg.put("role", "system");
+            systemMsg.put("content", List.of(Map.of("text", systemPrompt != null ? systemPrompt : "")));
+            messages.add(systemMsg);
+            Map<String, Object> userMsg = new HashMap<>();
+            userMsg.put("role", "user");
+            userMsg.put("content", List.of(Map.of("text", userMessage != null ? userMessage : "")));
+            messages.add(userMsg);
+        } else {
+            Map<String, Object> systemMsg = new HashMap<>();
+            systemMsg.put("role", "system");
+            systemMsg.put("content", systemPrompt != null ? systemPrompt : "");
+            messages.add(systemMsg);
+            Map<String, Object> userMsg = new HashMap<>();
+            userMsg.put("role", "user");
+            userMsg.put("content", userMessage != null ? userMessage : "");
+            messages.add(userMsg);
+        }
+        return messages;
+    }
+
+    /**
+     * 从 message 节点解析 content：兼容纯文本（content 为字符串）与多模态（content 为 [{"text":"..."}]）返回格式。
+     */
+    private String extractContentFromMessage(JsonNode messageNode) {
+        if (!messageNode.has("content")) return null;
+        JsonNode contentNode = messageNode.get("content");
+        if (contentNode.isTextual()) {
+            return contentNode.asText();
+        }
+        if (contentNode.isArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode part : contentNode) {
+                if (part.has("text")) {
+                    sb.append(part.get("text").asText());
+                }
+            }
+            return sb.length() > 0 ? sb.toString() : null;
+        }
+        return null;
     }
 
     private String getDashscopeApiKey() {

@@ -18,14 +18,14 @@
       <!-- 内容类型切换和搜索功能 -->
       <div class="content-type-switch">
         <button
-            :class="['type-btn', { active: contentType === 'cards' }]"
+            :class="['type-btn', 'btn-tap', { active: contentType === 'cards' }]"
             @click="switchContentType('cards')"
         >
           <el-icon><Document /></el-icon>
           健康卡片
         </button>
         <button
-            :class="['type-btn', { active: contentType === 'videos' }]"
+            :class="['type-btn', 'btn-tap', { active: contentType === 'videos' }]"
             @click="switchContentType('videos')"
         >
           <el-icon><VideoCamera /></el-icon>
@@ -47,7 +47,7 @@
           </el-input>
           <el-button
               type="primary"
-              class="search-btn"
+              class="search-btn btn-tap"
               @click="handleSearch"
           >
             搜索
@@ -62,7 +62,7 @@
           <button
               v-for="category in categories"
               :key="category.id"
-              class="category-tab"
+              class="category-tab btn-tap"
               :class="{ active: activeCategory === category.id }"
               @click="handleCategoryChangeWithPagination(category.id)"
               :disabled="categoriesLoading"
@@ -126,7 +126,7 @@
               <p class="login-tip">完整功能请登录，获取更多营养成分和健康建议</p>
             </div>
             <el-button
-                :class="{'authority-btn': true,}"
+                :class="{'authority-btn': true, 'btn-tap': true}"
                 @click="checkLoginStatus"
             >
               <span v-if="isLoggedIn">详细分析(食物来源权威)</span>
@@ -170,7 +170,7 @@
               <h3 class="card-title">{{ card.title }}</h3>
               <p class="card-meta">{{ (card.views / 1000).toFixed(1) }}k 阅读</p>
               <p class="card-desc">{{ card.description }}</p>
-              <button class="read-more-btn" @click="openDialog(card)">
+              <button class="read-more-btn btn-tap" @click="openDialog(card)">
                 阅读更多
                 <el-icon><ArrowRight /></el-icon>
               </button>

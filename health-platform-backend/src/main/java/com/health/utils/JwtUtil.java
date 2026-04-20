@@ -33,7 +33,7 @@ public class JwtUtil {
     @Autowired
     UserRepository userRepository;
 
-    // 生成 Token
+    // 生成 Token（用于普通用户登录：根据手机号查用户表，存在则生成）
     public String generateToken(String phone) {
         // 查询通过phone有没有这个用户，返回一个userOptional对象
         Optional<User> userOptional = userRepository.findByPhone(phone);
@@ -53,6 +53,21 @@ public class JwtUtil {
         }else {
             throw new RuntimeException("用户不存在");
         }
+    }
+
+    /**
+     * 生成管理员 Token（不查用户表，仅根据管理员信息生成，避免管理员手机号不在用户表时登录 500）
+     */
+    public String generateAdminToken(String phone, Long adminId, String nickname, String avatar) {
+        return Jwts.builder()
+                .setSubject(phone)
+                .claim("userId", adminId != null ? adminId : 0L)
+                .claim("nickname", nickname != null ? nickname : "")
+                .claim("avatar", avatar != null ? avatar : "")
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + expiration))
+                .signWith(SignatureAlgorithm.HS512, secret)
+                .compact();
     }
 
 

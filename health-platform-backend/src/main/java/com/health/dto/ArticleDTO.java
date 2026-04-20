@@ -28,6 +28,8 @@ public class ArticleDTO {
     private List<String> tags;
     private String coverImage; // 添加封面图字段
 
+    private String bgmUrl; // 背景音乐URL（移动端 Feed 使用）
+
     // 互动数据
     private Integer viewCount;
     private Integer likeCount;

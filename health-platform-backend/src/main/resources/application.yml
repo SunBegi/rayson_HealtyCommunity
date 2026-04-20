@@ -194,6 +194,10 @@ aliyun:
   dashscope:
     api-key: sk-86d42509b9c3489ea6607473d5c0995c  # 从环境变量获取，或使用默认值
     base-url: https://dashscope.aliyuncs.com/api /v1
+    image:
+      model: qwen-image-plus  # 图片生成模型
+    video:
+      model: wan2.6-i2v-flash  # 视频生成模型
     connect-timeout: 30  # 连接超时时间(秒)
     read-timeout: 60     # 读取超时时间(秒)
   # 阿里云短信服务配置
@@ -210,7 +214,7 @@ langchain4j:
   community:
     dashscope:
       streaming-chat-model:
-      model-name: qwen3-max
+      model-name: qwen3.5-plus
       api-key: sk-86d42509b9c3489ea6607473d5c0995c
 
 # CORS跨域配置（使用逗号分隔的字符串格式，兼容 @Value 注解）
@@ -228,3 +232,10 @@ qq:
     get-user-info-url: "https://graph.qq.com/user/get_user_info"
     get-openid-url: "https://graph.qq.com/oauth2.0/me"
 
+video:
+  # ffmpeg 可执行文件路径：
+  # - 如果已加入系统 PATH，保持为 ffmpeg
+  # - 否则改为绝对路径，例如: C:/ffmpeg/bin/ffmpeg.exe
+  ffmpeg-path: ffmpeg
+  # 是否强制对所有上传视频进行转码，建议 true，保证 Edge 兼容
+  force-transcode: true

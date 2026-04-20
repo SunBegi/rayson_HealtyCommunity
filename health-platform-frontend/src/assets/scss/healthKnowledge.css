@@ -1796,15 +1796,19 @@ header {
     
     .cards-grid,
     .videos-grid {
-        grid-template-columns: 1fr;
-        gap: 1.25rem;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
         margin-bottom: 1.5rem;
         width: 100%;
-        padding: 0;
+        padding: 0 12px;
     }
-
+    .cards-grid .card:first-child,
+    .videos-grid .video-card:first-child {
+        grid-column: span 2;
+        border-radius: 16px;
+    }
     .card {
-        border-radius: 0.75rem;
+        border-radius: 14px;
     }
 
     .card-image {

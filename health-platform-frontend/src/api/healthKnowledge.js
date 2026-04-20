@@ -2,12 +2,10 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import { getApiBaseURL } from '@/utils/apiBase'
 
-// 创建API实例（后端接口前缀为'/api/HealthScience'）
-// 注意：getApiBaseURL() 返回相对路径 '/api'，由Vite/Nginx直接代理
-// 所以这里直接拼接 '/HealthScience' 即可
+// 创建API实例（后端接口前缀为'/api/healthScience'，路径需与后端一致，小写）
 const healthKnowledgeBaseURL = getApiBaseURL();
 const api = axios.create({
-  baseURL: `${healthKnowledgeBaseURL}/HealthScience`,
+  baseURL: `${healthKnowledgeBaseURL}/healthScience`,
   timeout: 5000,
   headers: {
     'Content-Type': 'application/json'

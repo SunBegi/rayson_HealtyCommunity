@@ -19,43 +19,43 @@
       </div>
     </div>
 
-    <!-- 统计概览 -->
+    <!-- 配置概览 -->
     <div class="stats-overview">
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-icon">
-            <i class="fas fa-comments"></i>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ statistics.totalQuestions || 0 }}</div>
-            <div class="stat-label">总问题数</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon today-questions">
-            <i class="fas fa-comment-dots"></i>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ statistics.todayQuestions || 0 }}</div>
-            <div class="stat-label">今日问题</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon active-configs">
-            <i class="fas fa-cogs"></i>
-          </div>
-          <div class="stat-content">
-            <div class="stat-value">{{ statistics.activeConfigs || 0 }}</div>
-            <div class="stat-label">启用配置</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon current-model">
             <i class="fas fa-brain"></i>
           </div>
           <div class="stat-content">
             <div class="stat-value">{{ currentModel || 'qwen-plus' }}</div>
             <div class="stat-label">当前模型</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon today-questions">
+            <i class="fas fa-text-width"></i>
+          </div>
+          <div class="stat-content">
+            <div class="stat-value">{{ configs.maxTokens || 0 }}</div>
+            <div class="stat-label">最大字数</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon active-configs">
+            <i class="fas fa-sliders-h"></i>
+          </div>
+          <div class="stat-content">
+            <div class="stat-value">{{ configs.temperature ?? 0 }}</div>
+            <div class="stat-label">创造性</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon current-model">
+            <i class="fas fa-file-alt"></i>
+          </div>
+          <div class="stat-content">
+            <div class="stat-value">{{ systemPrompt ? systemPrompt.length : 0 }}</div>
+            <div class="stat-label">提示词长度</div>
           </div>
         </div>
       </div>
@@ -163,43 +163,6 @@
       </div>
     </div>
 
-    <!-- 配置历史 -->
-    <div class="config-section">
-      <div class="section-header">
-        <h3>
-          <i class="fas fa-history"></i>
-          配置历史
-        </h3>
-        <p>查看最近的配置变更记录</p>
-      </div>
-      <div class="section-content">
-        <div class="history-list">
-          <div v-for="record in configHistory" :key="record.id" class="history-item">
-            <div class="history-icon">
-              <i class="fas fa-edit"></i>
-            </div>
-            <div class="history-content">
-              <div class="history-title">{{ record.configType }} 配置更新</div>
-              <div class="history-description">{{ record.description }}</div>
-              <div class="history-admin">操作人员：{{ record.adminName }}</div>
-              <div class="history-time">{{ formatDateTime(record.updatedAt) }}</div>
-            </div>
-            <div class="history-value">
-              <div class="config-change">
-                <div class="before-value" v-if="record.beforeData">
-                  <span class="label">修改前：</span>
-                  <span class="value">{{ record.beforeData }}</span>
-                </div>
-                <div class="after-value">
-                  <span class="label">修改后：</span>
-                  <span class="value">{{ record.afterData }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -210,13 +173,6 @@ export default {
   name: 'AiChatConfig',
   data() {
     return {
-      // 统计数据
-      statistics: {
-        totalQuestions: 0,
-        todayQuestions: 0,
-        activeConfigs: 0
-      },
-      
       // 当前模型
       currentModel: 'qwen-plus',
       
@@ -231,9 +187,6 @@ export default {
         modelName: 'qwen-plus'
       },
       originalConfigs: {},
-      
-      // 配置历史
-      configHistory: [],
       
       // 页面状态
       isRefreshing: false,
@@ -252,24 +205,10 @@ export default {
   },
   
   mounted() {
-    this.loadStatistics()
     this.loadConfigs()
-    this.loadConfigHistory()
   },
   
   methods: {
-    // 加载统计数据
-    async loadStatistics() {
-      try {
-        const response = await adminAxios.get('/api/admin/ai-chat/statistics')
-        if (response && response.success) {
-          this.statistics = response.data
-        }
-      } catch (error) {
-        console.error('加载统计数据失败:', error)
-      }
-    },
-    
     // 加载配置
     async loadConfigs() {
       try {
@@ -311,44 +250,11 @@ export default {
       }
     },
 
-    // 加载配置历史
-    async loadConfigHistory() {
-      try {
-        const params = {
-          page: 1,
-          size: 10
-        }
-
-        const response = await adminAxios.get('/api/admin/ai-chat/config-history', { params })
-        if (response && response.success) {
-          // 根据接口文档更新字段映射
-          this.configHistory = (response.data.list || []).map(record => ({
-            id: record.id,
-            configType: this.getConfigTypeName(record.configKey),
-            description: record.actionDetail || '配置更新',
-            updatedAt: record.actionTime,
-            newValue: record.afterData || '',
-            adminName: record.adminName || '系统',
-            configKey: record.configKey,
-            beforeData: record.beforeData,
-            afterData: record.afterData
-          }))
-        }
-      } catch (error) {
-        console.error('加载配置历史失败:', error)
-        this.configHistory = []
-      }
-    },
-
     // 刷新数据
     async refreshData() {
       this.isRefreshing = true
       try {
-        await Promise.all([
-          this.loadStatistics(),
-          this.loadConfigs(),
-          this.loadConfigHistory()
-        ])
+        await this.loadConfigs()
         this.$message?.success('数据刷新成功') || alert('数据刷新成功')
       } catch (error) {
         console.error('刷新数据失败:', error)
@@ -372,7 +278,6 @@ export default {
 
           // 重新加载配置以确保数据同步
           await this.loadConfigs()
-          await this.loadConfigHistory()
         }
       } catch (error) {
         console.error('保存系统提示失败:', error)
@@ -430,7 +335,6 @@ export default {
 
           // 重新加载配置以确保数据同步
           await this.loadConfigs()
-          await this.loadConfigHistory()
         } else {
           this.$message?.info('没有配置变更') || alert('没有配置变更')
         }
@@ -450,29 +354,7 @@ export default {
       }
     },
 
-    // 格式化时间
-    formatDateTime(dateTime) {
-      if (!dateTime) return ''
-      const date = new Date(dateTime)
-      return date.toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    },
-
-    // 获取配置类型名称
-    getConfigTypeName(configKey) {
-      const configTypeMap = {
-        'system-prompt': '系统提示模板',
-        'max-tokens': '最大字数',
-        'temperature': '创造性参数',
-        'model-name': 'AI模型'
-      }
-      return configTypeMap[configKey] || configKey
-    }
+    // 无需配置历史相关方法
   }
 }
 </script>

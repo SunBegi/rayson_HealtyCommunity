@@ -176,12 +176,12 @@
         />
       </el-form-item>
       
-      <el-form-item label="内容" required>
+      <el-form-item label="内容">
         <el-input
           v-model="editForm.content"
           type="textarea"
           :rows="10"
-          placeholder="请输入文章内容"
+          placeholder="请输入文章内容（选填）"
           maxlength="5000"
         />
       </el-form-item>
@@ -626,18 +626,18 @@ const closeEditDialog = () => {
   };
 };
 
-// 保存编辑的文章
+// 保存编辑的文章（标题必填，内容选填）
 const saveEditArticle = async () => {
-  if (!editForm.value.title || !editForm.value.content) {
-    ElMessage.warning('请填写标题和内容');
+  if (!editForm.value.title?.trim()) {
+    ElMessage.warning('请填写标题');
     return;
   }
 
   saving.value = true;
   try {
     const updateData = {
-      title: editForm.value.title,
-      content: editForm.value.content,
+      title: editForm.value.title.trim(),
+      content: editForm.value.content?.trim() ?? '',
       tags: editForm.value.tags,
       mainTag: editForm.value.mainTag
     };

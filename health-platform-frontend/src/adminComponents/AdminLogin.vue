@@ -398,42 +398,8 @@ const forgotPasswordCodeCountdown = ref(0);
 const forgotPasswordCodeTimer = ref(null);
 const forgotPasswordLoading = ref(false);
 
-// 检查管理员是否已注册人脸
-const checkAdminFaceRegistrationStatus = async (phone) => {
-  try {
-    if (!phone) {
-      return false;
-    }
-
-    const response = await axios.get('/api/face/isFace', {
-      params: { phone: phone }
-    });
-
-    console.log('管理员人脸注册状态查询结果：', response);
-    return response.code === '200';
-  } catch (error) {
-    console.error('检查管理员人脸注册状态失败:', error);
-    return false;
-  }
-};
-
-// 切换登录方式
+// 切换登录方式（人脸登录不再校验是否已注册人脸，由后端识别结果决定）
 const switchLoginMethod = async (method) => {
-  if (method === 'face') {
-    // 检查是否输入了手机号（管理员登录的username字段实际上是手机号）
-    if (!form.value.username) {
-      ElMessage.warning('请先输入手机号');
-      return;
-    }
-
-    // 检查该手机号是否已注册人脸
-    const hasFace = await checkAdminFaceRegistrationStatus(form.value.username);
-    if (!hasFace) {
-      ElMessage.warning('该管理员账号尚未注册人脸，请先使用账号密码登录后进行人脸注册');
-      return;
-    }
-  }
-
   loginMethod.value = method;
   if (method === 'face' && !isCameraReady.value) {
     activateCamera();
@@ -549,21 +515,9 @@ const activateCamera = async () => {
   }
 };
 
-// 开始人脸识别
+// 开始人脸识别（不再前置校验是否已注册人脸，直接调后端人脸登录接口）
 const startFaceLogin = async () => {
   if (!isCameraReady.value || isScanning.value) return;
-
-  // 再次确认手机号已注册人脸（管理员登录的username字段实际上是手机号）
-  if (!form.value.username) {
-    ElMessage.warning('请先输入手机号');
-    return;
-  }
-
-  const hasFace = await checkAdminFaceRegistrationStatus(form.value.username);
-  if (!hasFace) {
-    ElMessage.error('该管理员账号尚未注册人脸，无法使用人脸识别登录');
-    return;
-  }
 
   isScanning.value = true;
   scanStatus.value = 'scanning';

@@ -25,14 +25,14 @@
             <span class="home-subtitle-en">Explore Professional Health Knowledge, Start Your Personalized Health Journey</span>
           </p>
           <div class="home-hero-cta">
-            <button class="home-btn-primary" @click="goToLogin">立即体验</button>
-            <button class="home-btn-secondary" @click="scrollToFeatures">了解更多</button>
+            <button class="home-btn-primary btn-tap ripple-wrap" @click="goToLogin">立即体验</button>
+            <button class="home-btn-secondary btn-tap ripple-wrap" @click="scrollToFeatures">了解更多</button>
           </div>
         </div>
       </div>
 
       <!-- 向下滚动指示器 -->
-      <div class="home-scroll-indicator" @click="scrollToFeatures">
+      <div class="home-scroll-indicator btn-tap" @click="scrollToFeatures" role="button" tabindex="0">
         <i class="el-icon-arrow-down"></i>
       </div>
     </section>
@@ -41,11 +41,11 @@
     <section class="home-features-section" ref="featuresSection">
       <div class="home-section-wrapper">
         <div class="home-section-header">
-          <h2 class="home-section-title">我们的服务</h2>
-          <p class="home-section-subtitle">探索全方位的健康管理服务</p>
+          <h2 class="home-section-title mobile-title-lg">我们的服务</h2>
+          <p class="home-section-subtitle mobile-body">探索全方位的健康管理服务</p>
         </div>
 
-        <div class="home-features-grid">
+        <div class="home-features-grid home-features-bento">
           <!-- 健康科普 -->
           <div class="home-feature-card" v-show="showFeatures" data-index="1">
             <div class="home-card-inner">
@@ -54,7 +54,7 @@
               </div>
               <h3 class="home-feature-title">健康科普</h3>
               <p class="home-feature-description">获取专业健康知识，守护您的健康生活</p>
-              <button class="home-btn-feature" @click="goToHealthKnowledge">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToHealthKnowledge">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -68,7 +68,7 @@
               </div>
               <h3 class="home-feature-title">社区动态</h3>
               <p class="home-feature-description">参与健康话题讨论，分享健康生活点滴</p>
-              <button class="home-btn-feature" @click="goToCommunity">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToCommunity">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -82,7 +82,7 @@
               </div>
               <h3 class="home-feature-title">在线问答</h3>
               <p class="home-feature-description">专家在线答疑，解决您的健康疑惑</p>
-              <button class="home-btn-feature" @click="goToHealthChat">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToHealthChat">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -96,7 +96,7 @@
               </div>
               <h3 class="home-feature-title">膳食计划</h3>
               <p class="home-feature-description">定制专属膳食计划，享受健康饮食</p>
-              <button class="home-btn-feature" @click="goToMealPlanner">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToMealPlanner">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -111,7 +111,7 @@
               </div>
               <h3 class="home-feature-title">健康数据管理</h3>
               <p class="home-feature-description">全方位记录和管理您的健康数据</p>
-              <button class="home-btn-feature" @click="ToHealthManagement" >
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="ToHealthManagement" >
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -125,7 +125,7 @@
               </div>
               <h3 class="home-feature-title">营养分析</h3>
               <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
-              <button class="home-btn-feature" @click="goFoodAnalyzer">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goFoodAnalyzer">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -142,7 +142,7 @@
               </div>
               <h3 class="home-feature-title">健康地图</h3>
               <p class="home-feature-description">智能定位周边医疗资源，规划健康出行路线</p>
-              <button class="home-btn-feature" @click="goToMap">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToMap">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -156,7 +156,7 @@
               </div>
               <h3 class="home-feature-title">健康测试</h3>
               <p class="home-feature-description">多维健康评估，精准掌握身体状态</p>
-              <button class="home-btn-feature" @click="goToHealthTest">
+              <button class="home-btn-feature btn-tap ripple-wrap" @click="goToHealthTest">
                 查看更多 <i class="el-icon-arrow-right"></i>
               </button>
             </div>
@@ -678,7 +678,7 @@ const createParticles = (container, count) => {
 
 .home-hero-title {
   font-size: clamp(1.5rem, 4vw, 5rem);
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 2rem;
   color: white;
   line-height: 1.2;
@@ -718,7 +718,11 @@ const createParticles = (container, count) => {
   border: none;
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(76, 175, 80, 0.4);
-  transition: all 0.3s ease;
+  transition: all 0.3s ease, transform 0.15s ease;
+}
+
+.home-btn-primary:active {
+  transform: scale(0.95);
 }
 
 .home-btn-primary:hover {
@@ -735,7 +739,11 @@ const createParticles = (container, count) => {
   border: 1px solid rgba(255, 255, 255, 0.3);
   cursor: pointer;
   backdrop-filter: blur(5px);
-  transition: all 0.3s ease;
+  transition: all 0.3s ease, transform 0.15s ease;
+}
+
+.home-btn-secondary:active {
+  transform: scale(0.95);
 }
 
 .home-btn-secondary:hover {
@@ -838,6 +846,43 @@ const createParticles = (container, count) => {
   padding: 0 20px;
 }
 
+/* Bento 便当盒风格：移动端不规则网格 */
+@media (max-width: 768px) {
+  .home-features-bento {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(120px, auto);
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .home-features-bento .home-feature-card:nth-child(1) {
+    grid-column: span 2;
+    border-radius: 16px;
+  }
+  .home-features-bento .home-feature-card:nth-child(2),
+  .home-features-bento .home-feature-card:nth-child(3) {
+    border-radius: 16px;
+  }
+  .home-features-bento .home-feature-card:nth-child(4) {
+    grid-column: span 2;
+    border-radius: 16px;
+  }
+  .home-features-bento .home-feature-card:nth-child(5),
+  .home-features-bento .home-feature-card:nth-child(6),
+  .home-features-bento .home-feature-card:nth-child(7),
+  .home-features-bento .home-feature-card:nth-child(8),
+  .home-features-bento .home-feature-card:nth-child(9) {
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .home-features-bento {
+    gap: 10px;
+    padding: 0 10px;
+    grid-auto-rows: minmax(100px, auto);
+  }
+}
+
 .home-feature-card {
   background: rgba(255, 255, 255, 0.9);
   border-radius: 1.5rem;
@@ -920,7 +965,11 @@ const createParticles = (container, count) => {
   border-radius: 25px;
   border: 1px solid #4CAF50;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s ease, transform 0.15s ease;
+}
+
+.home-btn-feature:active {
+  transform: scale(0.95);
 }
 
 .home-btn-feature:hover {

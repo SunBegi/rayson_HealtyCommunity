@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,7 +35,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private JwtUtil jwtUtil;
 
     @Autowired
+    @Qualifier("customUserDetailsService")
     private UserDetailsService userDetailsService;
+
+    @Autowired
+    @Qualifier("adminUserDetailsService")
+    private UserDetailsService adminUserDetailsService;
 
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
@@ -87,7 +93,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = jwtUtil.getUsernameFromToken(token);
 
                 if (username != null) {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                    // 管理员接口用管理员表，其余用用户表，避免管理员 token 查用户表报「用户不存在」
+                    boolean isAdminPath = request.getRequestURI() != null && request.getRequestURI().startsWith("/api/admin/");
+                    UserDetails userDetails = isAdminPath
+                            ? adminUserDetailsService.loadUserByUsername(username)
+                            : userDetailsService.loadUserByUsername(username);
                     if (userDetails != null && jwtUtil.validateToken(token)) {
                         // 设置认证信息到SecurityContext
                         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

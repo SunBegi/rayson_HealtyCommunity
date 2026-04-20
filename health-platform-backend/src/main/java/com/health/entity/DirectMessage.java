@@ -43,7 +43,7 @@ public class DirectMessage {
     private String clientMsgId; // 前端消息ID，用于去重和确认
     
     public enum ContentType {
-        TEXT, IMAGE, EMOJI, AUDIO
+        TEXT, IMAGE, EMOJI, AUDIO, FILE, VIDEO
     }
     
     @PrePersist

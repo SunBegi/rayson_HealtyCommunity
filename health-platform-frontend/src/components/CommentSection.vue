@@ -1902,4 +1902,136 @@ watch(comments, (newComments) => {
   opacity: 0;
   transform: translateY(-10px);
 }
+
+/* ========== 移动端 iOS 风格（2026 规范） ========== */
+@media (max-width: 768px) {
+  .comment-section {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 24px;
+    border: none;
+    box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.15), 0 4px 12px -2px rgba(0, 0, 0, 0.06), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .comment-input-container {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 16px;
+    padding: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 24px;
+    border: none;
+    box-shadow: 0 4px 16px -2px rgba(16, 185, 129, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+  }
+
+  .input-wrapper {
+    width: 100%;
+  }
+
+  .comment-input-container::before {
+    border-radius: 24px 24px 0 0;
+  }
+
+  .comment-input {
+    width: 100% !important;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: 16px;
+    min-height: 44px;
+    padding: 12px 16px;
+    font-size: 15px;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .comment-input:focus {
+    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.15), 0 0 0 3px rgba(16, 185, 129, 0.1);
+  }
+
+  .input-actions {
+    border-top: none;
+    padding-top: 10px;
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  .emoji-btn,
+  .image-btn,
+  .submit-btn {
+    border-radius: 16px;
+    padding: 8px 12px;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  }
+
+  .emoji-btn:active,
+  .image-btn:active {
+    transform: scale(0.95);
+  }
+
+  .submit-btn:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  .comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .comment-item {
+    margin-bottom: 0;
+    padding: 14px 16px;
+    padding-bottom: 14px;
+    border-bottom: none;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 12px -2px rgba(16, 185, 129, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  }
+
+  .comment-item:last-child {
+    margin-bottom: 0;
+    padding-bottom: 14px;
+  }
+
+  .comment-item .comment-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+
+  .comment-item .reply-list {
+    border-left: none;
+    border-radius: 16px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    background: rgba(240, 253, 244, 0.6);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+  }
+
+  .comment-item .reply-list::before {
+    display: none;
+  }
+
+  .comment-item .reply-list .reply-item.compact {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.06);
+  }
+
+  .action-btn {
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .action-btn:active {
+    transform: scale(0.95);
+  }
+}
 </style>

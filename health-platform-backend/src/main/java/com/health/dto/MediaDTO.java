@@ -15,6 +15,7 @@ public class MediaDTO {
     private Long id;
     private String type;
     private String url;
+    private String poster;
 
     public MediaDTO(Long id, String type, String url) {
         this.id = id;
@@ -22,8 +23,5 @@ public class MediaDTO {
         this.url = url;
     }
     public MediaDTO() {
-        this.id = id;
-        this.type = type;
-        this.url = url;
     }
 }

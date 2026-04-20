@@ -1066,7 +1066,28 @@ const loadHealthProfile = async () => {
 
 const loadHealthScore = async () => {
   try {
-    // 暂时使用假数据展示效果
+    const response = await healthManagementApi.getHealthScore()
+    if (response && response.success && response.data) {
+      healthScore.value = response.data
+      console.log('已加载最新健康评分:', response.data.overallScore)
+    } else {
+      // 无历史评分时使用兜底展示，避免页面空白
+      healthScore.value = {
+        overallScore: 85,
+        nutritionScore: 80,
+        exerciseScore: 90,
+        lifestyleScore: 85,
+        sleepScore: 75,
+        healthLevel: 'GOOD',
+        improvementTips: '建议增加有氧运动,保持规律作息',
+        assessmentDate: new Date().toISOString()
+      }
+      if (response && !response.success) {
+        console.warn('获取健康评分失败，使用兜底数据:', response.message)
+      }
+    }
+  } catch (error) {
+    console.error('加载健康评分失败:', error)
     healthScore.value = {
       overallScore: 85,
       nutritionScore: 80,
@@ -1077,16 +1098,6 @@ const loadHealthScore = async () => {
       improvementTips: '建议增加有氧运动,保持规律作息',
       assessmentDate: new Date().toISOString()
     }
-    
-    // 真实API调用（暂时注释）
-    // const response = await healthManagementApi.getHealthScore()
-    // if (response.success) {
-    //   healthScore.value = response.data
-    // } else {
-    //   console.error('获取健康评分失败:', response.message)
-    // }
-  } catch (error) {
-    console.error('加载健康评分失败:', error)
   }
 }
 
@@ -1378,7 +1389,8 @@ const generateHtmlReport = () => {
     console.log('currentHealthData.value:', currentHealthData.value)
     console.log('userProfile.value:', userProfile.value)
     
-    // 创建报告数据
+    // 使用本次评估的真实各项分数（与雷达图、健康评估一致），无则按综合分比例兜底
+    const hs = healthScore.value
     const reportData = {
       overallScore,
       healthLevelText,
@@ -1394,10 +1406,10 @@ const generateHtmlReport = () => {
       currentWater: todayData.value?.waterIntake || currentHealthData.value?.waterIntake || 0,
       currentExerciseDuration: todayData.value?.exerciseDuration || currentHealthData.value?.exerciseDuration || 0,
       today: todayData.value,
-      nutritionScore: Math.round(overallScore * 0.9),
-      exerciseScore: Math.round(overallScore * 0.8),
-      sleepScore: Math.round(overallScore * 0.85),
-      lifestyleScore: Math.round(overallScore * 0.75),
+      nutritionScore: hs?.nutritionScore ?? Math.round(overallScore * 0.9),
+      exerciseScore: hs?.exerciseScore ?? Math.round(overallScore * 0.8),
+      sleepScore: hs?.sleepScore ?? Math.round(overallScore * 0.85),
+      lifestyleScore: hs?.lifestyleScore ?? Math.round(overallScore * 0.75),
       recommendationsHtml
     }
     

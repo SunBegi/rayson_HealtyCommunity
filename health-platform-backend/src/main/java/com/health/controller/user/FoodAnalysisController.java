@@ -169,12 +169,13 @@ public class FoodAnalysisController {
     }
 
     private Mono<FoodAnalysisResult> processFoodAnalysis(MultipartFile file) {
-        // 1. 日志记录与文件基础验证
+        // 1. 日志记录与文件基础验证（辅助排查问题）
         logger.info("收到食物分析请求，文件名: {}", file.getOriginalFilename());
-        logFileDetails(file);
+        logFileDetails(file); // 打印文件大小、类型等详情的辅助方法
 
-        // 2. 文件有效性校验
+        // 2. 文件有效性校验（同步校验，失败则返回异常Mono）
         if (file.isEmpty()) {
+            // Mono.error()：创建一个包含异常的Mono，终止正常数据流
             return Mono.error(new IllegalArgumentException("上传的文件为空"));
         }
 
@@ -183,20 +184,24 @@ public class FoodAnalysisController {
             return Mono.error(new IllegalArgumentException("仅支持JPEG/PNG格式"));
         }
 
-        // 3. 图片格式与尺寸验证
+        // 3. 图片格式与尺寸验证（带IO异常的校验，失败也返回异常Mono）
         try {
-            validateImageFile(file);
+            validateImageFile(file); // 推测是校验图片尺寸、格式合法性的方法（如是否为真图片）
         } catch (IOException e) {
             return Mono.error(new IllegalArgumentException("无效的图片文件: " + e.getMessage()));
         }
 
-        // 4. 核心流程：百度识别 → 翻译 → Edamam分析
-        return Mono.fromCallable(() -> file.getBytes())
-                .flatMap(imageBytes ->
+        // 4. 核心流程：异步链式处理（最关键的响应式逻辑）
+        return Mono.fromCallable(() -> file.getBytes()) // 4.1 异步读取文件字节
+                .flatMap(imageBytes -> // 4.2 字节读取成功后，处理百度识别
+                        // 4.2.1 异步调用百度AI识别食物（同步方法包装为Mono）
                         Mono.fromCallable(() -> BaiduAipUtil.recognizeFood(
                                         Base64.getEncoder().encodeToString(imageBytes)))
+                                // 4.2.2 解析百度返回结果，提取中文食物名称
                                 .map(this::parseBaiduResult)
+                                // 4.2.3 处理识别后的中文名称
                                 .flatMap(chineseFoodName -> {
+                                    // 兜底：百度识别失败，返回"未知食物"结果
                                     if (chineseFoodName == null || chineseFoodName.isEmpty()) {
                                         return Mono.just(new FoodAnalysisResult(
                                                 "未知食物", null,
@@ -204,13 +209,17 @@ public class FoodAnalysisController {
                                         ));
                                     }
 
+                                    // 4.3 翻译：中文→英文（异步）
                                     return Mono.fromCallable(() -> translateService.translateToEnglish(chineseFoodName))
+                                            // 4.4 营养分析：英文名称调用Edamam接口（异步）
                                             .flatMap(englishFoodName ->
                                                     Mono.fromCallable(() -> edamamNutritionService.getNutritionData(englishFoodName))
+                                                            // 4.4.1 生成健康评估，封装最终结果
                                                             .map(nutrition -> {
                                                                 HealthAssessment health = generateHealthAssessment(chineseFoodName, nutrition);
                                                                 return new FoodAnalysisResult(chineseFoodName, nutrition, health);
                                                             })
+                                                            // 兜底：Edamam无数据时返回默认结果
                                                             .switchIfEmpty(Mono.just(new FoodAnalysisResult(
                                                                     chineseFoodName, null,
                                                                     new HealthAssessment(false, "Edamam无此食物数据")
@@ -219,7 +228,6 @@ public class FoodAnalysisController {
                                 })
                 );
     }
-
     private HealthAssessment generateHealthAssessment(String foodName, NutritionData nutrition) {
         StringBuilder advice = new StringBuilder();
         boolean isHealthy = true;

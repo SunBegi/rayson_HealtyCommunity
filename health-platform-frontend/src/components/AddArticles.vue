@@ -168,6 +168,37 @@
       </div>
 
       <div class="right-tools">
+        <!-- BGM 背景音乐（可上传自己的音乐，仅移动端 Feed 播放） -->
+        <div class="bgm-tool">
+          <el-tooltip content="上传或选择背景音乐（移动端播放）" placement="top">
+            <el-dropdown trigger="click" @command="handleBgmCommand">
+              <el-button text size="small" :class="{ 'has-bgm': form.bgmUrl }">
+                <el-icon><Headset /></el-icon>
+                <span class="bgm-label">{{ form.bgmUrl ? '已选音乐' : '背景音乐' }}</span>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="clear">
+                    <el-icon><CircleClose /></el-icon> 无音乐
+                  </el-dropdown-item>
+                  <el-dropdown-item command="upload" divided>
+                    <el-icon><Upload /></el-icon> 上传我的音乐
+                  </el-dropdown-item>
+                  <el-dropdown-item v-for="p in BGM_PRESETS" :key="p.value || 'none'" :command="'preset:' + p.value">
+                    {{ p.label }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </el-tooltip>
+          <input
+            ref="bgmUploadInput"
+            type="file"
+            accept="audio/*"
+            style="display: none"
+            @change="handleBgmFileSelect"
+          />
+        </div>
         <el-select
             v-model="form.visibility"
             size="small"
@@ -208,7 +239,7 @@
 
 <script setup>
 import { ref, nextTick, computed, watch, onBeforeUnmount, shallowRef, onMounted } from 'vue'
-import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection, Loading, Clock } from '@element-plus/icons-vue'
+import { Close, Promotion, Picture, PriceTag, VideoCamera, Collection, Loading, Clock, Headset, CircleClose, Upload } from '@element-plus/icons-vue'
 import EmojiPicker from './EmojiPicker.vue'
 import { ElMessage } from "element-plus";
 import axios from '@/utils/axios.js';
@@ -223,7 +254,19 @@ const form = ref({
   tags: [],
   media: [],
   visibility: 'public',
+  bgmUrl: '', // 背景音乐（仅移动端展示和播放）
 })
+
+
+const BGM_PRESETS = [
+  { label: '轻快节奏', value: 'https://assets.mixkit.co/music/preview/mixkit-game-level-music-689.mp3' },
+  { label: '清新氛围', value: 'https://assets.mixkit.co/music/preview/mixkit-a-very-happy-christmas-897.mp3' },
+  { label: '柔和钢琴', value: 'https://assets.mixkit.co/music/preview/mixkit-piano-descent-895.mp3' },
+  { label: '活力电子', value: 'https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3' },
+]
+
+const bgmUploadInput = ref(null)
+const bgmUploading = ref(false)
 
 // 分类数据 - 从后端获取
 const categories = ref([])
@@ -476,6 +519,59 @@ const auditContent = (title, content) => {
   }
 
   return { passed: true }
+}
+
+// BGM 背景音乐处理
+const handleBgmCommand = (command) => {
+  if (command === 'clear') {
+    form.value.bgmUrl = ''
+    return
+  }
+  if (command === 'upload') {
+    bgmUploadInput.value?.click()
+    return
+  }
+  if (command.startsWith('preset:')) {
+    form.value.bgmUrl = command.slice(7)
+  }
+}
+
+const handleBgmFileSelect = async (e) => {
+  const file = e.target.files?.[0]
+  if (!file) return
+  if (!file.type.startsWith('audio/')) {
+    ElMessage.warning('请选择音频文件（mp3、wav、m4a 等）')
+    e.target.value = ''
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.warning('音乐文件不能超过 10MB')
+    e.target.value = ''
+    return
+  }
+  bgmUploading.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('type', 'audio')
+    const res = await axios.post('/api/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+    const url = res.data?.url || res.url
+    if (url) {
+      form.value.bgmUrl = url.startsWith('/') ? url : '/' + url.replace(/^\/+/, '')
+      ElMessage.success('音乐上传成功')
+    } else {
+      throw new Error('上传响应格式异常')
+    }
+  } catch (err) {
+    console.error('BGM 上传失败:', err)
+    ElMessage.error(err.response?.data?.message || err.message || '音乐上传失败')
+  } finally {
+    bgmUploading.value = false
+    e.target.value = ''
+  }
 }
 
 // 分类选择处理
@@ -784,7 +880,8 @@ const submit = async () => {
         url: file.serverUrl
       })),
       tags: [finalCategory.name],
-      visibility: form.value.visibility
+      visibility: form.value.visibility,
+      bgmUrl: form.value.bgmUrl || null
     }
 
     console.log('准备提交文章数据:', JSON.stringify(postData, null, 2))
@@ -1310,9 +1407,17 @@ const handleVideoSelect = (file) => {
   .right-tools {
     display: flex;
     align-items: center;
+    gap: 8px;
     gap: 12px;
   }
 
+  .bgm-tool .has-bgm {
+    color: var(--el-color-primary);
+  }
+  .bgm-tool .bgm-label {
+    margin-left: 4px;
+    font-size: 12px;
+  }
   .submit-btn {
     transition: all 0.3s ease;
     min-width: 80px;

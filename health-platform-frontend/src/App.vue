@@ -38,13 +38,15 @@
       </div> -->
 
       <!-- 主内容区 -->
-      <main class="main-content" :class="{ 'dm-page': isDirectMessagePage, 'home-page': isHomePage }">
+      <main class="main-content main-content-mobile-padding" :class="{ 'dm-page': isDirectMessagePage, 'home-page': isHomePage }">
         <router-view v-slot="{ Component }">
           <component :is="Component" />
         </router-view>
       </main>
       <!-- 底部版权 -->
       <FooterBottom />
+      <!-- 移动端底部导航（毛玻璃、固定底部） -->
+      <MobileBottomNav v-if="!isAuthPage" />
     </template>
     
     <!-- Empty布局：不显示Header和Footer（如维护页面） -->
@@ -137,6 +139,7 @@ import index_lun2 from '@/assets/picture/home/index_lun2.png';
 import index_lun3 from '@/assets/picture/home/index_lun3.png';
 import { emitter } from '@/utils/eventBus';
 import FooterBottom from "@/components/FooterBottom.vue";
+import MobileBottomNav from "@/components/MobileBottomNav.vue";
 import wsManager from '@/utils/websocket';
 import request from '@/utils/request.js';
 // import communityVideo from '@/assets/video/community_background.mp4';
@@ -622,6 +625,13 @@ onUnmounted(() => {
   margin-bottom: 0 !important; /* 移除底部margin，确保与FooterBottom无缝连接 */
   padding-bottom: 0 !important; /* 移除底部padding */
   width: 100%;
+}
+
+/* 移动端：为固定底部导航留出空间 */
+@media (max-width: 768px) {
+  .main-content.main-content-mobile-padding {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 8px) !important;
+  }
 }
 
 /* 首页特殊样式 - 无padding，背景从最顶部开始 */

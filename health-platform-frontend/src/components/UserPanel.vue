@@ -482,26 +482,121 @@ onBeforeUnmount(() => {
   color: #409eff;
 }
 
-/* 响应式设计 */
+/* 响应式设计 - 移动端 iOS 风格（2026 规范） */
 @media (max-width: 768px) {
+  .author-profile {
+    width: 100%;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
+  .back-btn {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  }
+
+  .back-btn:active {
+    transform: scale(0.95);
+  }
+
   .author-cover {
-    height: 300px;
+    height: 280px;
+    border-radius: 0 0 24px 24px;
+  }
+
+  .author-card {
+    border-radius: 24px;
+    border: none;
+    box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.15), 0 4px 12px -2px rgba(0, 0, 0, 0.06), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    margin: 0 max(16px, env(safe-area-inset-left));
+    margin-top: -20px;
+    padding: 20px 16px;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .author-avatar-container {
-    width: 60px;
-    height: 60px;
-    margin: -40px auto 20px;
+    width: 64px;
+    height: 64px;
+    margin: -48px auto 20px;
+  }
+
+  .author-avatar {
+    border-radius: 50%;
+    box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.2);
   }
 
   .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 10px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    border-radius: 20px;
+    border: none;
+    background: rgba(240, 253, 244, 0.6);
+    box-shadow: 0 2px 12px -2px rgba(16, 185, 129, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .stats-grid:hover {
+    transform: none;
+  }
+
+  .stat-item {
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.06);
   }
 
   .stat-divider {
     display: none;
+  }
+
+  .author-bio {
+    border-radius: 20px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+    border: none;
+    background: rgba(240, 253, 244, 0.5);
+    box-shadow: 0 2px 8px -2px rgba(16, 185, 129, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+  }
+
+  .author-bio:hover {
+    transform: none;
+  }
+
+  .action-buttons {
+    padding: 0 0 16px;
+    justify-content: center;
+  }
+
+  .message-btn {
+    border-radius: 20px;
+    padding: 14px 28px;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  }
+
+  .message-btn:active {
+    transform: scale(0.96);
+  }
+
+  .article-list {
+    margin-top: 24px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .article-list h3 {
+    font-size: 1.25rem;
+    margin-bottom: 16px;
+  }
+  
+  .author-profile {
+    padding-top: max(12px, env(safe-area-inset-top));
   }
 }
 /* 添加骨架屏加载动画 */

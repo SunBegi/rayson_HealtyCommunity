@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS direct_messages (
     thread_id BIGINT NOT NULL,
     sender_id BIGINT NOT NULL,
     receiver_id BIGINT NOT NULL,
-    content_type ENUM('TEXT', 'IMAGE', 'EMOJI', 'AUDIO') NOT NULL,
+    content_type ENUM('TEXT', 'IMAGE', 'EMOJI', 'AUDIO', 'FILE', 'VIDEO') NOT NULL,
     content TEXT,
     is_read BOOLEAN DEFAULT FALSE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

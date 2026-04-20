@@ -64,6 +64,8 @@ public class ArticleService {
     @Autowired
     private TagRepository tagRepository;
     @Autowired
+    private ArticleTagRepository articleTagRepository;
+    @Autowired
     private RabbitTemplate rabbitTemplate;
     @Autowired
     private UserRepository userRepository; // 等同authorRepository
@@ -590,6 +592,7 @@ public class ArticleService {
         article.setTitle(articleDTO.getTitle());
         article.setContent(articleDTO.getContent() != null ? articleDTO.getContent() : ""); // 处理 content 为空的情况
         article.setCoverImage(articleDTO.getCoverImage());
+        article.setBgmUrl(articleDTO.getBgmUrl());
         article.setAuthor(author);
         article.setCreatedAt(LocalDateTime.now());
         article.setUpdatedAt(LocalDateTime.now());
@@ -638,24 +641,23 @@ public class ArticleService {
     }
 
     /**
-     * 根据文章ID获取文章详情
+     * 根据文章ID获取文章详情（含媒体，用于详情页展示视频/图片）
      * @param id 文章ID
      * @param nickname 当前用户昵称
      * @return ArticleDTO
      */
+    @Transactional
     public ArticleDTO getArticleById(Long id, String nickname) {
-        Articles article = articleRepository.findById(id)
+        Articles article = articleRepository.findByIdWithMediaAndAuthor(id)
                 .orElseThrow(() -> new RuntimeException("文章不存在"));
-        
         // 增加阅读量（用户查看文章详情时）
         article.setViewCount(article.getViewCount() + 1);
         articleRepository.save(article);
-        
-        ArticleDTO dto = convertToDTO(article,article.getId(),article.getAuthor().getId());
+
+        ArticleDTO dto = convertToDTO(article, article.getId(), article.getAuthor().getId());
 
         // 设置当前用户的互动状态
         if (nickname != null) {
-            // 修复：控制层传入的是登录用户名（手机号），因此应按 phone 查询
             User currentUser = userRepository.findByPhone(nickname)
                     .orElseThrow(() -> new RuntimeException("用户不存在"));
             dto.setIsLiked(likeRepository.existsByArticleAndUser(article, currentUser));
@@ -1027,6 +1029,7 @@ public class ArticleService {
         dto.setId(Long.valueOf(media.getId()));
         dto.setType(media.getType().name());
         dto.setUrl(media.getUrl());
+        dto.setPoster(media.getPoster());
         return dto;
     }
 
@@ -1035,8 +1038,12 @@ public class ArticleService {
      */
     private ArticleMedia convertToArticleMedia(MediaDTO dto) {
         ArticleMedia media = new ArticleMedia();
-        media.setType(ArticleMedia.MediaType.valueOf(dto.getType()));
+        String typeStr = (dto.getType() != null && !dto.getType().isBlank()) ? dto.getType().toUpperCase() : "IMAGE";
+        media.setType(ArticleMedia.MediaType.valueOf(typeStr));
         media.setUrl(dto.getUrl());
+        if (dto.getPoster() != null && !dto.getPoster().isBlank()) {
+            media.setPoster(dto.getPoster());
+        }
         return media;
     }
 
@@ -1056,6 +1063,7 @@ public class ArticleService {
         dto.setTitle(article.getTitle());
         dto.setContent(article.getContent());
         dto.setCoverImage(article.getCoverImage());
+        dto.setBgmUrl(article.getBgmUrl());
         dto.setCreatedAt(article.getCreatedAt());
         dto.setUpdatedAt(article.getUpdatedAt());
 
@@ -1139,6 +1147,8 @@ public class ArticleService {
         // 3. 更新基本字段
         article.setTitle(articleDTO.getTitle());
         article.setContent(articleDTO.getContent());
+        if (articleDTO.getCoverImage() != null) article.setCoverImage(articleDTO.getCoverImage());
+        article.setBgmUrl(articleDTO.getBgmUrl()); // 允许置空以清除 BGM
         article.setUpdatedAt(LocalDateTime.now());
         article.setAuthor(author); // 明确设置作者关联
 
@@ -1283,14 +1293,15 @@ public class ArticleService {
     }
     @Transactional
     public boolean deleteTag (Long tagId) {
-            // 1. 先判断标签是否存在
-        if (tagRepository.existsById (tagId)) {
-            // 2. 存在则执行删除
-            tagRepository.deleteById (tagId);
-            return true; // 删除成功
+        // 1. 先判断标签是否存在
+        if (!tagRepository.existsById(tagId)) {
+            return false;
         }
-            // 3. 不存在返回失败
-        return false;
+        // 2. 先删除 article_tags 中所有引用该标签的关联，避免外键约束失败
+        articleTagRepository.deleteByTagId(tagId);
+        // 3. 再删除标签
+        tagRepository.deleteById(tagId);
+        return true;
     }
     
     /**

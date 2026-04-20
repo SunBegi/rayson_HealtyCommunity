@@ -13,6 +13,7 @@ import 'element-plus/dist/index.css';
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs';
 import '@/assets/css/responsive.css'; // 引入全局响应式样式
 import '@/assets/css/mobile-menu-fix.css'; // 引入移动端菜单修复样式
+import '@/assets/css/mobile-2026.css'; // 2026 移动端 UI 规范（按钮微缩放、涟漪、字体）
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import { createPinia } from 'pinia';
 // 引入 IconPark 图标（注意：只引入需要的，或添加前缀）

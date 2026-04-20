@@ -177,6 +177,10 @@ public class DirectMessageService {
                     lastMessagePreview = "[图片]";
                 } else if (lastMsg.getContentType() == DirectMessage.ContentType.AUDIO) {
                     lastMessagePreview = "[语音]";
+                } else if (lastMsg.getContentType() == DirectMessage.ContentType.FILE) {
+                    lastMessagePreview = "[文件]";
+                } else if (lastMsg.getContentType() == DirectMessage.ContentType.VIDEO) {
+                    lastMessagePreview = "[视频]";
                 } else {
                     lastMessagePreview = "[消息]";
                 }

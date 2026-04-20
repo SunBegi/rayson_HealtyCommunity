@@ -1,7 +1,15 @@
 <template>
-
-
-  <div class="Article-main-content" :class="{ 'author-page-layout': isAuthorPage }"> <!-- 必须包含 .Article-main-content -->
+  <!-- 移动端：抖音式全屏滑动流（仅社区首页） -->
+  <CommunityMobileFeed
+    v-if="isMobileFeed"
+    :articles="articles"
+    :has-more="pagination.hasMore"
+    :is-loading-more="isLoadingMore"
+    :is-loading="isLoading"
+    @load-more="loadMore"
+  />
+  <!-- 桌面端 / 非社区首页：正常布局 -->
+  <div v-else class="Article-main-content" :class="{ 'author-page-layout': isAuthorPage }">
   <!-- 左侧侧边栏 -->
   <aside class="left-sidebar">
     <!-- 作者主页：显示优质博主 -->
@@ -168,6 +176,7 @@ import { getArticles } from '@/api/article';
 import { ElMessage } from "element-plus";
 import { emitter } from "@/utils/eventBus.js";
 import { DataAnalysis, DocumentRemove, ArrowDown, UserFilled } from '@element-plus/icons-vue';
+import CommunityMobileFeed from './CommunityMobileFeed.vue';
 import axios from '@/utils/axios.js';
 import { getFileUrl } from '@/utils/filePath.js';
 import { getAllCategories } from '@/api/categories.js';
@@ -186,6 +195,21 @@ const route = useRoute();
 // 判断是否为作者主页
 const isAuthorPage = computed(() => {
   return route.name === 'Author' || route.path.startsWith('/community/author/');
+});
+
+// 移动端检测（768px 以下）
+const isMobile = ref(window.innerWidth <= 768);
+const updateMobile = () => {
+  isMobile.value = window.innerWidth <= 768;
+};
+
+// 是否为社区首页（显示抖音式 Feed）- 即文章列表页
+const isCommunityHome = computed(() => {
+  return route.name === 'CommunityArticleList' || (route.path === '/community' || route.path === '/community/');
+});
+
+const isMobileFeed = computed(() => {
+  return isMobile.value && isCommunityHome.value && !isAuthorPage.value && !isArticleDetailPage.value;
 });
 
 // 判断是否为文章详情页
@@ -623,6 +647,8 @@ onMounted(async () => {
 
   // 添加页面滚动监听
   window.addEventListener('scroll', handleScroll, { passive: true });
+  // 移动端尺寸监听
+  window.addEventListener('resize', updateMobile);
 });
 
 // 路由变化时，返回社区主页重新拉取热门文章和列表
@@ -809,6 +835,7 @@ onActivated(async () => {
 // 清理监听器
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
+  window.removeEventListener('resize', updateMobile);
   if (scrollTimer.value) {
     clearTimeout(scrollTimer.value);
   }
@@ -2063,8 +2090,12 @@ onUnmounted(() => {
     flex-direction: column;
   }
 
-  .left-sidebar,
+  .left-sidebar {
+    display: none !important; /* 移动端用 mobile-toggle 替代，避免重复 */
+  }
+
   .content-sidebar {
+    display: none !important; /* 移动端热门文章已在上方折叠块中，避免重复显示 */
     position: static;
     min-width: auto;
     width: 100%;
@@ -2573,6 +2604,140 @@ onUnmounted(() => {
   0% { opacity: 0.6; }
   50% { opacity: 1; }
   100% { opacity: 0.6; }
+}
+
+/* ========== 移动端 iOS 风格重构（2026 规范） ========== */
+@media (max-width: 768px) {
+  .Article-main-content {
+    padding: max(12px, var(--mobile-safe-top)) max(16px, var(--mobile-safe-right)) max(24px, var(--mobile-safe-bottom)) max(16px, var(--mobile-safe-left)) !important;
+    gap: 20px !important;
+    margin-top: 0 !important;
+  }
+
+  .content-primary {
+    padding-bottom: max(20px, var(--mobile-safe-bottom)) !important;
+  }
+
+  /* 折叠按钮：毛玻璃 + 圆角，无分割线 */
+  .mobile-toggle-buttons {
+    display: flex !important;
+    gap: 12px !important;
+    margin-bottom: 16px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  .mobile-toggle-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    flex: 1 !important;
+    min-height: 48px !important;
+    padding: 12px 16px !important;
+    background: var(--mobile-glass-bg) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #1e293b !important;
+    border: none !important;
+    border-radius: 24px !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    box-shadow: var(--mobile-shadow-sm), var(--mobile-inner-glow) !important;
+    transition: transform 0.4s var(--mobile-spring), box-shadow 0.3s ease !important;
+  }
+
+  .mobile-toggle-btn:active {
+    transform: scale(0.96) !important;
+  }
+
+  .mobile-toggle-btn:hover {
+    box-shadow: var(--mobile-shadow-md), var(--mobile-inner-glow) !important;
+  }
+
+  .mobile-content-block {
+    display: block !important;
+    background: var(--mobile-glass-bg) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-radius: 24px !important;
+    padding: 16px !important;
+    margin-bottom: 16px !important;
+    border: none !important;
+    box-shadow: var(--mobile-shadow-sm), var(--mobile-inner-glow) !important;
+    transition: all 0.4s var(--mobile-spring) !important;
+  }
+
+  .mobile-content-block.mobile-collapsed {
+    display: none !important;
+    max-height: 0 !important;
+    padding: 0 !important;
+    margin-bottom: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+  }
+
+  .mobile-content-block .category-item,
+  .mobile-content-block .category-list .category-item {
+    padding: 14px 18px !important;
+    margin-bottom: 8px !important;
+    border-radius: 16px !important;
+    border: none !important;
+    font-size: 15px !important;
+    transition: transform 0.4s var(--mobile-spring), box-shadow 0.3s ease !important;
+  }
+
+  .mobile-content-block .category-item:last-child,
+  .mobile-content-block .category-list .category-item:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .mobile-content-block .category-item.active {
+    box-shadow: var(--mobile-shadow-sm), var(--mobile-inner-glow) !important;
+  }
+
+  .hot-articles-block .article-item,
+  .mobile-content-block.hot-articles-block .article-item {
+    padding: 14px 16px !important;
+    margin-bottom: 10px !important;
+    border-radius: 20px !important;
+    border: none !important;
+    box-shadow: var(--mobile-shadow-sm), var(--mobile-inner-glow) !important;
+    transition: transform 0.4s var(--mobile-spring), box-shadow 0.3s ease !important;
+  }
+
+  .hot-articles-block .article-item:last-child,
+  .mobile-content-block.hot-articles-block .article-item:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .hot-articles-block .article-item:active,
+  .mobile-content-block.hot-articles-block .article-item:active {
+    transform: scale(0.98) !important;
+  }
+
+  /* 空状态 / 加载 / 没有更多：层级区分，无硬分割线 */
+  .empty-state {
+    border-radius: 24px !important;
+    border: none !important;
+    box-shadow: var(--mobile-shadow-sm), var(--mobile-inner-glow) !important;
+    margin: 24px 0 !important;
+    padding: 48px 24px !important;
+  }
+
+  .no-more {
+    border-top: none !important;
+    margin-top: 24px !important;
+    padding: 16px !important;
+    color: #64748b !important;
+    font-size: 14px !important;
+  }
+
+  .loading, .loading-more {
+    padding: 32px 20px !important;
+  }
 }
 
 </style>

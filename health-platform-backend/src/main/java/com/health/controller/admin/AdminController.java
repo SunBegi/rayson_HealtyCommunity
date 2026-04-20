@@ -96,8 +96,13 @@ public class AdminController {
             // 用户认证
             Admin admin = adminService.authenticate(request.getPhone(), request.getPassword());
 
-            // 生成令牌
-            String token = jwtUtil.generateToken(admin.getPhone());
+            // 生成管理员令牌（不查用户表，避免管理员手机号不在用户表时 500）
+            String token = jwtUtil.generateAdminToken(
+                    admin.getPhone(),
+                    admin.getId(),
+                    admin.getNickname() != null ? admin.getNickname() : "",
+                    admin.getAvatar() != null ? admin.getAvatar() : ""
+            );
 
             // 构造响应
             AdminLoginResponseDTO responseData = new AdminLoginResponseDTO(token, admin);

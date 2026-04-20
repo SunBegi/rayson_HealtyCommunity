@@ -29,6 +29,8 @@ public class ArticleCreateDTO {
 
     private String coverImage; // 封面图URL（可选）
 
+    private String bgmUrl; // 背景音乐URL（移动端 Feed 使用，PC 端不展示）
+
     @Valid
     private List<MediaDTO> media; // 媒体列表
 

@@ -197,9 +197,14 @@ public class AuditServiceImpl implements AuditService {
             }
         }
 
-        // 使用新的通用查询方法；REJECTED 需要包含被逻辑删除的记录
+        // 查询逻辑：
+        // 1) 未传 auditStatus => 管理端“全部状态”，返回所有评论（含逻辑删除，便于审计）
+        // 2) REJECTED => 包含逻辑删除记录
+        // 3) 其他状态 => 按状态查询
         Page<ArticleComment> page;
-        if (statusEnum == CommentAuditStatus.REJECTED) {
+        if (statusEnum == null) {
+            page = commentRepository.findAllCommentsForAudit(pageable);
+        } else if (statusEnum == CommentAuditStatus.REJECTED) {
             page = commentRepository.findRejectedIncludeDeleted(pageable);
         } else {
             page = commentRepository.findCommentsByAuditStatus(statusEnum, pageable);

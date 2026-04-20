@@ -27,8 +27,8 @@
           <div class="post-time">{{ article.createdAt }}</div>
         </div>
 
-        <!-- 文章操作按钮（仅作者可见） -->
-        <div v-if="isArticleAuthor(article)" class="article-actions">
+        <!-- 文章操作按钮（仅作者可见，且不在社区页面） -->
+        <div v-if="isArticleAuthor(article) && !isCommunityPage" class="article-actions">
           <el-button class="custom-edit-btn" size="small" @click.stop="handleEdit(article)">
             <el-icon size="18"><Edit /></el-icon>
           </el-button>
@@ -68,7 +68,10 @@
               'is-expanded': expandedArticleIndex === articleIndex && expandedIndex === index,
               'is-image': item.type === 'IMAGE',
               'is-video': item.type === 'VIDEO',
-              'hidden': expandedArticleIndex === articleIndex && expandedIndex!== -1 && expandedIndex!== index
+              'hidden': expandedArticleIndex === articleIndex && expandedIndex!== -1 && expandedIndex!== index,
+              'single-item': article.media.length === 1,
+              'double-item': article.media.length === 2,
+              'triple-item': article.media.length >= 3
             }"
             @click="item.type === 'IMAGE' && toggleExpand(articleIndex, index)"
         >
@@ -80,14 +83,16 @@
               @error="handleImageError($event, articleIndex, index)"
           />
 
-          <!-- 视频展示 -->
+          <!-- 视频：内联播放，与健康科普同源 /files/**，后端支持 Range -->
           <video
-              v-else-if="item.type === 'VIDEO'"
+              v-else-if="item.type === 'VIDEO' && item.url"
+              :src="getFileUrl(item.url)"
               controls
+              playsinline
+              preload="metadata"
               :poster="item.poster ? getFileUrl(item.poster) : undefined"
-          >
-            <source :src="getFileUrl(item.url)" type="video/mp4">
-          </video>
+              class="article-inline-video"
+          />
         </div>
       </div>
 
@@ -106,10 +111,14 @@
                 @click="selectThumbnail(articleIndex, index)"
             >
               <img
+                  v-if="item.type === 'IMAGE'"
                   :src="getFileUrl(item.url)"
                   alt="缩略图"
                   :class="{ 'active': expandedIndex === (currentPage * thumbnailsPerPage + index) }"
               />
+              <div v-else-if="item.type === 'VIDEO'" class="thumbnail-video-placeholder">
+                <el-icon><VideoPlay /></el-icon>
+              </div>
             </div>
           </div>
           <button @click="nextThumbnail(articleIndex)" :disabled="currentPage >= totalPages(article.media.length) - 1">
@@ -125,7 +134,7 @@
         </div>
         <div class="stats">
           <!-- 点赞按钮 -->
-          <span class="like-btn"
+          <span class="like-btn btn-tap"
                 :class="{ 
                   'liked': article.isLiked, 
                   'heartbeat': !article.isLiked && isLikeHover,
@@ -148,7 +157,7 @@
           
           <!-- 评论按钮 -->
           <span
-              class="comment-btn inline-flex items-center cursor-pointer"
+              class="comment-btn inline-flex items-center cursor-pointer btn-tap"
               @click="handleCommentToggle(article)"
           >
             <img
@@ -160,7 +169,7 @@
             <span class="comment-count ml-1">{{ article.commentCount || 0 }}</span>
           </span>
           <!-- 收藏按钮 -->
-          <span class="collect-btn" 
+          <span class="collect-btn btn-tap" 
                 :class="{ 'disabled': props.disableInteractions }"
                 @click="!props.disableInteractions && handleCollect(article)">
             <img :src="article.isCollected ? star_filled : star_empty"
@@ -292,8 +301,8 @@
 <script setup>
 import { computed, ref, reactive, onMounted, onBeforeUnmount, watch, Teleport } from 'vue'
 import { formatDate } from '@/utils/date'
-import { ArrowLeft, ArrowRight, View, Comment, Edit, Delete, Star } from '@element-plus/icons-vue'
-import { useRouter } from 'vue-router'
+import { ArrowLeft, ArrowRight, View, Comment, Edit, Delete, Star, VideoPlay } from '@element-plus/icons-vue'
+import { useRouter, useRoute } from 'vue-router'
 import AddArticles from "@/components/AddArticles.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
@@ -315,6 +324,12 @@ import { sanitizeHtml } from '@/utils/xssSanitize'; // 导入XSS防护函数
 
 // 路由相关
 const router = useRouter()
+const route = useRoute()
+
+// 判断是否在社区页面
+const isCommunityPage = computed(() => {
+  return route.path === '/community' || route.path === '/community/'
+})
 
 // 状态管理
 const articleList = ref([]);
@@ -526,13 +541,14 @@ const safeArticles = computed(() => {
       }
     }
 
-    // 处理媒体文件URL
+    // 处理媒体文件URL（type 统一为大写，兼容后端返回 video/VIDEO 等）
     if (article.media) {
       article.media.forEach(item => {
         const processedUrl = getFileUrl(item.url)
         if (!mediaUrls.has(processedUrl)) {
+          const type = (item.type && String(item.type).toUpperCase()) || (item.url && /\.(mp4|webm|avi|mov|wmv)$/i.test(item.url) ? 'VIDEO' : 'IMAGE')
           media.push({
-            type: item.type || (item.url.match(/\.(mp4|webm)$/i) ? 'VIDEO' : 'IMAGE'),
+            type,
             url: processedUrl,
             poster: item.poster ? getFileUrl(item.poster) : (article.coverImage ? getFileUrl(article.coverImage) : '')
           })
@@ -545,7 +561,7 @@ const safeArticles = computed(() => {
       articleId,
       id: articleId,
       title: article.title || '无标题',
-      content: article.content || '无内容',
+      content: article.content || '',
       createdAt: article.createdAt ? formatDate(article.createdAt) : '未知时间',
       updatedAt: article.updatedAt ? formatDate(article.updatedAt) : '',
       authorId: author.id || null, // 修复：使用 author.id，如果 author 不存在则为 null

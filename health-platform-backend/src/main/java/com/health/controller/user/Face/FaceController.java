@@ -78,7 +78,7 @@ public class FaceController {
             if (phone == null) {
                 return Result.error("未找到匹配的人脸信息");
             }
-            // 根据用户名获取用户信息
+            // 根据用户电话获取用户信息
            User user = authService.searchUserPasswordByPhone(phone);
             if (user == null) {
                 return Result.error("用户不存在");

@@ -81,6 +81,13 @@ public interface ArticleRepository extends JpaRepository<Articles,Long>, JpaSpec
     @Query("SELECT a FROM Articles a LEFT JOIN FETCH a.author WHERE a.id = :id")
     Articles fetchArticleWithAuthor(@Param("id") Long id);
 
+    /** 详情页用：一次性加载文章 + 作者 + 媒体，避免 LazyInitializationException（不 FETCH tags 以免多 bag 报错） */
+    @Query("SELECT DISTINCT a FROM Articles a " +
+            "LEFT JOIN FETCH a.author " +
+            "LEFT JOIN FETCH a.media " +
+            "WHERE a.id = :id")
+    Optional<Articles> findByIdWithMediaAndAuthor(@Param("id") Long id);
+
 
     /******************管理端业务*********************/
     @Query(

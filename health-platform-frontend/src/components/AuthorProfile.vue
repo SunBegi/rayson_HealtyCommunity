@@ -1380,38 +1380,42 @@ const saveBio = async () => {
   }
 }
 
-/* 响应式设计 - 移动端 */
+/* 响应式设计 - 移动端 iOS 风格 */
 @media (max-width: 768px) {
   .author-profile {
     width: 100%;
-    padding: 0 12px;
+    padding: 0 max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
   }
 
   .back-btn {
-    top: 15px;
-    left: 15px;
-    width: 50px;
-    height: 35px;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    width: 44px;
+    height: 44px;
     font-size: 16px;
   }
 
   .author-card {
     min-height: 400px;
+    border-radius: 24px;
+    overflow: hidden;
   }
 
   .author-content-overlay {
-    padding: 30px 16px 16px;
+    padding: 30px max(16px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
     min-height: 400px;
   }
 
   .author-avatar-row {
     justify-content: center;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
 
   .author-main-row {
     flex-direction: column;
-    gap: 16px;
+    gap: 20px;
     align-items: stretch;
   }
 
@@ -1431,9 +1435,9 @@ const saveBio = async () => {
   }
   
   .change-cover-btn {
-    top: 15px;
-    right: 15px;
-    padding: 8px 12px;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    padding: 8px 14px;
     font-size: 12px;
   }
 
@@ -1442,33 +1446,61 @@ const saveBio = async () => {
   }
 
   .author-name {
-    font-size: 16px;
+    font-size: 17px;
   }
 
+  /* 关注区域：毛玻璃、圆角、去分割线、层级区分 */
   .stats-actions-merged {
-    padding: 12px 16px;
+    padding: 20px 20px;
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 20px;
+    border-radius: 24px;
+    border: none;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .stats-section {
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    gap: 12px;
+    padding: 0;
+  }
+
+  .stats-section .stat-item {
+    padding: 12px;
+    border-radius: 16px;
+    background: rgba(240, 253, 244, 0.6);
+    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.06);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .stats-section .stat-item:active {
+    transform: scale(0.98);
   }
 
   .actions-section {
-    padding: 10px 0 0 0;
-    flex-direction: column;
+    padding: 0;
+    flex-direction: row;
+    justify-content: center;
     gap: 12px;
     border-left: none;
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
-    padding-left: 0;
+    border-top: none;
   }
 
   .actions-section .el-button {
-    width: 100%;
-    max-width: 280px;
+    flex: 1;
+    max-width: none;
+    min-height: 48px;
+    border-radius: 20px;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .actions-section .el-button:active {
+    transform: scale(0.96);
   }
 
   .stat-item {
@@ -1476,7 +1508,7 @@ const saveBio = async () => {
   }
 
   .stat-number {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .stat-label {
@@ -1490,13 +1522,17 @@ const saveBio = async () => {
   .author-bio {
     max-width: 100%;
     margin: 0 auto 24px;
-    padding: 8px 12px;
-    font-size: 13px;
+    padding: 16px 18px;
+    font-size: 14px;
+    border-radius: 20px;
+    border: none;
+    background: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 4px 16px -2px rgba(16, 185, 129, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
   }
 
   .author-bio p {
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 14px;
+    line-height: 1.55;
   }
 
   .action-buttons {

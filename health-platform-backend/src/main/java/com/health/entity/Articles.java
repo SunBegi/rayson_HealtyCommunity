@@ -32,7 +32,8 @@ public class Articles {
     @Column(name = "cover_image")
     private String coverImage;
 
-
+    @Column(name = "bgm_url", length = 512)
+    private String bgmUrl;  // 背景音乐URL（移动端Feed播放，PC端不展示）
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JsonBackReference
