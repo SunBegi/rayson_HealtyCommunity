@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/health?useSSL=false
-    username: root
-    password: '0420'
+    url: jdbc:mysql://<DB_HOST>:<DB_PORT>/<DB_NAME>?useSSL=false
+    username: <DB_USERNAME>
+    password: <DB_PASSWORD>
     driver-class-name: com.mysql.cj.jdbc.Driver
   servlet: # 限制上传数据大小
     multipart:
@@ -19,11 +19,10 @@ spring:
       # 注意：relaxed-query-chars 和 relaxed-path-chars 在 TomcatConfig.java 中配置
   jpa:
     hibernate.ddl-auto: update
-    show-sql: false  # 关闭SQL日志输出
+    show-sql: false
     properties:
       hibernate:
-        format_sql: false  # 关闭SQL格式化
-        # 关闭Hibernate详细日志
+        format_sql: false
         jdbc:
           batch_size: 20
         order_inserts: true
@@ -32,9 +31,9 @@ spring:
     open-in-view: true
   data:
     redis:
-      host: localhost
-      port: 6379
-      password: 123456
+      host: <REDIS_HOST>
+      port: <REDIS_PORT>
+      password: <REDIS_PASSWORD>
       database: 0
       timeout: 2000ms
       lettuce:
@@ -44,65 +43,45 @@ spring:
           min-idle: 0
           max-wait: -1ms
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
-    # 虚拟主机名，默认为"/"
+    host: <RABBITMQ_HOST>
+    port: <RABBITMQ_PORT>
+    username: <RABBITMQ_USERNAME>
+    password: <RABBITMQ_PASSWORD>
     virtual-host: /
-    # 发布者确认模式
     publisher-confirm-type: correlated
-    # 是否启用发布者的返回功能
     publisher-returns: true
-    # 模版配置
     template:
       retry:
-        # 发布重试，默认false
         enabled: true
-         # 重试时间 默认1000ms
         initial-interval: 10000ms
-        # 重试最大间隔时间
         max-interval: 300000ms
-        # 重试的时间隔乘数，比如配2，0 第一次等于10s，第二次等于20s，第三次等于40s
         multiplier: 2
-        # 交换机类型
       exchange: topic.exchange
     listener:
-      # 默认配置是simple
       type: simple
       simple:
-        # 修改为手动确认
         acknowledge-mode: manual
-        # 消费者调用程序线程的最小数量
         concurrency: 1
-        # 消费者最大数量
         max-concurrency: 1
-        # 限制消费者每次只处理一条信息，处理完在继续下一条
         prefetch: 1
-        # 启动时是否默认启动容器
         auto-startup: true
-        # 被拒绝时重新进入队列
         default-requeue-rejected: true
-        # 添加重试策略
         retry:
           enabled: true
           initial-interval: 1000
           max-attempts: 3
           max-interval: 10000
           multiplier: 2.0
-        # 添加错误处理
         error-handler: rabbitErrorHandler
-        # 添加恢复策略
         recovery-interval: 5000
-        # 添加死信队列配置
         dead-letter-exchange: dlx.exchange
         dead-letter-routing-key: dlx.routing.key
-  # QQ邮箱SMTP配置
+
   mail:
     host: smtp.qq.com
     port: 587
-    username: rayson_sun@foxmail.com  # 替换为你的QQ邮箱
-    password: jxvuauedfvxaebag  # 替换为QQ邮箱授权码（不是QQ密码）
+    username: <MAIL_USERNAME>
+    password: <MAIL_APP_PASSWORD>
     properties:
       mail:
         smtp:
@@ -113,129 +92,118 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
-      nickname: 智慧健康社区  # 发件人昵称
+      nickname: 智慧健康社区
 
 file:
   upload:
-    dir: files  # 文件存储目录（相对于项目根目录）
-    path: /data/uploads  # 保留用于其他用途
-    maxSize: 5242880  # 5MB
+    dir: files
+    path: /data/uploads
+    maxSize: 5242880
     allowedTypes:
       - image/jpeg
       - image/png
       - image/gif
       - application/pdf
+
 jwt:
-  secret: E0ENfeF9/ZK/NFIrW9gmySbC/n0ZFM8ONbTUHvpgvjA/fqm4zRtbUTqMCtljbY8w4GKq63n5CWlqA9JPOimOSw==
-  expiration: 604800000   # 24小时 86400000
+  secret: <JWT_SECRET_BASE64>
+  expiration: 604800000
 
 logging:
   level:
-    root: INFO  # 根日志级别设为INFO，减少DEBUG日志
-    com.health: INFO  # 应用日志级别设为INFO，保留关键日志
-    # 关闭Hibernate相关日志
+    root: INFO
+    com.health: INFO
     org.hibernate: WARN
     org.hibernate.SQL: OFF
     org.hibernate.type.descriptor.sql.BasicBinder: OFF
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: OFF
-    # 关闭Spring框架详细日志
     org.springframework: WARN
     org.springframework.web: INFO
     org.springframework.security: WARN
     org.springframework.data.jpa: WARN
-    # 关闭数据库连接池日志
     com.zaxxer.hikari: WARN
-    # 关闭RabbitMQ详细日志
     org.springframework.amqp: WARN
     org.springframework.amqp.rabbit: WARN
   group-configs:
     - group: 'default'
-      packages-to-scan: com.health.controller  # 替换为实际包路径
-      paths-to-match: /**   # http://localhost:8080/doc.html#/home
-  # Clarifai API Key (已禁用)
-clarifai:
-  api-key: "67f8d9bb09b840ec8fa6d408bc52cf31"
-  # Gemini API Key
-gemini:
-  api-key: "AIzaSyDfOELFSQjzbO2ZRN4bdTWwrAYcSEtAaJg"
-  proxy:
-    enabled: true  # 是否启用代理
-    host: 127.0.0.1  # 代理地址
-    port: 7897  # 代理端口
-  # USDA API Key
-usda:
-  api-key: "fLV0D38xjpVlyrETjPVFcACjidHdKw8NHMVGBXoD"
+      packages-to-scan: com.health.controller
+      paths-to-match: /**
 
-# 百度AI审核配
+clarifai:
+  api-key: <CLARIFAI_API_KEY>
+
+gemini:
+  api-key: <GEMINI_API_KEY>
+  proxy:
+    enabled: true
+    host: 127.0.0.1
+    port: 7897
+
+usda:
+  api-key: <USDA_API_KEY>
+
 edamam:
   nutrition:
-    app-id: "1eb59601"
-    app-key: "41d34182f1785a12336790ccd1408001"
+    app-id: <EDAMAM_NUTRITION_APP_ID>
+    app-key: <EDAMAM_NUTRITION_APP_KEY>
   meal-planner:
-    app-id: "95cb64d1"
-    app-key: "6f0d5ee7099cb4ee5d37deb7359c9783"
+    app-id: <EDAMAM_MEAL_APP_ID>
+    app-key: <EDAMAM_MEAL_APP_KEY>
 
 baidu:
   translate:
-    app-id: "20250605002374691"
-    app-key: "XW6HJKHmlrWVyXqfzfT2"
+    app-id: <BAIDU_TRANSLATE_APP_ID>
+    app-key: <BAIDU_TRANSLATE_APP_KEY>
   ai:
-    api-key: "bce-v3/ALTAK-u1wMceFwSMiUSmNjXN5mp/cd3e48b0c1c19421147f3631910df8e1fe2491d3"
-    endpoint: "https://aip.baidubce.com/rpc/2.0/ai_custom/v1/wenxinworkshop/chat/ernie-3.5-8k"
+    api-key: <BAIDU_AI_API_KEY>
+    endpoint: https://aip.baidubce.com/rpc/2.0/ai_custom/v1/wenxinworkshop/chat/ernie-3.5-8k
   face:
-    api-key: "jKTqjcCq2xCcopKZjaUL0evt"
-    secret-key: "yNpP7vwPKHUY4Ec4kLcJuJRRq4lNbMFo"
+    api-key: <BAIDU_FACE_API_KEY>
+    secret-key: <BAIDU_FACE_SECRET_KEY>
   audit:
-    app-id: "119574521"
-    api-key: "DVYzVl8HIDNXhtAYT8Jbibrj"
-    secret-key: "ZSQKDdnlGKF6Uk7V989QzZRDojjkjF6I"
+    app-id: <BAIDU_AUDIT_APP_ID>
+    api-key: <BAIDU_AUDIT_API_KEY>
+    secret-key: <BAIDU_AUDIT_SECRET_KEY>
 
 aliyun:
   dashscope:
-    api-key: sk-86d42509b9c3489ea6607473d5c0995c  # 从环境变量获取，或使用默认值
-    base-url: https://dashscope.aliyuncs.com/api /v1
+    api-key: <ALIYUN_DASHSCOPE_API_KEY>
+    base-url: https://dashscope.aliyuncs.com/api/v1
     image:
-      model: qwen-image-plus  # 图片生成模型
+      model: qwen-image-plus
     video:
-      model: wan2.6-i2v-flash  # 视频生成模型
-    connect-timeout: 30  # 连接超时时间(秒)
-    read-timeout: 60     # 读取超时时间(秒)
-  # 阿里云短信服务配置
+      model: wan2.6-i2v-flash
+    connect-timeout: 30
+    read-timeout: 60
   sms:
-    enabled: true  # true=使用真实短信，false=使用模拟短信
-    use-sms-auth: true  # true=使用短信认证服务API(号码认证服务), false=使用传统短信服务API
-    access-key-id: LTAI5tB2PcvozhU6DuCH82PL  # 替换为你的AccessKey ID（从阿里云控制台AccessKey管理获取）
-    access-key-secret: 4XkS05SJQ10x4Z7BAClYdOUkEB5qdt  # 替换为你的AccessKey Secret（从阿里云控制台AccessKey管理获取）
-    sign-name: 速通互联验证码  # 短信认证服务平台提供的签名（从快速测试页面获取）
-    template-code: 100001  # 短信认证服务平台提供的模板CODE（从快速测试页面获取）
-    scheme-name: 智慧健康社区  # 号码认证方案名称（从号码认证方案管理页面获取）
+    enabled: true
+    use-sms-auth: true
+    access-key-id: <ALIYUN_ACCESS_KEY_ID>
+    access-key-secret: <ALIYUN_ACCESS_KEY_SECRET>
+    sign-name: <ALIYUN_SMS_SIGN_NAME>
+    template-code: <ALIYUN_SMS_TEMPLATE_CODE>
+    scheme-name: <ALIYUN_SMS_SCHEME_NAME>
 
 langchain4j:
   community:
     dashscope:
       streaming-chat-model:
-      model-name: qwen3.5-plus
-      api-key: sk-86d42509b9c3489ea6607473d5c0995c
+        model-name: qwen3.5-plus
+      api-key: <ALIYUN_DASHSCOPE_API_KEY>
 
-# CORS跨域配置（使用逗号分隔的字符串格式，兼容 @Value 注解）
 cors:
-  allowed-origins: "http://localhost:5173,http://180.76.135.54,http://180.76.135.54:80,http://180.76.135.54:8080,http://raysonsun.cn,http://www.raysonsun.cn,https://raysonsun.cn,https://www.raysonsun.cn,https://qq-auth.raysonsun.cn"
+  allowed-origins: "http://localhost:5173,http://<YOUR_DOMAIN>,https://<YOUR_DOMAIN>"
 
-# QQ登录配置
 qq:
   auth:
-    app-id: "102823581"  # QQ互联App ID
-    app-key: "jR5e5Umx5IOLF2iL"  # 替换为你的QQ互联App Key（从QQ互联管理平台获取）
-    redirect-uri: "https://qq-auth.raysonsun.cn/api/auth/callback/qq"  # QQ回调地址
+    app-id: <QQ_APP_ID>
+    app-key: <QQ_APP_KEY>
+    redirect-uri: "https://<YOUR_DOMAIN>/api/auth/callback/qq"
     authorize-url: "https://graph.qq.com/oauth2.0/authorize"
     access-token-url: "https://graph.qq.com/oauth2.0/token"
     get-user-info-url: "https://graph.qq.com/user/get_user_info"
     get-openid-url: "https://graph.qq.com/oauth2.0/me"
 
 video:
-  # ffmpeg 可执行文件路径：
-  # - 如果已加入系统 PATH，保持为 ffmpeg
-  # - 否则改为绝对路径，例如: C:/ffmpeg/bin/ffmpeg.exe
   ffmpeg-path: ffmpeg
-  # 是否强制对所有上传视频进行转码，建议 true，保证 Edge 兼容
   force-transcode: true
